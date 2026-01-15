@@ -93,9 +93,7 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 
 * **데이터 구성**: 한국인 남녀의 다양한 각도 및 조명 조건에서의 표정 이미지
 * **분류 클래스 (7개)**:
-| 기쁨 (Happy) | 당황 (Embarrassed) | 분노 (Angry) | 불안 (Anxious) |
-| :---: | :---: | :---: | :---: |
-| **상처 (Hurt)** | **슬픔 (Sad)** | **중립 (Neutral)** | |
+기쁨 (Happy), 당황 (Embarrassed), 분노 (Angry), 불안 (Anxious), 상처 (Hurt), 슬픔 (Sad), 중립 (Neutral)
 
 
 
