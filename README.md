@@ -85,7 +85,7 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 실시간 화상 서비스 내에서 사용자의 표정을 분석하여 감정 상태를 피드백하기 위한 AI 모델 개발 프로젝트입니다. 
 **AIHub의 고품질 데이터셋**과 **ResNet50 아키텍처**를 활용하여 전처리부터 학습까지 진행하였습니다.
 
----
+
 
 ## 📊 1. Dataset: AIHub 한국인 감정인식 데이터
 
@@ -97,7 +97,7 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 | :---: | :---: | :---: | :---: |
 | **상처 (Hurt)** | **슬픔 (Sad)** | **중립 (Neutral)** | |
 
----
+
 
 ## 🛠️ 2. Data Preprocessing & Augmentation
 
@@ -111,7 +111,7 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 
 * **데이터 분할**: 전체 데이터를 학습(Train), 검증(Validation), 테스트(Test) 세트로 엄격히 분리하여 성능 평가
 
----
+
 
 ## 🏗️ 3. Model Architecture: ResNet50
 
@@ -130,7 +130,7 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 
 
 
----
+
 
 ## 📈 4. Training Results & Optimization
 
@@ -142,14 +142,6 @@ Google Colab 환경에서 GPU를 활용하여 효율적인 학습을 진행했�
 
 
 * **평가 지표**: Confusion Matrix를 통해 특정 감정(예: 당황 vs 불안) 간의 혼동 여부를 분석하고 데이터 균형 조정.
-
----
-
-
-## 🔗 관련 자원
-
-* **Source Code**: [GitHub - AIPractice Repository](https://github.com/comhappy/ssafy_2_1_project_AIPractice)
-* **Development Stack**: `Python`, `TensorFlow`, `Keras`, `OpenCV`, `Pandas`
 
 ---
 
