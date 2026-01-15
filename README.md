@@ -1,6 +1,6 @@
 ---
 
-# 🧠 Human Emotion Recognition AI Model
+## 🧠 Human Emotion Recognition AI Model
 
 실시간 화상 서비스 내에서 사용자의 표정을 분석하여 감정 상태를 피드백하기 위한 AI 모델 개발 프로젝트입니다. **AIHub의 고품질 데이터셋**과 **ResNet50 아키텍처**를 활용하여 전처리부터 학습까지 진행하였습니다.
 
