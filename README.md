@@ -76,11 +76,6 @@ public class WebRTCSigalingHandler extends TextWebSocketHandler {
 
 * Jira, GitHub, GitLab 등 다양한 협업 도구 간의 API 연동을 통해 프로젝트 매니지먼트 자동화 범위를 확대할 예정입니다.
 
----
-
-## 💡 Reflection
-
-> 프로젝트 기획 단계에서 AI 모델의 구현 가능성을 기술적으로 검증하는 과정이 매우 뜻깊었습니다. 4주라는 한정된 기간 내에 최상의 퍼포먼스를 내기 위해 **On-device AI**와 **WebRTC**를 결합하는 방향성을 확립했으며, 자동화 툴 구축을 통해 개발 생산성을 높이는 경험을 했습니다.
 
 ---
 
@@ -157,3 +152,8 @@ Google Colab 환경에서 GPU를 활용하여 효율적인 학습을 진행했�
 * **Development Stack**: `Python`, `TensorFlow`, `Keras`, `OpenCV`, `Pandas`
 
 ---
+
+
+## 💡 Reflection
+
+> 프로젝트 기획 단계에서 AI 모델의 구현 가능성을 기술적으로 검증하는 과정이 매우 뜻깊었습니다. 4주라는 한정된 기간 내에 최상의 퍼포먼스를 내기 위해 **On-device AI**와 **WebRTC**를 결합하는 방향성을 확립했으며, 자동화 툴 구축을 통해 개발 생산성을 높이는 경험을 했습니다.
