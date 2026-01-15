@@ -1,8 +1,94 @@
+## 🌐 WebRTC (Web Real-Time Communication)
+
+WebRTC는 별도의 플러그인 없이 브라우저 간에 데이터(음성, 영상, 파일)를 **P2P(Peer to Peer)** 방식으로 실시간 교환하는 기술입니다.
+
+### 1. 핵심 연결 과정
+
+WebRTC는 직접 연결을 위해 다음과 같은 단계별 과정을 거칩니다.
+
+| 단계 | 기술 명칭 | 설명 |
+| --- | --- | --- |
+| **탐색 (Signaling)** | **SDP** | 자신의 미디어 사양(해상도, 코덱 등) 정보를 교환합니다. (WebSocket 등 활용) |
+| **문 열기 (NAT Traversal)** | **ICE** | 기기 간 최적의 통신 경로를 찾는 프레임워크입니다. |
+| **주소 찾기** | **STUN** | 자신의 공인 IP 주소를 확인하여 상대방에게 전달합니다. |
+| **중계** | **TURN** | P2P 연결이 불가능한 방화벽 환경에서 데이터를 중계합니다. (서버 비용 발생) |
+
+### 2. 구현 예시
+
+#### 🔹 Client Side (JavaScript)
+
+```javascript
+const pc = new RTCPeerConnection({
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] 
+});
+
+// 1. 미디어 스트림 획득 및 트랙 추가
+navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+    .then(stream => {
+        document.getElementById('localVideo').srcObject = stream;
+        stream.getTracks().forEach(track => pc.addTrack(track, stream));
+    });
+
+// 2. ICE Candidate 생성 시 시그널링 서버로 전송
+pc.onicecandidate = (event) => {
+    if (event.candidate) sendMessage({ type: 'candidate', candidate: event.candidate });
+};
+
+// 3. Offer 생성 및 전달
+async function createOffer() {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    sendMessage({ type: 'offer', sdp: offer });
+}
+
+```
+
+#### 🔹 Server Side (Spring Boot / Java)
+
+```java
+@Component
+public class WebRTCSigalingHandler extends TextWebSocketHandler {
+    private static final List<WebSocketSession> sessions = new CopyOnWriteArrayList<>();
+
+    @Override
+    public void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+        // 본인을 제외한 모든 클라이언트에게 신호(SDP, Candidate)를 브로드캐스팅
+        for (WebSocketSession webSocketSession : sessions) {
+            if (webSocketSession.isOpen() && !session.getId().equals(webSocketSession.getId())) {
+                webSocketSession.sendMessage(message);
+            }
+        }
+    }
+}
+
+```
+---
+
+## ⚙️ 협업 효율화를 위한 자동화 (DevOps)
+
+### 1. 일일 회고 자동화
+
+* **Stack:** Notion API + GitHub Actions + Mattermost Webhook
+* **Flow:** Notion에 작성한 회고 데이터 추출 → GitHub Actions 스케줄링 실행 → Mattermost 알림 채널 자동 전송.
+* **성과:** '작성 > 캡처 > 전송'의 번거로운 과정을 자동화하여 기록에만 집중할 수 있는 환경 구축.
+
+### 2. 향후 계획
+
+* Jira, GitHub, GitLab 등 다양한 협업 도구 간의 API 연동을 통해 프로젝트 매니지먼트 자동화 범위를 확대할 예정입니다.
+
+---
+
+## 💡 Reflection
+
+> 프로젝트 기획 단계에서 AI 모델의 구현 가능성을 기술적으로 검증하는 과정이 매우 뜻깊었습니다. 4주라는 한정된 기간 내에 최상의 퍼포먼스를 내기 위해 **On-device AI**와 **WebRTC**를 결합하는 방향성을 확립했으며, 자동화 툴 구축을 통해 개발 생산성을 높이는 경험을 했습니다.
+
+---
 
 
 ## 🧠 Human Emotion Recognition AI Model
 
-실시간 화상 서비스 내에서 사용자의 표정을 분석하여 감정 상태를 피드백하기 위한 AI 모델 개발 프로젝트입니다. **AIHub의 고품질 데이터셋**과 **ResNet50 아키텍처**를 활용하여 전처리부터 학습까지 진행하였습니다.
+실시간 화상 서비스 내에서 사용자의 표정을 분석하여 감정 상태를 피드백하기 위한 AI 모델 개발 프로젝트입니다. 
+**AIHub의 고품질 데이터셋**과 **ResNet50 아키텍처**를 활용하여 전처리부터 학습까지 진행하였습니다.
 
 ---
 
