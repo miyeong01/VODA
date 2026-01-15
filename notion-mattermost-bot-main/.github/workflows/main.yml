@@ -1,0 +1,31 @@
+name: Notion to Mattermost Bot
+
+on:
+  schedule:
+    # 한국 시간(KST) 매일 18:15 (UTC 9:15)에 실행
+    - cron: '15 9 * * *'
+  workflow_dispatch: # 우리가 원할 때 수동으로 'Run' 버튼을 눌러 실행 가능하게 함
+
+jobs:
+  build:
+    runs-on: ubuntu-latest # 가상 리눅스 서버를 한 대 빌림
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3 # 현재 저장소의 코드를 가상 서버로 가져옴
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run Python script
+        env: # 2단계에서 등록한 Secrets를 환경 변수로 연결
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DATABASE_ID: ${{ secrets.DATABASE_ID }}
+          MATTERMOST_URL: ${{ secrets.MATTERMOST_URL }}
+        run: python main.py
