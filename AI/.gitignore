@@ -21,3 +21,6 @@ env/
 *.log
 dist/
 build/
+
+# Datasets
+ai_model_test/cctvai/all_dataset/
