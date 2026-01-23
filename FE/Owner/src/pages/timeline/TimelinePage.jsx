@@ -12,11 +12,12 @@ import {
   mapStatsToFilters,
   typeToApiType,
 } from '@/features/event'
+import { useSelectedStore } from '@/features/store'
 import './TimelinePage.css'
 
 function TimelinePage() {
-  // TODO: 실제 storeId는 로그인한 점주의 선택된 점포에서 가져와야 함
-  const storeId = 1
+  // 선택된 점포 ID
+  const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
   const { activeFilter, startDate, endDate, setActiveFilter } = useEventFilterStore()
@@ -25,7 +26,7 @@ function TimelinePage() {
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
 
   // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(storeId, {
+  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
     startDate,
     endDate,
   })
@@ -37,7 +38,7 @@ function TimelinePage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(storeId, {
+  } = useEventList(selectedStoreId, {
     type: typeToApiType[activeFilter],
     startDate,
     endDate,

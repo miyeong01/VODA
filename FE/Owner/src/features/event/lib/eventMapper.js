@@ -81,7 +81,7 @@ export const mapStatsToFilters = (stats, totalCount) => {
     if (stat) {
       filters.push({
         id: categoryToType[category],
-        label: stat.categoryName,
+        label: stat.categoryName || categoryToLabel[category],
         count: stat.count,
       })
     }
