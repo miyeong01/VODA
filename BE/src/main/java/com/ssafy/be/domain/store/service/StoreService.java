@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.store.service;
 
 import com.ssafy.be.domain.auth.exception.UserNotFoundException;
+import com.ssafy.be.domain.camera.repository.CameraRepository;
 import com.ssafy.be.domain.store.dto.request.StoreCreateRequest;
 import com.ssafy.be.domain.store.dto.request.StoreSettingUpdateRequest;
 import com.ssafy.be.domain.store.dto.response.StoreCreateResponse;
@@ -14,7 +15,6 @@ import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.domain.user.repository.UserRepository;
-import com.ssafy.be.domain.video.repository.CameraRepository;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
