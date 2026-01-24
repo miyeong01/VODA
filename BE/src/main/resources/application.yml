@@ -4,13 +4,11 @@
 spring:
   profiles:
     active: ${APP_PROFILE}
-
   datasource:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://${DB_HOSTNAME}:${DB_PORT:5432}/${POSTGRES_DB}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
-
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
@@ -20,23 +18,18 @@ spring:
     properties:
       hibernate:
         format_sql: true
-
 # ==================
 # 2. 서버 및 기타 설정
 # ==================
-
 logging:
   config: classpath:logback-spring-${APP_PROFILE}.xml
-
 jwt:
   secret: ${JWT_SECRET}
   access-token-expire-time: 1h
   refresh-token-expire-time: 14d
-
 openvidu:
   url: ${OPENVIDU_URL}
   secret: ${OPENVIDU_SECRET}
-
 server:
   servlet:
     context-path: ${CONTEXT_PATH:/}
