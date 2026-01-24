@@ -1,4 +1,0 @@
-Saved to train_list.csv
-Total Processed:
- - Theft (Label 1): 668
- - Normal (Label 0): 937
