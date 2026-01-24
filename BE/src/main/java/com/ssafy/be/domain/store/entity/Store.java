@@ -30,6 +30,7 @@ public class Store extends BaseEntity {
   @Column(nullable = false, length = 100)
   private String location;
 
+  @Builder.Default
   private String greetingMsg = "";
   private String suspiciousMsg = "";
   private String longTermStayMsg = "";

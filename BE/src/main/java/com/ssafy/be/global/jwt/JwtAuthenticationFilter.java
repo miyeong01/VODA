@@ -23,7 +23,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   // /auth 로 시작하는 요청은 필터를 거치지 않고 바로 통과
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
-    String path = request.getRequestURI();
+    String path = request.getServletPath();
     return path.startsWith("/auth/");
   }
 
