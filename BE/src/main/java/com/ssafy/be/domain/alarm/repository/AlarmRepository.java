@@ -1,15 +1,35 @@
 package com.ssafy.be.domain.alarm.repository;
 
 import com.ssafy.be.domain.alarm.entity.Alarm;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface AlarmRepository extends JpaRepository<Alarm, Long> {
 
-    // 특정 점포의 알림 목록 (안 읽은거만, 최신순)
-    List<Alarm> findByStore_StoreIdAndIsReadFalseOrderByCreatedAtDesc(Long storeId);
+  // 1. 알림 목록 조회 (필터링 + 무한 스크롤)
+  @Query("SELECT a FROM Alarm a " +
+      "WHERE a.store.storeId = :storeId " +
+      "AND a.isRead = false " +
+      "AND (:lastAlarmId IS NULL OR a.alarmId < :lastAlarmId) " +
+      "ORDER BY a.alarmId DESC")
+  Slice<Alarm> findAlarms(
+      @Param("storeId") Long storeId,
+      @Param("lastAlarmId") Long lastAlarmId,
+      Pageable pageable
+  );
 
-    // 안 읽은 알림 개수 카운트 (뱃지 표시용)
-    long countByStore_StoreIdAndIsReadFalse(Long storeId);
+  // 2. 안 읽은 알림 개수 카운트 (뱃지 표시용)
+  long countByStore_StoreIdAndIsReadFalse(Long storeId);
+
+  // 3. 특정 점포의 모든 알림 읽음 처리
+  @Modifying(clearAutomatically = true)
+  @Query("UPDATE Alarm a SET a.isRead = true " +
+      "WHERE a.store.storeId = :storeId AND a.isRead = false")
+  int markAllAsReadByStoreId(@Param("storeId") Long storeId);
 }
