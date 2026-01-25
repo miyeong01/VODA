@@ -38,47 +38,33 @@ async def predict_video(file: UploadFile = File(...)):
 """
 
 
-
 import cv2
 import os
-import numpy as np
 from ultralytics import YOLO
 
 class VideoPersonCropper:
-    def __init__(self, model_path='yolov8n.pt', target_size=(256, 256), confidence=0.5, padding=30):
-        """
-        사람 객체만 잘라내어 저장하는 전처리 클래스
-        :param model_path: YOLO 모델 경로
-        :param target_size: 저장될 영상 크기 (width, height)
-        :param confidence: 객체 인식 임계값
-        :param padding: 크롭 박스 여유 공간
-        """
-        print(f"🚀 YOLO 모델 로딩 중... ({model_path})")
+    def __init__(self, model_path='yolov8n.pt', target_size=(256, 256)):
         self.model = YOLO(model_path)
         self.target_size = target_size
-        self.conf = confidence
-        self.padding = padding
 
-    def process_video(self, input_path, output_path):
+    # output_path를 None으로 받을 수 있게 수정
+    def process_video(self, input_path, output_path=None):
         """
-        단일 영상을 처리하여 저장
-        :return: 성공 여부 (True/False)
+        :param output_path: 경로를 주면 저장하고, None이면 저장 안 함
+        :return: (성공여부, 처리된_프레임_리스트)
         """
         cap = cv2.VideoCapture(input_path)
-        if not cap.isOpened():
-            print(f"❌ 영상을 열 수 없음: {input_path}")
-            return False
+        if not cap.isOpened(): return False, []
 
         fps = cap.get(cv2.CAP_PROP_FPS)
-        if fps == 0: fps = 30.0
-        
-        # 저장 폴더가 없으면 생성 (안전장치)
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-
-        # 코덱 설정 (mp4v 권장)
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
         writer = None
-        saved_frame_count = 0
+        processed_frames = [] # 메모리에 저장할 리스트
+
+        # 저장 모드일 때만 VideoWriter 초기화
+        if output_path:
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+            fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+            # (writer 초기화 로직은 루프 안이나 밖 상황에 맞춰 작성)
 
         while True:
             ret, frame = cap.read()
@@ -111,14 +97,21 @@ class VideoPersonCropper:
                     writer.write(final_frame)
                     saved_frame_count += 1
 
-        cap.release()
-        if writer:
-            writer.release()
-        
-        # 유효한 프레임이 없으면 빈 파일 삭제
-        if saved_frame_count == 0:
-            if os.path.exists(output_path):
-                os.remove(output_path)
-            return False
 
-        return True
+            if cropped_frame.size > 0:
+                final_frame = cv2.resize(cropped_frame, self.target_size)
+                
+                # [메모리 저장] 나중에 쓰기 위해 리스트에 담음
+                processed_frames.append(final_frame)
+
+                # [디스크 저장] 경로가 있을 때만 저장!
+                if output_path:
+                    if writer is None:
+                        writer = cv2.VideoWriter(output_path, fourcc, fps, self.target_size)
+                    writer.write(final_frame)
+
+        cap.release()
+        if writer: writer.release()
+
+        # 프레임이 하나라도 있으면 성공
+        return len(processed_frames) > 0, processed_frames
