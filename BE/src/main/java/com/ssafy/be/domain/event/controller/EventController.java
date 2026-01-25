@@ -1,9 +1,9 @@
 package com.ssafy.be.domain.event.controller;
 
-import com.ssafy.be.domain.event.dto.request.EventSearchRequest;
+import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
-import com.ssafy.be.domain.event.dto.response.EventSearchResponse;
+import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.service.EventService;
@@ -25,12 +25,12 @@ public class EventController {
   private final EventService eventService;
 
   @GetMapping("/stores/{storeId}")
-  public ResponseEntity<ResTemplate<EventSearchResponse>> getEvents(
+  public ResponseEntity<ResTemplate<EventListResponse>> getEvents(
       @AuthenticationPrincipal Long userId,
       @PathVariable Long storeId,
-      @ModelAttribute EventSearchRequest request
+      @ModelAttribute EventListRequest request
   ) {
-    EventSearchResponse response = eventService.getEvents(userId, storeId, request);
+    EventListResponse response = eventService.getEvents(userId, storeId, request);
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,

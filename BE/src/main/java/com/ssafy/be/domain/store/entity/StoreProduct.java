@@ -6,11 +6,15 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "store_products")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@SQLDelete(sql = "UPDATE store_products SET is_deleted = true WHERE barcode = ? AND store_id = ?")
+@SQLRestriction("is_deleted = false")
 public class StoreProduct extends BaseEntity {
 
   @EmbeddedId

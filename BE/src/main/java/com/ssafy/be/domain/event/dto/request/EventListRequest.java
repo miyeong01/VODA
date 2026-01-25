@@ -10,7 +10,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 @Getter
 @Setter
 @NoArgsConstructor
-public class EventSearchRequest {
+public class EventListRequest {
   private EventCategory type;   // THEFT, MISMATCH, LONGTERM, NORMAL
 
   @DateTimeFormat(pattern = "yyyy-MM-dd")

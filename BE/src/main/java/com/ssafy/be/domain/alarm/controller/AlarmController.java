@@ -1,12 +1,11 @@
 package com.ssafy.be.domain.alarm.controller;
 
-import com.ssafy.be.domain.alarm.dto.request.AlarmSearchRequest;
-import com.ssafy.be.domain.alarm.dto.response.AlarmSearchResponse;
+import com.ssafy.be.domain.alarm.dto.request.AlarmListRequest;
+import com.ssafy.be.domain.alarm.dto.response.AlarmListResponse;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.global.common.template.ResTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,11 +17,11 @@ public class AlarmController {
   private final AlarmService alarmService;
 
   @GetMapping
-  public ResTemplate<AlarmSearchResponse> getAlarms(
+  public ResTemplate<AlarmListResponse> getAlarms(
       @AuthenticationPrincipal Long userId,
-      @ModelAttribute AlarmSearchRequest request) {
+      @ModelAttribute AlarmListRequest request) {
 
-    AlarmSearchResponse response = alarmService.getAlarms(userId, request);
+    AlarmListResponse response = alarmService.getAlarms(userId, request);
 
     return ResTemplate.success(
         HttpStatus.OK,

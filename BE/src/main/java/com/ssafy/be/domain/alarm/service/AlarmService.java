@@ -1,8 +1,8 @@
 package com.ssafy.be.domain.alarm.service;
 
-import com.ssafy.be.domain.alarm.dto.request.AlarmSearchRequest;
+import com.ssafy.be.domain.alarm.dto.request.AlarmListRequest;
 import com.ssafy.be.domain.alarm.dto.response.AlarmResponse;
-import com.ssafy.be.domain.alarm.dto.response.AlarmSearchResponse;
+import com.ssafy.be.domain.alarm.dto.response.AlarmListResponse;
 import com.ssafy.be.domain.alarm.entity.Alarm;
 import com.ssafy.be.domain.alarm.exception.AlarmNotFoundException;
 import com.ssafy.be.domain.alarm.repository.AlarmRepository;
@@ -44,7 +44,7 @@ public class AlarmService {
   /**
    * 2. 알림 목록 조회 (무한 스크롤 / Slice)
    */
-  public AlarmSearchResponse getAlarms(Long userId, AlarmSearchRequest request) {
+  public AlarmListResponse getAlarms(Long userId, AlarmListRequest request) {
     // 점포 검증 및 권한 체크
     Store store = validateStoreAndAccess(request.getStoreId(), userId);
 
@@ -63,7 +63,7 @@ public class AlarmService {
         .map(AlarmResponse::of)
         .collect(Collectors.toList());
 
-    return AlarmSearchResponse.of(alarmDtos, alarmSlice.hasNext());
+    return AlarmListResponse.of(alarmDtos, alarmSlice.hasNext());
   }
 
   /**

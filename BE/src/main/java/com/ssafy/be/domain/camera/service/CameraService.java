@@ -40,7 +40,7 @@ public class CameraService {
     }
 
     // 3. 카메라 생성 및 저장 (url 포함)
-    Camera camera = Camera.of(store, request.getCameraName(), request.getUrl());
+    Camera camera = Camera.of(store, request.getCameraName(), request.getUrl(), request.getRole());
     cameraRepository.save(camera);
 
     return camera.getCameraId();
