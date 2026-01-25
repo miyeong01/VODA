@@ -22,7 +22,7 @@ public class Event extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private EventCategory category = EventCategory.NORMAL;
+  private EventCategory category; // THEFT, MISMATCH
 
   @Column(nullable = false, length = 500)
   private String aiMessage;
@@ -36,7 +36,7 @@ public class Event extends BaseEntity {
   @Column(nullable = false)
   private int endOffset;
 
-  private String thumbnailUrl;
+  private String clipUrl;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "store_id", nullable = false)

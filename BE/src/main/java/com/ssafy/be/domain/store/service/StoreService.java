@@ -1,6 +1,8 @@
 package com.ssafy.be.domain.store.service;
 
+import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.auth.exception.UserNotFoundException;
+import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
 import com.ssafy.be.domain.store.dto.request.StoreCreateRequest;
 import com.ssafy.be.domain.store.dto.request.StoreSettingUpdateRequest;
@@ -15,6 +17,8 @@ import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.domain.user.repository.UserRepository;
+import com.ssafy.be.global.common.enums.CameraRole;
+
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +33,7 @@ public class StoreService {
   private final StoreRepository storeRepository;
   private final CameraRepository cameraRepository;
   private final UserRepository userRepository;
+  private final AiAnalysisService aiAnalysisService;
 
   public List<StoreSummaryResponse> getMyStores(Long userId) {
     // 1. 점주가 소유한 점포 리스트 조회
@@ -132,6 +137,13 @@ public class StoreService {
 
     // 3. 저장 및 반환
     Store savedStore = storeRepository.save(store);
+
+    Camera kioskCam = Camera.create(savedStore, CameraRole.KIOSK, "키오스크 카메라");
+    Camera mainHallCam = Camera.create(savedStore, CameraRole.MAIN_HALL, "매장 전체 카메라");
+    cameraRepository.saveAll(List.of(kioskCam, mainHallCam));
+
+    // 4. 저장 후 AI 분석 요청
+    aiAnalysisService.startAnalysis(savedStore, List.of(kioskCam, mainHallCam));
 
     return StoreCreateResponse.builder()
         .storeId(savedStore.getStoreId())
