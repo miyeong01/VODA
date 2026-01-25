@@ -1,10 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { EventCard, FilterButtons } from '@/shared/ui'
-import { formatDateToApi } from '@/shared/lib'
+import { formatDateToApi, getToday, getDaysAgo } from '@/shared/lib'
 import {
   useEventStats,
   useEventList,
@@ -22,6 +22,11 @@ function RecordsPage() {
 
   // Zustand store
   const { activeFilter, startDate, endDate, setActiveFilter, setDateRange } = useEventFilterStore()
+
+  // Records 진입 시 기본 일주일 범위로 초기화
+  useEffect(() => {
+    setDateRange(getDaysAgo(7), getToday())
+  }, [setDateRange])
 
   // DatePicker용 Date 객체 변환
   const datePickerStart = startDate ? new Date(startDate) : null

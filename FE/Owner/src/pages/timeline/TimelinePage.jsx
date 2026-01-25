@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect } from 'react'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { TimelineBlock } from '@/widgets/timeline-block'
@@ -20,7 +20,12 @@ function TimelinePage() {
   const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter } = useEventFilterStore()
+  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useEventFilterStore()
+
+  // Timeline 진입 시 날짜를 오늘로 초기화
+  useEffect(() => {
+    resetToToday()
+  }, [resetToToday])
 
   // 오늘 날짜 포맷 (표시용)
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
