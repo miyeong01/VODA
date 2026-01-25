@@ -40,7 +40,7 @@ public class CameraService {
     }
 
     // 3. 카메라 생성 및 저장 (url 포함)
-    Camera camera = Camera.of(store, request.getCameraName(), request.getUrl());
+    Camera camera = Camera.create(store, request.getRole(), request.getCustomName());
     cameraRepository.save(camera);
 
     return camera.getCameraId();
@@ -60,13 +60,14 @@ public class CameraService {
     }
 
     // 3. 목록 조회 (Entity -> DTO 변환)
+    // role 순서 등으로 정렬해서 주면 프론트가 편합니다 (예: KIOSK 먼저)
     return cameraRepository.findAllByStore_StoreId(storeId).stream()
         .map(CameraListResponse::of)
         .collect(Collectors.toList());
   }
 
   /**
-   * 3. 카메라 이름 수정
+   * 카메라 이름 수정
    */
   @Transactional
   public Long updateCameraName(Long userId, Long cameraId, CameraUpdateRequest request) {
@@ -74,7 +75,7 @@ public class CameraService {
     Camera camera = validate(userId, cameraId);
 
     // 2. 이름 수정
-    camera.updateCameraName(request.getCameraName());
+    camera.updateCustomName(request.getCustomName());
 
     return camera.getCameraId();
   }
