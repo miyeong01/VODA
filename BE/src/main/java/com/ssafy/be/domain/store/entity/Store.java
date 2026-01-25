@@ -3,22 +3,15 @@ package com.ssafy.be.domain.store.entity;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalTime;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalTime;
-<<<<<<< HEAD
-import java.util.UUID;
-
-=======
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
->>>>>>> origin/develop
-import org.springframework.cglib.core.Local;
 
 @Builder
 @Entity
@@ -34,14 +27,8 @@ public class Store extends BaseEntity {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long storeId;
 
-<<<<<<< HEAD
   @Column(nullable = false, unique = true, length = 36)
   private String sessionUuid;
-=======
-  @Column(nullable = false, unique = true)
-  @Builder.Default
-  private String sessionId = UUID.randomUUID().toString();
->>>>>>> origin/develop
 
   @Column(nullable = false, length = 50)
   private String name;

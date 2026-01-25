@@ -28,7 +28,7 @@ public class Event extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private EventCategory category; // THEFT, MISMATCH
+  private EventCategory category;
 
   @Column(nullable = false, length = 500)
   private String aiMessage;
@@ -39,7 +39,7 @@ public class Event extends BaseEntity {
   @Column(nullable = false)
   private LocalDateTime startDateTime;
 
-  @Column(nullable = false)
+  @Column
   private LocalDateTime endDateTime;
 
   @Column(length = 1023)
@@ -70,8 +70,20 @@ public class Event extends BaseEntity {
     this.video = video;
   }
 
-  // 🌟 나중에 AI가 URL 주면 업데이트하는 메서드
   public void updateClipUrl(String clipUrl) {
     this.clipUrl = clipUrl;
+  }
+
+  public void updateEndInfo(String clipUrl, LocalDateTime endDateTime) {
+    this.clipUrl = clipUrl;
+    this.endDateTime = endDateTime;
+  }
+
+  public void setVideo(Video video) {
+    this.video = video;
+  }
+
+  public void addAiDetectionItem(AiDetectionItem item) {
+    this.aiDetectionItems.add(item);
   }
 }

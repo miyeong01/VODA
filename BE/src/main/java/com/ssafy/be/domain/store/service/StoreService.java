@@ -162,8 +162,8 @@ public class StoreService {
       throw new StoreAccessDeniedException();
     }
 
-    // 3. Sofe Delete
-    store.delete();
+    // 3. Soft Delete (@SQLDelete 어노테이션으로 자동 처리)
+    storeRepository.delete(store);
 
     return new StoreDeleteResponse(storeId);
   }

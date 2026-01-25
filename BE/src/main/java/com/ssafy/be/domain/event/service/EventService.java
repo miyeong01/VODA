@@ -1,15 +1,24 @@
 package com.ssafy.be.domain.event.service;
 
+import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
+import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
+import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.event.entity.EventCategory;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
+import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
+import com.ssafy.be.domain.product.entity.Product;
+import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
@@ -20,11 +29,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -32,6 +43,8 @@ public class EventService {
 
   private final EventRepository eventRepository;
   private final StoreRepository storeRepository;
+  private final ProductRepository productRepository;
+  private final AiDetectionRepository aiDetectionRepository;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
     LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
@@ -122,10 +135,10 @@ public class EventService {
     // 3. 데이터 조회 및 매핑 (count != aiCount 로직 포함)
     List<MismatchResponse.MismatchItemResponse> itemDtos = event.getAiDetectionItems().stream()
         .map(item -> MismatchResponse.MismatchItemResponse.builder()
-            .name(item.getProduct().getName())
+            .name(item.getProductName())
             .count(item.getCount())
             .aiCount(item.getAiCount())
-            .barcode(item.getProduct().getBarcode())
+            .barcode(item.getProduct() != null ? item.getProduct().getBarcode() : null)
             .isMismatch(item.getCount() != item.getAiCount())
             .build())
         .collect(Collectors.toList());
@@ -133,5 +146,93 @@ public class EventService {
     return MismatchResponse.builder()
         .items(itemDtos)
         .build();
+  }
+
+  // ==================== AI 콜백 관련 메서드 ====================
+
+  @Transactional
+  public Long createTheftEvent(AiTheftEventRequest request) {
+    Store store = findStoreBySession(request.getSessionId());
+
+    Event event = Event.builder()
+        .category(EventCategory.THEFT)
+        .aiScore(request.getAiScore())
+        .aiMessage(generateAiMessage(EventCategory.THEFT, request.getAiScore()))
+        .startDateTime(request.getStartDateTime())
+        .store(store)
+        .build();
+
+    eventRepository.save(event);
+    log.info("도난 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+
+    return event.getEventId();
+  }
+
+  @Transactional
+  public Long createMismatchEvent(AiMismatchEventRequest request) {
+    Store store = findStoreBySession(request.getSessionId());
+
+    Event event = Event.builder()
+        .category(EventCategory.MISMATCH)
+        .aiScore(request.getAiScore())
+        .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
+        .startDateTime(request.getStartDateTime())
+        .store(store)
+        .build();
+
+    eventRepository.save(event);
+    log.info("상품 불일치 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+
+    if (request.getItems() != null) {
+      saveDetectionItems(event, request.getItems());
+    }
+
+    return event.getEventId();
+  }
+
+  private Store findStoreBySession(String sessionId) {
+    return storeRepository.findBySessionUuid(sessionId)
+        .orElseThrow(() -> new InvalidSessionException(sessionId));
+  }
+
+  @Transactional
+  public void updateEventEnd(AiEventEndRequest request) {
+    Event event = eventRepository.findById(request.getEventId())
+        .orElseThrow(() -> new EventNotFoundException());
+
+    event.updateEndInfo(request.getClipUrl(), request.getEndDateTime());
+    log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+  }
+
+  private void saveDetectionItems(Event event, List<DetectionItemDto> items) {
+    for (DetectionItemDto itemDto : items) {
+      Product product = productRepository.findById(itemDto.getBarcode())
+          .orElse(null);
+
+      String productName = product != null ? product.getName() : itemDto.getBarcode();
+
+      AiDetectionItem detectionItem = AiDetectionItem.builder()
+          .productName(productName)
+          .count(itemDto.getCount())
+          .aiCount(itemDto.getAiCount())
+          .product(product)
+          .event(event)
+          .build();
+
+      aiDetectionRepository.save(detectionItem);
+      event.addAiDetectionItem(detectionItem);
+
+      if (product == null) {
+        log.warn("상품을 찾을 수 없음: barcode={}", itemDto.getBarcode());
+      }
+    }
+  }
+
+  private String generateAiMessage(EventCategory category, int aiScore) {
+    return switch (category) {
+      case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
+      case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
+      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
+    };
   }
 }

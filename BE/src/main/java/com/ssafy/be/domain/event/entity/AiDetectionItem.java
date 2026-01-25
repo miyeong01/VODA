@@ -4,6 +4,7 @@ import com.ssafy.be.domain.product.entity.Product;
 import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.SQLDelete;
@@ -22,16 +23,28 @@ public class AiDetectionItem extends BaseEntity {
   private Long aiDetectedItemId;
 
   @Column(nullable = false)
+  private String productName;
+
+  @Column(nullable = false)
   private int count;
 
   @Column(nullable = false)
   private int aiCount;
 
   @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "barcode", nullable = false)
+  @JoinColumn(name = "barcode")
   private Product product;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "event_id", nullable = false)
   private Event event;
+
+  @Builder
+  private AiDetectionItem(String productName, int count, int aiCount, Product product, Event event) {
+    this.productName = productName;
+    this.count = count;
+    this.aiCount = aiCount;
+    this.product = product;
+    this.event = event;
+  }
 }

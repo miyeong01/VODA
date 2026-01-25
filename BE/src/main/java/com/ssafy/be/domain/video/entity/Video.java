@@ -2,12 +2,12 @@ package com.ssafy.be.domain.video.entity;
 
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.global.common.entity.BaseEntity;
-import com.ssafy.be.domain.camera.entity.Camera;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import java.time.LocalDateTime;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -38,4 +38,14 @@ public class Video extends BaseEntity {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "camera_id", nullable = false)
   private Camera camera;
+
+  @Builder
+  private Video(String videoUrl, String thumbnailUrl, int duration,
+      LocalDateTime startDateTime, Camera camera) {
+    this.videoUrl = videoUrl;
+    this.thumbnailUrl = thumbnailUrl;
+    this.duration = duration;
+    this.startDateTime = startDateTime;
+    this.camera = camera;
+  }
 }

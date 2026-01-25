@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto;
+package com.ssafy.be.domain.ainalysis.dto.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

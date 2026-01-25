@@ -56,4 +56,16 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       "LEFT JOIN FETCH ai.product p " +
       "WHERE e.eventId = :eventId")
   Optional<Event> findEventWithMismatchItems(@Param("eventId") Long eventId);
+
+  // 5. AI Video 연결용: 해당 시간대에 발생한 Event 중 Video가 연결되지 않은 것들 조회
+  @Query("SELECT e FROM Event e " +
+      "WHERE e.store.storeId = :storeId " +
+      "AND e.startDateTime >= :startTime " +
+      "AND e.startDateTime < :endTime " +
+      "AND e.video IS NULL")
+  List<Event> findUnlinkedEventsByTimeRange(
+      @Param("storeId") Long storeId,
+      @Param("startTime") LocalDateTime startTime,
+      @Param("endTime") LocalDateTime endTime
+  );
 }
