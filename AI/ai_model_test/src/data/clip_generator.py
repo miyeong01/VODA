@@ -14,7 +14,7 @@ class ClipGenerator:
         self.stride = stride
         self.max_clips = max_clips
 
-    def get_theft_intervals(self, xml_path):
+    def _get_theft_intervals(self, xml_path):
         """ XML에서 절도 구간(Start, End 프레임) 파싱 """
         try:
             tree = ET.parse(xml_path)
@@ -55,7 +55,7 @@ class ClipGenerator:
                 return True
         return False
 
-    def save_clip(self, cap, start_f, end_f, output_path):
+    def _save_clip(self, cap, start_f, end_f, output_path):
         """ 실제 영상을 잘라서 저장하는 함수 """
         fps = cap.get(cv2.CAP_PROP_FPS)
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
