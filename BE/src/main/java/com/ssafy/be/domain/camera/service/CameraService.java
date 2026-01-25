@@ -30,13 +30,14 @@ public class CameraService {
    */
   @Transactional
   public Long registerCamera(Long userId, CameraRegisterRequest request) {
-    // 1. 점포 권한 검증
+    // 1. 검증: 점포 존재 및 권한 확인
     Store store = validateStore(userId, request.getStoreId());
 
-    // 2. 카메라 생성 및 저장
-    Camera camera = Camera.of(store, request.getCameraName(), request.getUrl(), request.getRole());
-    cameraRepository.save(camera);
+    // 2. 처리: 카메라 생성
+    Camera camera = Camera.create(store, request.getCameraName(), request.getRole());
 
+    // 3. 저장 및 반환
+    cameraRepository.save(camera);
     return camera.getCameraId();
   }
 
@@ -44,10 +45,10 @@ public class CameraService {
    * 카메라 목록 조회
    */
   public List<CameraListResponse> getCameras(Long userId, Long storeId) {
-    // 1. 점포 권한 검증
+    // 1. 검증: 점포 권한 확인
     validateStore(userId, storeId);
 
-    // 2. 목록 조회 (Entity -> DTO 변환)
+    // 2. 처리 및 반환
     return cameraRepository.findAllByStore_StoreId(storeId).stream()
         .map(CameraListResponse::of)
         .collect(Collectors.toList());
@@ -58,12 +59,11 @@ public class CameraService {
    */
   @Transactional
   public Long updateCameraName(Long userId, Long cameraId, CameraUpdateRequest request) {
-    // 1. 카메라 권한 검증
+    // 1. 검증: 카메라 존재 및 권한 확인
     Camera camera = validateCamera(userId, cameraId);
 
-    // 2. 이름 수정
+    // 2. 처리 및 반환
     camera.updateCameraName(request.getCameraName());
-
     return camera.getCameraId();
   }
 
@@ -72,12 +72,13 @@ public class CameraService {
    */
   @Transactional
   public Long deleteCamera(Long userId, Long cameraId) {
-    // 1. 카메라 권한 검증
+    // 1. 검증: 카메라 존재 및 권한 확인
     Camera camera = validateCamera(userId, cameraId);
 
-    // 2. 삭제 (Soft Delete 적용)
-    cameraRepository.delete(camera);
+    // 2. 처리: 삭제 (Soft Delete 적용)
+    camera.delete();
 
+    // 3. 반환
     return camera.getCameraId();
   }
 

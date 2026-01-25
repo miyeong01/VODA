@@ -14,6 +14,7 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -41,8 +42,8 @@ public class EventService {
     validateStore(userId, storeId);
 
     // 2. 파라미터 처리: 검색 시간 범위 및 필터 설정
-    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
+    LocalDateTime start = getStartDateTime(request.getStartDate());
+    LocalDateTime end = getEndDateTime(request.getEndDate());
 
     // 3. 데이터 조회: 필터 기반 Slice 페이징 조회
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
@@ -61,6 +62,17 @@ public class EventService {
   }
 
   /**
+   * 사건 상세 조회
+   */
+  public EventDetailResponse getEventDetail(Long userId, Long eventId) {
+    // 1. 검증: 사건 존재 및 소유권 확인 (직접 서비스 로직에서 처리)
+    Event event = validateEvent(userId, eventId);
+
+    // 2. 반환
+    return EventDetailResponse.of(event);
+  }
+
+  /**
    * 통계 데이터 조회
    */
   public EventStatsResponse getEventStats(Long userId, Long storeId, EventStatsRequest request) {
@@ -68,8 +80,8 @@ public class EventService {
     validateStore(userId, storeId);
 
     // 2. 파라미터 처리: 통계 집계 기간 설정
-    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
+    LocalDateTime start = getStartDateTime(request.getStartDate());
+    LocalDateTime end = getEndDateTime(request.getEndDate());
 
     // 3. 데이터 집계: DB에서 카테고리별 카운트 조회
     List<Object[]> results = eventRepository.findStatsByStore(storeId, start, end);
@@ -96,6 +108,13 @@ public class EventService {
   }
 
   /**
+   * TODO: AI 서버로부터 데이터를 받아 사건을 생성하는 로직
+   * 여기에 addAiDetectionItem(item) 호출
+   */
+  @Transactional
+  public void createEventFromAi() {}
+
+  /**
    * 사건 상세 및 계산 불일치 결과 조회
    */
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
@@ -119,7 +138,7 @@ public class EventService {
         .build();
   }
 
-  // ================== 공통 검증 로직 (규격화) ==================
+  // ================== 공통 검증 및 유틸리티 로직 ==================
 
   private void validateStore(Long userId, Long storeId) {
     Store store = storeRepository.findById(storeId)
@@ -136,5 +155,13 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
     return event;
+  }
+
+  private LocalDateTime getStartDateTime(LocalDate startDate) {
+    return startDate != null ? startDate.atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
+  }
+
+  private LocalDateTime getEndDateTime(LocalDate endDate) {
+    return endDate != null ? endDate.atTime(23, 59, 59) : LocalDateTime.now();
   }
 }

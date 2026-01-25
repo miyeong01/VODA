@@ -103,18 +103,14 @@ public class StoreService {
         .orElseThrow(UserNotFoundException::new);
 
     // 2. 처리: 엔티티 생성 및 데이터 매핑
-    Store store = Store.builder()
-        .user(user)
-        .name(request.getName())
-        .location(request.getLocation())
-        .build();
+    Store store = Store.create(user, request.getName(), request.getLocation());
 
     // 3. 저장 및 반환
-    Store savedStore = storeRepository.save(store);
+    storeRepository.save(store);
 
     return StoreCreateResponse.builder()
-        .storeId(savedStore.getStoreId())
-        .name(savedStore.getName())
+        .storeId(store.getStoreId())
+        .name(store.getName())
         .build();
   }
 
