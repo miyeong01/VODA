@@ -30,16 +30,10 @@ public class CameraService {
    */
   @Transactional
   public Long registerCamera(Long userId, CameraRegisterRequest request) {
-    // 1. 점포 조회
-    Store store = storeRepository.findById(request.getStoreId())
-        .orElseThrow(() -> new StoreNotFoundException());
+    // 1. 점포 권한 검증
+    Store store = validateStore(userId, request.getStoreId());
 
-    // 2. 내 가게인지 검증
-    if (!store.getUser().getUserId().equals(userId)) {
-      throw new StoreAccessDeniedException();
-    }
-
-    // 3. 카메라 생성 및 저장 (url 포함)
+    // 2. 카메라 생성 및 저장
     Camera camera = Camera.of(store, request.getCameraName(), request.getUrl(), request.getRole());
     cameraRepository.save(camera);
 
@@ -50,28 +44,22 @@ public class CameraService {
    * 카메라 목록 조회
    */
   public List<CameraListResponse> getCameras(Long userId, Long storeId) {
-    // 1. 점포 조회
-    Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+    // 1. 점포 권한 검증
+    validateStore(userId, storeId);
 
-    // 2. 내 가게인지 검증
-    if (!store.getUser().getUserId().equals(userId)) {
-      throw new StoreAccessDeniedException();
-    }
-
-    // 3. 목록 조회 (Entity -> DTO 변환)
+    // 2. 목록 조회 (Entity -> DTO 변환)
     return cameraRepository.findAllByStore_StoreId(storeId).stream()
         .map(CameraListResponse::of)
         .collect(Collectors.toList());
   }
 
   /**
-   * 3. 카메라 이름 수정
+   * 카메라 이름 수정
    */
   @Transactional
   public Long updateCameraName(Long userId, Long cameraId, CameraUpdateRequest request) {
-    // 1. 카메라 조회 및 권한 검증
-    Camera camera = validate(userId, cameraId);
+    // 1. 카메라 권한 검증
+    Camera camera = validateCamera(userId, cameraId);
 
     // 2. 이름 수정
     camera.updateCameraName(request.getCameraName());
@@ -80,23 +68,34 @@ public class CameraService {
   }
 
   /**
-   * 4. 카메라 삭제
+   * 카메라 삭제
    */
   @Transactional
   public Long deleteCamera(Long userId, Long cameraId) {
-    // 1. 카메라 조회 및 권한 검증
-    Camera camera = validate(userId, cameraId);
+    // 1. 카메라 권한 검증
+    Camera camera = validateCamera(userId, cameraId);
 
-    // 2. 삭제 (실제로는 is_deleted = true 로 업데이트됨)
+    // 2. 삭제 (Soft Delete 적용)
     cameraRepository.delete(camera);
 
     return camera.getCameraId();
   }
 
-  // 공통 검증 로직
-  private Camera validate(Long userId, Long cameraId) {
+  // ================== 공통 검증 로직 ==================
+
+  private Store validateStore(Long userId, Long storeId) {
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(StoreNotFoundException::new);
+
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+    return store;
+  }
+
+  private Camera validateCamera(Long userId, Long cameraId) {
     Camera camera = cameraRepository.findById(cameraId)
-        .orElseThrow(() -> new CameraNotFoundException());
+        .orElseThrow(CameraNotFoundException::new);
 
     if (!camera.getStore().getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();
