@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.Collections;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j; // 로그를 위해 추가
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -19,11 +20,17 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Slf4j // 로그 사용
 @Component
-@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtTokenProvider jwtTokenProvider;
   private final HandlerExceptionResolver resolver;
+
+  public JwtAuthenticationFilter(
+      JwtTokenProvider jwtTokenProvider,
+      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    this.jwtTokenProvider = jwtTokenProvider;
+    this.resolver = resolver;
+  }
 
   // /auth 로 시작하는 요청은 필터를 거치지 않고 바로 통과
   @Override
