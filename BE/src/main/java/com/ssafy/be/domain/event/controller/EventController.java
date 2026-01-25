@@ -8,6 +8,7 @@ import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.service.EventService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +29,7 @@ public class EventController {
   public ResponseEntity<ResTemplate<EventListResponse>> getEvents(
       @AuthenticationPrincipal Long userId,
       @PathVariable Long storeId,
-      @ModelAttribute EventListRequest request
+      @Valid @ModelAttribute EventListRequest request
   ) {
     EventListResponse response = eventService.getEvents(userId, storeId, request);
 
@@ -43,7 +44,7 @@ public class EventController {
   public ResponseEntity<ResTemplate<EventStatsResponse>> getEventStats(
       @AuthenticationPrincipal Long userId,
       @PathVariable Long storeId,
-      @ModelAttribute EventStatsRequest request
+      @Valid @ModelAttribute EventStatsRequest request
   ) {
     EventStatsResponse response = eventService.getEventStats(userId, storeId, request);
 
