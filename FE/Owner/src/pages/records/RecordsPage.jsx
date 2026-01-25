@@ -1,4 +1,5 @@
 import { useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
@@ -17,6 +18,8 @@ import { useSelectedStore } from '@/features/store'
 import './RecordsPage.css'
 
 function RecordsPage() {
+  const navigate = useNavigate()
+
   // 선택된 점포 ID
   const { selectedStoreId } = useSelectedStore()
 
@@ -122,7 +125,12 @@ function RecordsPage() {
           ) : (
             <>
               {events.map((event) => (
-                <EventCard key={event.id} event={event} showDate />
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  showDate
+                  onClick={() => navigate(`/video-viewer/${event.id}`)}
+                />
               ))}
               {hasNextPage && (
                 <button
