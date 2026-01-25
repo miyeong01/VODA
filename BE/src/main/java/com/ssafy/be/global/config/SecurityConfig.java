@@ -47,8 +47,12 @@ public class SecurityConfig {
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
         // 3. 접근 권한 설정
         .authorizeHttpRequests(auth -> auth
+            .requestMatchers(org.springframework.web.cors.CorsUtils::isPreFlightRequest).permitAll()
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
-            .requestMatchers("/auth/**","/ws/**", "/ws-stomp/**").permitAll()
+            .requestMatchers("/auth/**", "/api/auth/**",
+                "/ws/**", "/api/ws/**",
+                "/ws-stomp/**", "/api/ws-stomp/**",
+                "/sessions/**", "/api/sessions/**").permitAll()
             .anyRequest().authenticated()
         )
         // 4. JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
@@ -64,8 +68,13 @@ public class SecurityConfig {
     // 프론트엔드 도메인 허용
     // TODO: vercel 배포시 추가로 해당 주소도 CORS 허용
 
-    configuration.setAllowedOriginPatterns(Collections.singletonList("*"));
-    // configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://43.203.240.171:3000", "http://localhost:3001", "http://43.203.240.171:3001"));
+    configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000",
+        "http://localhost:3001",
+        "https://vodaa.shop",
+        "https://www.vodaa.shop",
+        "https://ov.vodaa.shop",
+        "https://owner.vodaa.shop",
+        "https://kiosk.vodaa.shop"));
     configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
     configuration.setAllowedHeaders(Arrays.asList("*"));
     configuration.setAllowCredentials(true);

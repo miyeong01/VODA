@@ -31,7 +31,7 @@ public class OpenViduController {
     public ResponseEntity<ResTemplate<ConnectionResponse>> initializeSessionAndGetToken(@PathVariable("sessionId") String sessionId)
             throws OpenViduJavaClientException, OpenViduHttpException {
 
-        // TODO: Spring Security를 사용하여 인증된 사용자만 접근 가능하도록 해야 합니다.
+        // TODO: Spring Security를 사용하여 인증된 사용자만 접근 가능하도록 해야한다
         // 예: @PreAuthorize("hasRole('STORE_OWNER')")
 
         String token = openViduService.initializeSessionAndGetToken(sessionId);
