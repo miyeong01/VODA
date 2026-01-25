@@ -148,6 +148,7 @@ public class StoreService {
     return StoreCreateResponse.builder()
         .storeId(savedStore.getStoreId())
         .name(savedStore.getName())
+        .sessionId(savedStore.getSessionUuid())
         .build();
   }
 
