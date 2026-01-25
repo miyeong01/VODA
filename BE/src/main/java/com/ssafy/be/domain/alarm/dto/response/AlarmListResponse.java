@@ -6,13 +6,13 @@ import lombok.Getter;
 
 @Getter
 @Builder
-public class AlarmSearchResponse {
+public class AlarmListResponse {
 
   private List<AlarmResponse> alarms;
   private boolean hasNext;
 
-  public static AlarmSearchResponse of(List<AlarmResponse> alarms, boolean hasNext) {
-    return AlarmSearchResponse.builder()
+  public static AlarmListResponse of(List<AlarmResponse> alarms, boolean hasNext) {
+    return AlarmListResponse.builder()
         .alarms(alarms)
         .hasNext(hasNext)
         .build();

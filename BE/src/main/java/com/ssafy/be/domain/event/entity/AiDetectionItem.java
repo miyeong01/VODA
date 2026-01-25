@@ -6,11 +6,15 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "ai_detection_items")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@SQLDelete(sql = "UPDATE ai_detection_items SET is_deleted = true WHERE ai_detected_item_id = ?")
+@SQLRestriction("is_deleted = false")
 public class AiDetectionItem extends BaseEntity {
 
   @Id

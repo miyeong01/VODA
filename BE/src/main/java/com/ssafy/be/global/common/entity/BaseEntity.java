@@ -22,4 +22,7 @@ public abstract class BaseEntity {
 	@LastModifiedDate
 	@Column(nullable = false)
 	private LocalDateTime updatedAt;
+
+  @Column(name = "is_deleted", nullable = false)
+  private boolean isDeleted = false;
 }

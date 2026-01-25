@@ -6,7 +6,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
-public class EventSearchResponse {
+public class EventListResponse {
   private boolean hasNext;
   private List<EventDetailResponse> events;
 }

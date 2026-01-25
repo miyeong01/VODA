@@ -33,14 +33,16 @@ public class Camera extends BaseEntity {
   @Column(length = 255)
   private String url;
 
+  @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private boolean isDeleted = false;
+  private CameraRole role;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
 
   @Builder
+<<<<<<< HEAD
   private Camera(Store store, CameraRole role, String customName, String url) {
     this.store = store;
     this.role = role;
@@ -55,6 +57,21 @@ public class Camera extends BaseEntity {
         .role(role)
         .customName(customName)
         .url(null) // 초기에는 URL 없음 (WebRTC 연결 시 결정됨)
+=======
+  private Camera(String cameraName, String url, CameraRole role, Store store) {
+    this.cameraName = cameraName;
+    this.url = url;
+    this.role = role;
+    this.store = store;
+  }
+
+  public static Camera of(Store store, String cameraName, String url, CameraRole role) {
+    return Camera.builder()
+        .store(store)
+        .cameraName(cameraName)
+        .url(url)
+        .role(role)
+>>>>>>> origin/develop
         .build();
   }
 

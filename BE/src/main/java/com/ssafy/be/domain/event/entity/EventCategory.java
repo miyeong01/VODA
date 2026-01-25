@@ -3,7 +3,7 @@ package com.ssafy.be.domain.event.entity;
 import com.fasterxml.jackson.annotation.JsonCreator;
 
 public enum EventCategory {
-    THEFT, MISMATCH;
+    THEFT, MISMATCH, LONGTERM;
 
   // FE가 ALL을 보내면 null로 인식
   @JsonCreator
