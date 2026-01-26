@@ -6,15 +6,15 @@ import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { FilterButtons } from '@/shared/ui'
 import RecordCard from './RecordCard'
-import { formatDateToApi, getToday, getDaysAgo } from '@/shared/lib'
+import { formatDateToApi } from '@/shared/lib'
 import {
-  useEventStats,
-  useEventList,
-  useEventFilterStore,
-  mapEventToUI,
-  mapStatsToFilters,
+  useRecordsStats,
+  useRecordsList,
+  useRecordsFilterStore,
+  mapRecordToUI,
+  mapRecordsStatsToFilters,
   typeToApiType,
-} from '@/features/event'
+} from '@/features/records'
 import { useSelectedStore } from '@/features/store'
 import './RecordsPage.css'
 
@@ -25,12 +25,12 @@ function RecordsPage() {
   const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter, setDateRange } = useEventFilterStore()
+  const { activeFilter, startDate, endDate, setActiveFilter, setDateRange, resetToWeek } = useRecordsFilterStore()
 
   // Records 진입 시 기본 일주일 범위로 초기화
   useEffect(() => {
-    setDateRange(getDaysAgo(7), getToday())
-  }, [setDateRange])
+    resetToWeek()
+  }, [resetToWeek])
 
   // DatePicker용 Date 객체 변환
   const datePickerStart = startDate ? new Date(startDate) : null
@@ -46,19 +46,19 @@ function RecordsPage() {
   }
 
   // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
+  const { data: statsData, isLoading: statsLoading } = useRecordsStats(selectedStoreId, {
     startDate,
     endDate,
   })
 
-  // API: 이벤트 리스트 조회
+  // API: 영상 기록 리스트 조회
   const {
-    data: eventsData,
-    isLoading: eventsLoading,
+    data: recordsData,
+    isLoading: recordsLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(selectedStoreId, {
+  } = useRecordsList(selectedStoreId, {
     type: typeToApiType[activeFilter],
     startDate,
     endDate,
@@ -75,7 +75,7 @@ function RecordsPage() {
         { id: 'normal', label: '일반', count: 0 },
       ]
     }
-    const result = mapStatsToFilters(statsData.stats, statsData.totalCount)
+    const result = mapRecordsStatsToFilters(statsData.stats, statsData.totalCount)
     // 백엔드에서 NORMAL 통계가 안 오더라도 '일반' 버튼 항상 표시
     if (!result.find((f) => f.id === 'normal')) {
       result.push({ id: 'normal', label: '일반', count: 0 })
@@ -83,16 +83,16 @@ function RecordsPage() {
     return result
   }, [statsData])
 
-  // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
-  const events = useMemo(() => {
-    if (!eventsData) return []
-    return eventsData.pages.flatMap((page) =>
-      page.events.map(mapEventToUI)
+  // 영상 기록 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
+  const records = useMemo(() => {
+    if (!recordsData) return []
+    return recordsData.pages.flatMap((page) =>
+      (page.videos || []).map(mapRecordToUI)
     )
-  }, [eventsData])
+  }, [recordsData])
 
   // 로딩 상태
-  const isLoading = statsLoading || eventsLoading
+  const isLoading = statsLoading || recordsLoading
 
   return (
     <div className="records-page">
@@ -126,15 +126,15 @@ function RecordsPage() {
         <div className="records-list">
           {isLoading ? (
             <div className="records-loading">로딩 중...</div>
-          ) : events.length === 0 ? (
-            <div className="records-empty">해당 기간에 발생한 사건이 없습니다.</div>
+          ) : records.length === 0 ? (
+            <div className="records-empty">해당 기간에 기록된 영상이 없습니다.</div>
           ) : (
             <>
-              {events.map((event) => (
+              {records.map((record) => (
                 <RecordCard
-                  key={event.id}
-                  event={event}
-                  onClick={() => navigate(`/video-viewer/${event.id}`)}
+                  key={record.id}
+                  record={record}
+                  onClick={() => navigate(`/records/${record.videoId}`, { state: { record } })}
                 />
               ))}
               {hasNextPage && (

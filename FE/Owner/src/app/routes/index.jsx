@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardPage } from '@/pages/dashboard';
 import { TimelinePage } from '@/pages/timeline';
 import { RecordsPage } from '@/pages/records';
+import { RecordDetailPage } from '@/pages/record-detail';
 import { SettingsPage } from '@/pages/settings';
 import { Login } from '@/pages/login';
 import { SignUp } from '@/pages/signup';
@@ -26,6 +27,7 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/timeline" element={<TimelinePage />} />
       <Route path="/records" element={<RecordsPage />} />
+      <Route path="/records/:videoId" element={<RecordDetailPage />} />
       <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
       <Route path="/settings/general" element={<SettingsPage />} />
       <Route path="/settings/camera" element={<SettingsPage />} />

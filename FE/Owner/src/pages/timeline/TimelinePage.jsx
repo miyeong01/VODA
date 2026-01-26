@@ -20,23 +20,20 @@ function TimelinePage() {
   const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useTimelineFilterStore()
+  const { activeFilter, setActiveFilter, resetFilter } = useTimelineFilterStore()
 
-  // Timeline 진입 시 날짜를 오늘로 초기화
+  // Timeline 진입 시 필터 초기화
   useEffect(() => {
-    resetToToday()
-  }, [resetToToday])
+    resetFilter()
+  }, [resetFilter])
 
   // 오늘 날짜 포맷 (표시용)
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
 
-  // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useTimelineStats(selectedStoreId, {
-    startDate,
-    endDate,
-  })
+  // API: 통계 조회 (필터 버튼 count용) - 날짜 파라미터 없음
+  const { data: statsData, isLoading: statsLoading } = useTimelineStats(selectedStoreId)
 
-  // API: 타임라인 리스트 조회
+  // API: 타임라인 리스트 조회 - 날짜 파라미터 없음
   const {
     data: eventsData,
     isLoading: eventsLoading,
@@ -45,8 +42,6 @@ function TimelinePage() {
     isFetchingNextPage,
   } = useTimelineList(selectedStoreId, {
     type: typeToApiType[activeFilter],
-    startDate,
-    endDate,
   })
 
   // 필터 버튼 데이터 (타임라인에서는 '일반' 제외)

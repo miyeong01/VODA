@@ -2,14 +2,12 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { getTimelineList } from './timelineApi'
 import { TIMELINE_PAGE_SIZE } from '@/shared/config'
 
-export const useTimelineList = (storeId, { type, startDate, endDate, size = TIMELINE_PAGE_SIZE } = {}) => {
+export const useTimelineList = (storeId, { type, size = TIMELINE_PAGE_SIZE } = {}) => {
   return useInfiniteQuery({
-    queryKey: ['timelineList', storeId, type, startDate, endDate],
+    queryKey: ['timelineList', storeId, type],
     queryFn: ({ pageParam }) =>
       getTimelineList(storeId, {
         type,
-        startDate,
-        endDate,
         lastEventId: pageParam,
         size,
       }),
