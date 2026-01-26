@@ -67,13 +67,13 @@ public class KioskService {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
-    String sessionUuid = store.getSessionUuid();
+    String sessionId = store.getSessionId();
 
     // 2. AI 서버에 상품 분석 요청
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionUuid);
+    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
 
     // 3. AI 서버에 영상 녹화 시작 요청
-    aiAnalysisService.startVideoRecording(sessionUuid);
+    aiAnalysisService.startVideoRecording(sessionId);
 
     // 4. 분석 결과를 JSON으로 변환
     String aiDetectedItemsJson = convertToJson(aiResponse.getItems());
@@ -157,10 +157,10 @@ public class KioskService {
     }
 
     Store store = session.getStore();
-    String sessionUuid = store.getSessionUuid();
+    String sessionId = store.getSessionId();
 
     // 3. 영상 녹화 종료 및 clipUrl 수신
-    String clipUrl = aiAnalysisService.stopVideoRecording(sessionUuid);
+    String clipUrl = aiAnalysisService.stopVideoRecording(sessionId);
 
     // 4. 불일치 결과 파싱
     List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());

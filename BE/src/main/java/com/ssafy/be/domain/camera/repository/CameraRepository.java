@@ -14,6 +14,6 @@ public interface CameraRepository extends JpaRepository<Camera, Long> {
   // 특정 점포의 카메라 개수 조회
   int countByStore_StoreId(Long storeId);
 
-  // AI 콜백용: sessionUuid와 role로 Camera 조회
-  Optional<Camera> findByStore_SessionUuidAndRole(String sessionUuid, CameraRole role);
+  // AI 콜백용: sessionId와 role로 Camera 조회
+  Optional<Camera> findByStore_SessionIdAndRole(String sessionId, CameraRole role);
 }

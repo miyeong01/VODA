@@ -39,9 +39,9 @@ public class AiAnalysisService {
 		String apiUrl = aiServerUrl + "/analysis/start";
 
 		// 2. Request Body 생성
-		// Store에서 sessionUuid를 꺼내고, Camera 리스트에서 Role 이름만 추출합니다.
+		// Store에서 sessionId를 꺼내고, Camera 리스트에서 Role 이름만 추출합니다.
 		AiAnalysisStartRequest requestDto = AiAnalysisStartRequest.builder()
-			.sessionId(store.getSessionUuid()) // [질문하신 부분] 여기서 꺼냅니다!
+			.sessionId(store.getSessionId()) // [질문하신 부분] 여기서 꺼냅니다!
 			.cameras(cameras.stream()
 				.map(camera -> camera.getRole().name()) // "KIOSK", "MAIN_HALL"
 				.collect(Collectors.toList()))
@@ -56,7 +56,7 @@ public class AiAnalysisService {
 
 		// 5. POST 요청 전송
 		try {
-			log.info("AI 서버로 분석 요청 전송: URL={}, SessionID={}", apiUrl, store.getSessionUuid());
+			log.info("AI 서버로 분석 요청 전송: URL={}, SessionID={}", apiUrl, store.getSessionId());
 			restTemplate.postForObject(apiUrl, requestEntity, String.class);
 			log.info("AI 서버 분석 요청 성공");
 		} catch (Exception e) {

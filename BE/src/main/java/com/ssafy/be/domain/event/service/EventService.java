@@ -208,7 +208,7 @@ public class EventService {
   }
 
   private Store findStoreBySession(String sessionId) {
-    return storeRepository.findBySessionUuid(sessionId)
+    return storeRepository.findBySessionId(sessionId)
         .orElseThrow(() -> new InvalidSessionException(sessionId));
   }
 
