@@ -2,6 +2,7 @@ package com.ssafy.be.domain.video.controller;
 
 import com.ssafy.be.domain.video.dto.request.VideoListRequest;
 import com.ssafy.be.domain.video.dto.response.VideoListResponse;
+import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.service.VideoService;
 import com.ssafy.be.global.common.template.ResTemplate;
 import jakarta.validation.Valid;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/events")
+@RequestMapping("/videos")
 @RequiredArgsConstructor
 public class VideoController {
 
@@ -24,7 +25,7 @@ public class VideoController {
   /**
    * 영상 기록 목록 조회 API
    */
-  @GetMapping("/stores/{storeId}/videos")
+  @GetMapping("/stores/{storeId}")
   public ResTemplate<VideoListResponse> getVideoRecords(
       @AuthenticationPrincipal Long userId,
       @PathVariable Long storeId,
@@ -35,6 +36,23 @@ public class VideoController {
     return ResTemplate.success(
         HttpStatus.OK,
         "영상 기록 조회가 완료되었습니다.",
+        response
+    );
+  }
+
+  /**
+   * 영상 기록 통계 조회 API
+   */
+  @GetMapping("/stores/{storeId}/stats")
+  public ResTemplate<VideoStatsResponse> getVideoStats(
+      @AuthenticationPrincipal Long userId,
+      @PathVariable Long storeId
+  ) {
+    VideoStatsResponse response = videoService.getVideoStats(userId, storeId);
+
+    return ResTemplate.success(
+        HttpStatus.OK,
+        "영상 기록 유형별 통계 조회가 완료되었습니다.", // [cite: 33]
         response
     );
   }

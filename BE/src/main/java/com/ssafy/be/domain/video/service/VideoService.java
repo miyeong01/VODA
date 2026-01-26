@@ -13,6 +13,7 @@ import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.video.dto.request.VideoListRequest;
 import com.ssafy.be.domain.video.dto.response.VideoListResponse;
 import com.ssafy.be.domain.video.dto.response.VideoResponse;
+import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
@@ -71,6 +72,37 @@ public class VideoService {
         .toList();
 
     return VideoListResponse.of(videoDtos, videoSlice.hasNext());
+  }
+
+  public VideoStatsResponse getVideoStats(Long userId, Long storeId) {
+    // 1. 권한 체크
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(StoreNotFoundException::new);
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    // 2. 결과 조회
+    List<Object[]> results = videoRepository.findStatsByStore(storeId);
+    Object[] result = (results != null && !results.isEmpty()) ? results.get(0) : new Object[]{0L, 0L, 0L, 0L, 0L};
+
+    // 3. 데이터 추출
+    long allCount = ((Number) result[0]).longValue();
+    long theftCount = ((Number) result[1]).longValue();
+    long mismatchCount = ((Number) result[2]).longValue();
+    long longtermCount = ((Number) result[3]).longValue();
+    long normalCount = ((Number) result[4]).longValue();
+
+    // 4. 응답 구조에 맞게 리스트 생성
+    List<VideoStatsResponse.CategoryStat> stats = List.of(
+        new VideoStatsResponse.CategoryStat("ALL", allCount),
+        new VideoStatsResponse.CategoryStat("THEFT", theftCount),
+        new VideoStatsResponse.CategoryStat("MISMATCH", mismatchCount),
+        new VideoStatsResponse.CategoryStat("LONGTERM", longtermCount),
+        new VideoStatsResponse.CategoryStat("NORMAL", normalCount)
+    );
+
+    return VideoStatsResponse.of(allCount, stats);
   }
 
   @Transactional

@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.video.repository;
 
 import com.ssafy.be.domain.video.entity.Video;
+import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,4 +36,16 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
         @Param("lastVideoId") Long lastVideoId,
         Pageable pageable
     );
+
+    @Query(value = "SELECT " +
+        "  COUNT(DISTINCT v.video_id) AS all_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'THEFT' THEN v.video_id END) AS theft_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'MISMATCH' THEN v.video_id END) AS mismatch_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'LONGTERM' THEN v.video_id END) AS longterm_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.event_id IS NULL THEN v.video_id END) AS normal_count " +
+        "FROM videos v " +
+        "LEFT JOIN events e ON v.video_id = e.video_id " +
+        "JOIN cameras c ON v.camera_id = c.camera_id " +
+        "WHERE c.store_id = :storeId", nativeQuery = true)
+    List<Object[]> findStatsByStore(@Param("storeId") Long storeId);
 }
