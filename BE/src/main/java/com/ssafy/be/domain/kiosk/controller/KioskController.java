@@ -1,8 +1,10 @@
 package com.ssafy.be.domain.kiosk.controller;
 
 import com.ssafy.be.domain.kiosk.dto.request.AnalysisStartRequest;
+import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
 import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
+import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
 import com.ssafy.be.domain.kiosk.service.KioskService;
 import com.ssafy.be.global.common.template.ResTemplate;
@@ -45,27 +47,48 @@ public class KioskController {
   }
 
   /**
-   * 결제 처리
+   * 결제하기 - 불일치 여부 확인
    * - 고객이 "결제하기" 버튼 클릭 시 호출
    * - AI 인식 결과와 고객 입력 비교
-   * - 불일치 시 MISMATCH 이벤트 생성
-   * - 영상 녹화 종료 및 clipUrl 저장
+   * - Event 저장 X (결제확인에서 저장)
    */
   @PostMapping("/payment")
   public ResponseEntity<ResTemplate<PaymentResponse>> processPayment(
       @RequestBody PaymentRequest request
   ) {
-    log.info("결제 처리 요청: analysisSessionId={}", request.getAnalysisSessionId());
+    log.info("결제하기 요청: analysisSessionId={}", request.getAnalysisSessionId());
 
     PaymentResponse response = kioskService.processPayment(request);
 
     String message = response.isHasMismatch()
-        ? "상품 불일치가 감지되었습니다."
-        : "결제가 완료되었습니다.";
+        ? "상품 불일치가 감지되었습니다. 결제확인을 진행해주세요."
+        : "결제 준비가 완료되었습니다. 결제확인을 진행해주세요.";
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
         message,
+        response
+    ));
+  }
+
+  /**
+   * 결제확인 - Event, AiDetectionItem 저장 + 알림 전송
+   * - 고객이 "결제확인" 버튼 클릭 시 호출
+   * - 불일치 시 Event/AiDetectionItem 테이블에 저장
+   * - 영상 녹화 종료 및 clipUrl 저장
+   * - Kiosk/Owner에게 WebSocket 알림 전송
+   */
+  @PostMapping("/payment/confirm")
+  public ResponseEntity<ResTemplate<PaymentConfirmResponse>> confirmPayment(
+      @RequestBody PaymentConfirmRequest request
+  ) {
+    log.info("결제확인 요청: analysisSessionId={}", request.getAnalysisSessionId());
+
+    PaymentConfirmResponse response = kioskService.confirmPayment(request);
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        response.getMessage(),
         response
     ));
   }

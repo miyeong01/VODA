@@ -5,6 +5,7 @@ import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
 import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
+import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
@@ -17,6 +18,8 @@ import com.ssafy.be.domain.event.entity.EventCategory;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
+import com.ssafy.be.domain.notification.dto.KioskNotification;
+import com.ssafy.be.domain.notification.service.NotificationService;
 import com.ssafy.be.domain.product.entity.Product;
 import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
@@ -45,6 +48,8 @@ public class EventService {
   private final StoreRepository storeRepository;
   private final ProductRepository productRepository;
   private final AiDetectionRepository aiDetectionRepository;
+  private final NotificationService notificationService;
+  private final AlarmService alarmService;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
     LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
@@ -153,17 +158,29 @@ public class EventService {
   @Transactional
   public Long createTheftEvent(AiTheftEventRequest request) {
     Store store = findStoreBySession(request.getSessionId());
+    String aiMessage = generateAiMessage(EventCategory.THEFT, request.getAiScore());
 
     Event event = Event.builder()
         .category(EventCategory.THEFT)
         .aiScore(request.getAiScore())
-        .aiMessage(generateAiMessage(EventCategory.THEFT, request.getAiScore()))
+        .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
         .store(store)
         .build();
 
     eventRepository.save(event);
     log.info("도난 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+
+    // 1. Kiosk에 절도 의심 음성 URL 전송
+    KioskNotification kioskNotification = KioskNotification.ofTheft(
+        event.getEventId(),
+        store.getSuspiciousVoiceUrl(),
+        store.getSuspiciousMsg()
+    );
+    notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
+
+    // 2. Owner에게 알림 전송 + Alarm 테이블 저장
+    alarmService.createAlarm(store, event, aiMessage);
 
     return event.getEventId();
   }

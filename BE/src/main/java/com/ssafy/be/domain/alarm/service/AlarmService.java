@@ -7,6 +7,8 @@ import com.ssafy.be.domain.alarm.entity.Alarm;
 import com.ssafy.be.domain.alarm.exception.AlarmNotFoundException;
 import com.ssafy.be.domain.alarm.repository.AlarmRepository;
 import com.ssafy.be.domain.event.entity.Event;
+import com.ssafy.be.domain.notification.dto.OwnerNotification;
+import com.ssafy.be.domain.notification.service.NotificationService;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
@@ -29,16 +31,27 @@ public class AlarmService {
 
   private final AlarmRepository alarmRepository;
   private final StoreRepository storeRepository;
+  private final NotificationService notificationService;
 
   /**
-   * 1. 알림 생성
+   * 1. 알림 생성 및 Owner에게 WebSocket 알림 전송
    */
   @Transactional
-  public void createAlarm(Store store, Event event, String message) {
+  public Alarm createAlarm(Store store, Event event, String message) {
     Alarm alarm = Alarm.of(message, store, event, event.getCreatedAt());
     alarmRepository.save(alarm);
 
-    // TODO: 여기에 알림 전송 로직 추가 예정
+    // Owner에게 WebSocket 알림 전송
+    OwnerNotification notification = OwnerNotification.of(
+        alarm.getAlarmId(),
+        event.getEventId(),
+        event.getCategory().name(),
+        message,
+        alarm.getTime()
+    );
+    notificationService.sendToOwner(store.getStoreId(), notification);
+
+    return alarm;
   }
 
   /**

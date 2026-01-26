@@ -26,6 +26,12 @@ public class AnalysisSession {
   @Column(columnDefinition = "TEXT")
   private String aiDetectedItems;
 
+  @Column(columnDefinition = "TEXT")
+  private String customerItems;
+
+  @Column(columnDefinition = "TEXT")
+  private String mismatchResult;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private AnalysisStatus status;
@@ -68,5 +74,11 @@ public class AnalysisSession {
 
   public boolean isExpired() {
     return LocalDateTime.now().isAfter(this.expiresAt) || this.status == AnalysisStatus.EXPIRED;
+  }
+
+  public void savePaymentInfo(String customerItems, String mismatchResult) {
+    this.customerItems = customerItems;
+    this.mismatchResult = mismatchResult;
+    this.status = AnalysisStatus.PAYMENT_CHECKED;
   }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
+import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.event.entity.EventCategory;
@@ -11,14 +12,19 @@ import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;
 import com.ssafy.be.domain.kiosk.dto.request.CustomerItemDto;
+import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
 import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.DetectedItemDto;
+import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
 import com.ssafy.be.domain.kiosk.entity.AnalysisSession;
+import com.ssafy.be.domain.kiosk.entity.AnalysisStatus;
 import com.ssafy.be.domain.kiosk.exception.AnalysisSessionExpiredException;
 import com.ssafy.be.domain.kiosk.exception.AnalysisSessionNotFoundException;
 import com.ssafy.be.domain.kiosk.repository.AnalysisSessionRepository;
+import com.ssafy.be.domain.notification.dto.KioskNotification;
+import com.ssafy.be.domain.notification.service.NotificationService;
 import com.ssafy.be.domain.product.entity.Product;
 import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
@@ -45,6 +51,8 @@ public class KioskService {
   private final AiDetectionRepository aiDetectionRepository;
   private final ProductRepository productRepository;
   private final AiAnalysisService aiAnalysisService;
+  private final NotificationService notificationService;
+  private final AlarmService alarmService;
   private final ObjectMapper objectMapper;
 
   /**
@@ -90,10 +98,10 @@ public class KioskService {
   }
 
   /**
-   * 결제 처리
+   * 결제하기 - 불일치 여부 확인 (Event 저장 X)
    * 1. AI 인식 결과와 고객 입력 비교
-   * 2. 불일치 시 MISMATCH 이벤트 생성
-   * 3. 영상 녹화 종료 및 clipUrl 저장
+   * 2. 불일치 결과를 세션에 저장
+   * 3. 불일치 응답 반환
    */
   @Transactional
   public PaymentResponse processPayment(PaymentRequest request) {
@@ -106,35 +114,77 @@ public class KioskService {
       throw new AnalysisSessionExpiredException(request.getAnalysisSessionId());
     }
 
-    Store store = session.getStore();
-    String sessionUuid = store.getSessionUuid();
-
     // 3. AI 인식 결과 파싱
     List<DetectedItemDto> aiItems = parseAiDetectedItems(session.getAiDetectedItems());
 
     // 4. 고객 입력과 비교하여 불일치 항목 추출
     List<PaymentResponse.MismatchItemDto> mismatchItems = findMismatchItems(aiItems, request.getCustomerItems());
 
-    // 5. 영상 녹화 종료 및 clipUrl 수신
-    String clipUrl = aiAnalysisService.stopVideoRecording(sessionUuid);
-
-    Long eventId = null;
     boolean hasMismatch = !mismatchItems.isEmpty();
 
-    // 6. 불일치 존재 시 이벤트 생성
-    if (hasMismatch) {
-      eventId = createMismatchEvent(store, mismatchItems, clipUrl);
-      log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
-    }
+    // 5. 고객 입력과 불일치 결과를 세션에 저장 (결제확인에서 사용)
+    String customerItemsJson = convertCustomerItemsToJson(request.getCustomerItems());
+    String mismatchResultJson = convertMismatchItemsToJson(mismatchItems);
+    session.savePaymentInfo(customerItemsJson, mismatchResultJson);
 
-    // 7. 세션 완료 처리
-    session.complete();
+    log.info("결제하기 완료: sessionId={}, hasMismatch={}, mismatchCount={}",
+        request.getAnalysisSessionId(), hasMismatch, mismatchItems.size());
 
     return PaymentResponse.builder()
         .success(true)
         .hasMismatch(hasMismatch)
-        .eventId(eventId)
+        .eventId(null)  // Event는 결제확인에서 생성
         .mismatchItems(mismatchItems)
+        .build();
+  }
+
+  /**
+   * 결제확인 - Event, AiDetectionItem 테이블 저장 + 알림 전송
+   * 1. 세션에서 불일치 결과 조회
+   * 2. 불일치 존재 시 Event/AiDetectionItem 저장
+   * 3. 영상 녹화 종료
+   * 4. Kiosk/Owner에게 알림 전송
+   */
+  @Transactional
+  public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
+    // 1. AnalysisSession 조회
+    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
+        .orElseThrow(() -> new AnalysisSessionNotFoundException(request.getAnalysisSessionId()));
+
+    // 2. 세션 상태 확인 (PAYMENT_CHECKED 상태여야 함)
+    if (session.getStatus() != AnalysisStatus.PAYMENT_CHECKED) {
+      throw new IllegalStateException("결제하기를 먼저 진행해주세요.");
+    }
+
+    Store store = session.getStore();
+    String sessionUuid = store.getSessionUuid();
+
+    // 3. 영상 녹화 종료 및 clipUrl 수신
+    String clipUrl = aiAnalysisService.stopVideoRecording(sessionUuid);
+
+    // 4. 불일치 결과 파싱
+    List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());
+
+    Long eventId = null;
+    boolean hasMismatch = !mismatchItems.isEmpty();
+    String message;
+
+    // 5. 불일치 존재 시 이벤트 생성 + 알림 전송
+    if (hasMismatch) {
+      eventId = createMismatchEventWithNotification(store, mismatchItems, clipUrl);
+      message = "상품 불일치가 감지되어 이벤트가 생성되었습니다.";
+      log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
+    } else {
+      message = "결제가 정상적으로 완료되었습니다.";
+    }
+
+    // 6. 세션 완료 처리
+    session.complete();
+
+    return PaymentConfirmResponse.builder()
+        .success(true)
+        .eventId(eventId)
+        .message(message)
         .build();
   }
 
@@ -185,14 +235,16 @@ public class KioskService {
   }
 
   /**
-   * MISMATCH 이벤트 생성
+   * MISMATCH 이벤트 생성 + 알림 전송
    */
-  private Long createMismatchEvent(Store store, List<PaymentResponse.MismatchItemDto> mismatchItems, String clipUrl) {
+  private Long createMismatchEventWithNotification(Store store, List<PaymentResponse.MismatchItemDto> mismatchItems, String clipUrl) {
+    String aiMessage = generateMismatchMessage(mismatchItems);
+
     // 1. Event 생성
     Event event = Event.builder()
         .category(EventCategory.MISMATCH)
         .aiScore(calculateMismatchScore(mismatchItems))
-        .aiMessage(generateMismatchMessage(mismatchItems))
+        .aiMessage(aiMessage)
         .startDateTime(LocalDateTime.now())
         .store(store)
         .build();
@@ -206,7 +258,6 @@ public class KioskService {
 
     // 2. AiDetectionItem 저장
     for (PaymentResponse.MismatchItemDto mismatchItem : mismatchItems) {
-      // Product 테이블에서 이름으로 조회 (없으면 null)
       Product product = productRepository.findByName(mismatchItem.getName()).orElse(null);
 
       AiDetectionItem detectionItem = AiDetectionItem.builder()
@@ -220,6 +271,13 @@ public class KioskService {
       aiDetectionRepository.save(detectionItem);
       event.addAiDetectionItem(detectionItem);
     }
+
+    // 3. Kiosk에 불일치 알림 전송
+    KioskNotification kioskNotification = KioskNotification.ofMismatch(event.getEventId(), aiMessage);
+    notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
+
+    // 4. Owner에게 알림 전송 + Alarm 테이블 저장
+    alarmService.createAlarm(store, event, aiMessage);
 
     return event.getEventId();
   }
@@ -257,6 +315,43 @@ public class KioskService {
           .collect(Collectors.toList());
     } catch (JsonProcessingException e) {
       log.error("JSON 파싱 실패", e);
+      return Collections.emptyList();
+    }
+  }
+
+  private String convertCustomerItemsToJson(List<CustomerItemDto> items) {
+    try {
+      return objectMapper.writeValueAsString(items);
+    } catch (JsonProcessingException e) {
+      log.error("CustomerItems JSON 변환 실패", e);
+      return "[]";
+    }
+  }
+
+  private String convertMismatchItemsToJson(List<PaymentResponse.MismatchItemDto> items) {
+    try {
+      return objectMapper.writeValueAsString(items);
+    } catch (JsonProcessingException e) {
+      log.error("MismatchItems JSON 변환 실패", e);
+      return "[]";
+    }
+  }
+
+  private List<PaymentResponse.MismatchItemDto> parseMismatchResult(String json) {
+    if (json == null || json.isEmpty()) {
+      return Collections.emptyList();
+    }
+    try {
+      List<Map<String, Object>> items = objectMapper.readValue(json, new TypeReference<>() {});
+      return items.stream()
+          .map(item -> PaymentResponse.MismatchItemDto.builder()
+              .name((String) item.get("name"))
+              .aiCount((Integer) item.get("aiCount"))
+              .customerCount((Integer) item.get("customerCount"))
+              .build())
+          .collect(Collectors.toList());
+    } catch (JsonProcessingException e) {
+      log.error("MismatchResult JSON 파싱 실패", e);
       return Collections.emptyList();
     }
   }
