@@ -88,7 +88,7 @@ class ClipGenerator:
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         
         # XML에서 절도 구간 가져오기
-        theft_intervals = self.get_theft_intervals(xml_path)
+        theft_intervals = self._get_theft_intervals(xml_path)
         
         saved_count = 0
         filename = os.path.splitext(os.path.basename(video_path))[0]
@@ -131,7 +131,7 @@ class ClipGenerator:
             for s, e in selected:
                 save_name = f"{filename}_normal_{s}_{e}.mp4"
                 save_path = os.path.join(output_root, "normal", save_name)
-                self.save_clip(cap, s, e, save_path)
+                self._save_clip(cap, s, e, save_path)
                 saved_count += 1
                 
         cap.release()

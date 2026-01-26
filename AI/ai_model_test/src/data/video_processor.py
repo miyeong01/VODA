@@ -43,28 +43,25 @@ import os
 from ultralytics import YOLO
 
 class VideoPersonCropper:
-    def __init__(self, model_path='yolov8n.pt', target_size=(256, 256)):
+    def __init__(self, model_path='yolov8n.pt', target_size=(256, 256), confidence=0.5, padding=30):
         self.model = YOLO(model_path)
         self.target_size = target_size
+        self.conf = confidence 
+        self.padding = padding
 
-    # output_path를 None으로 받을 수 있게 수정
     def process_video(self, input_path, output_path=None):
-        """
-        :param output_path: 경로를 주면 저장하고, None이면 저장 안 함
-        :return: (성공여부, 처리된_프레임_리스트)
-        """
         cap = cv2.VideoCapture(input_path)
         if not cap.isOpened(): return False, []
 
         fps = cap.get(cv2.CAP_PROP_FPS)
         writer = None
-        processed_frames = [] # 메모리에 저장할 리스트
+        processed_frames = [] 
 
-        # 저장 모드일 때만 VideoWriter 초기화
+        # 저장 경로가 있을 때만 Writer 준비
         if output_path:
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
             fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-            # (writer 초기화 로직은 루프 안이나 밖 상황에 맞춰 작성)
+            # writer 생성은 실제 프레임 크기를 알 수 있는 루프 안에서 하는 게 안전함
 
         while True:
             ret, frame = cap.read()
@@ -75,43 +72,35 @@ class VideoPersonCropper:
 
             # 2. 사람 감지 확인
             if len(results[0].boxes) > 0:
-                # 가장 신뢰도 높은 사람 1명만 선택
                 box = results[0].boxes[0].xyxy.cpu().numpy()[0]
                 x1, y1, x2, y2 = map(int, box)
 
-                # Padding 적용
                 h, w, _ = frame.shape
                 x1 = max(0, x1 - self.padding)
                 y1 = max(0, y1 - self.padding)
                 x2 = min(w, x2 + self.padding)
                 y2 = min(h, y2 + self.padding)
 
-                # Crop & Resize
                 cropped_frame = frame[y1:y2, x1:x2]
+                
+                # 크롭된 이미지가 유효할 때만 처리
                 if cropped_frame.size > 0:
                     final_frame = cv2.resize(cropped_frame, self.target_size)
-
-                    if writer is None:
-                        writer = cv2.VideoWriter(output_path, fourcc, fps, self.target_size)
                     
-                    writer.write(final_frame)
-                    saved_frame_count += 1
+                    # 메모리에 담기 (나중에 쓸 수도 있음)
+                    processed_frames.append(final_frame)
 
-
-            if cropped_frame.size > 0:
-                final_frame = cv2.resize(cropped_frame, self.target_size)
-                
-                # [메모리 저장] 나중에 쓰기 위해 리스트에 담음
-                processed_frames.append(final_frame)
-
-                # [디스크 저장] 경로가 있을 때만 저장!
-                if output_path:
-                    if writer is None:
-                        writer = cv2.VideoWriter(output_path, fourcc, fps, self.target_size)
-                    writer.write(final_frame)
+                    # [디스크 저장 로직]
+                    if output_path:
+                        if writer is None:
+                            writer = cv2.VideoWriter(output_path, fourcc, fps, self.target_size)
+                        writer.write(final_frame)
 
         cap.release()
         if writer: writer.release()
+        
+        # 파일은 생성됐지만 내용이 없는 경우 삭제 (YOLO가 사람을 못 잡았을 때)
+        if output_path and len(processed_frames) == 0 and os.path.exists(output_path):
+            os.remove(output_path)
 
-        # 프레임이 하나라도 있으면 성공
         return len(processed_frames) > 0, processed_frames

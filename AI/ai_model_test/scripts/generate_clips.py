@@ -5,16 +5,19 @@ from tqdm import tqdm
 import argparse
 
 # src 모듈 경로 추가
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+current_dir = os.path.dirname(os.path.abspath(__file__))  # scripts 폴더
+project_root = os.path.dirname(current_dir)               # CCTVAI 폴더 (루트)
+sys.path.append(project_root)
 
 from src.data.clip_generator import ClipGenerator
 
 # ==============================================================================
 # [기본 설정] (Argparse로 덮어쓰기 가능)
 # ==============================================================================
-DEFAULT_VIDEO_ROOT = r"G:\내 드라이브\...\Video" # 본인 경로로 수정
-DEFAULT_XML_ROOT = r"G:\내 드라이브\...\XML"     # 본인 경로로 수정
-DEFAULT_OUTPUT_ROOT = "./temp5/dataset_clips"
+DEFAULT_VIDEO_ROOT = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Test\video" # 본인 경로로 수정
+DEFAULT_XML_ROOT = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Test\xml"     # 본인 경로로 수정
+OUTPUT_MODE = "croped"
+DEFAULT_OUTPUT_ROOT = os.path.join(project_root, OUTPUT_MODE)
 
 def main():
     parser = argparse.ArgumentParser()

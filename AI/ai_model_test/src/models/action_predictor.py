@@ -1,7 +1,20 @@
+import os, sys
 import torch
 import mmengine
 from mmengine.logging.history_buffer import HistoryBuffer 
+
+# 1. 현재 파일(action_predictor.py)의 위치: .../src/models/
+current_dir = os.path.dirname(os.path.abspath(__file__))
+
+# 2. mmaction2가 있는 위치 계산: .../src/external/mmaction2
+mmaction_root = os.path.abspath(os.path.join(current_dir, '../external/mmaction2'))
+
+# 3. 파이썬 라이브러리 경로(sys.path)에 추가
+if mmaction_root not in sys.path:
+    sys.path.append(mmaction_root)
+
 from mmaction.apis import init_recognizer, inference_recognizer
+
 
 # 최신 PyTorch/MMAction2 호환성 이슈 해결
 torch.serialization.add_safe_globals([HistoryBuffer])
