@@ -67,6 +67,23 @@ function SettingsPage() {
   const [callStartTime, setCallStartTime] = useState('09:00');
   const [callEndTime, setCallEndTime] = useState('22:00');
 
+  // 점포 변경 시 localStorage에서 시간 설정 로드
+  useEffect(() => {
+    if (selectedStoreId) {
+      const storedStartTime = localStorage.getItem(`store_${selectedStoreId}_callStartTime`);
+      const storedEndTime = localStorage.getItem(`store_${selectedStoreId}_callEndTime`);
+      if (storedStartTime) setCallStartTime(storedStartTime);
+      if (storedEndTime) setCallEndTime(storedEndTime);
+    }
+  }, [selectedStoreId]);
+
+  // 유효한 시간 형식(HH:mm)인지 검증
+  const isValidTimeFormat = (time) => {
+    if (!time || typeof time !== 'string') return false;
+    const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    return timeRegex.test(time) && time !== '00:00';
+  };
+
   // API 데이터로 상태 초기화
   useEffect(() => {
     if (storeSettingsData?.currentStore) {
@@ -76,8 +93,13 @@ function SettingsPage() {
       setLongStayMessage(currentStore.longTermStayMsg || '');
       setIsAlarmEnabled(currentStore.enableRealtimeAlarm ?? true);
       setIsCallEnabled(currentStore.enableCustomerCall ?? false);
-      setCallStartTime(currentStore.callStartTime || '09:00');
-      setCallEndTime(currentStore.callEndTime || '22:00');
+      // API 응답이 유효하면 사용, 아니면 localStorage 값 유지
+      if (isValidTimeFormat(currentStore.callStartTime)) {
+        setCallStartTime(currentStore.callStartTime);
+      }
+      if (isValidTimeFormat(currentStore.callEndTime)) {
+        setCallEndTime(currentStore.callEndTime);
+      }
     }
   }, [storeSettingsData]);
 
@@ -128,7 +150,10 @@ function SettingsPage() {
     }
 
     // 수정된 설정 데이터 (API 명세서 필드명에 맞춤)
+    // 백엔드에서 name, location을 필수로 요구함
     const settingsData = {
+      name: storeSettingsData?.currentStore?.name,
+      location: storeSettingsData?.currentStore?.location,
       greetingMsg: greeting,
       suspiciousMsg: suspiciousMessage,
       longTermStayMsg: longStayMessage,
@@ -142,6 +167,9 @@ function SettingsPage() {
       { storeId: selectedStoreId, settingsData },
       {
         onSuccess: (data) => {
+          // 시간 설정을 localStorage에 저장 (백엔드 응답과 관계없이 유지)
+          localStorage.setItem(`store_${selectedStoreId}_callStartTime`, callStartTime);
+          localStorage.setItem(`store_${selectedStoreId}_callEndTime`, callEndTime);
           alert('설정이 수정되었습니다.');
           console.log('설정 수정 성공:', data);
         },
