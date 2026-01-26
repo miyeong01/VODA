@@ -24,6 +24,8 @@ spring:
         format_sql: true
   cloud:
     aws:
+      s3:
+        bucket: ${AWS_S3_BUCKET:voda-s3-bucket}
       credentials:
         access-key: ${AWS_ACCESS_KEY_ID}
         secret-key: ${AWS_SECRET_ACCESS_KEY}
@@ -55,6 +57,4 @@ server:
     context-path: ${CONTEXT_PATH:/}
 
 storage:
-  s3:
-    bucket: ${AWS_S3_BUCKET}
-  cloudfront-url: https://d3sn...cloudfront.net
+  cloudfront-url: https://d1xbozanlc1pwu.cloudfront.net

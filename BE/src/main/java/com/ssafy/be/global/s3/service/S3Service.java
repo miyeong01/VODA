@@ -18,7 +18,7 @@ public class S3Service {
 
   private final S3Presigner s3Presigner;
 
-  @Value("${storage.s3.bucket}")
+  @Value("${spring.cloud.aws.s3.bucket}")
   private String bucket;
 
   @Value("${storage.cloudfront-url}")
