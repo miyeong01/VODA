@@ -1,6 +1,8 @@
 package com.ssafy.be.domain.camera.exception;
 
-public class CameraNotFoundException extends RuntimeException {
+import com.ssafy.be.global.error.exception.NotFoundGroupException;
+
+public class CameraNotFoundException extends NotFoundGroupException {
 
   public CameraNotFoundException() {
     super("해당 카메라를 찾을 수 없습니다.");

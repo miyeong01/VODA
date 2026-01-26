@@ -18,6 +18,11 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+ai:
+  server:
+    # 로컬 테스트 시 FastAPI 주소, 배포 시 RunPod 주소
+    url: ${AI_SERVER_URL:http://localhost:8000}
 # ==================
 # 2. 서버 및 기타 설정
 # ==================
