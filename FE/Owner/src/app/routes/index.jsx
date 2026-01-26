@@ -26,7 +26,9 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<DashboardPage />} />
       <Route path="/timeline" element={<TimelinePage />} />
       <Route path="/records" element={<RecordsPage />} />
-      <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
+      <Route path="/settings/general" element={<SettingsPage />} />
+      <Route path="/settings/camera" element={<SettingsPage />} />
       <Route path="/video-viewer/:eventId" element={<VideoViewerPage />} />
 
       {/* 5. 잘못된 경로는 대시보드로 이동 */}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Header from '@/widgets/header/ui/Header';
 import Sidebar from '@/widgets/sidebar/ui/Sidebar';
 import {
@@ -32,7 +33,11 @@ function VideoElement({ streamManager }) {
 }
 
 function SettingsPage() {
-  const [activeTab, setActiveTab] = useState('store');
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // URL 경로에 따라 활성 탭 결정
+  const activeTab = location.pathname === '/settings/camera' ? 'camera' : 'store';
 
   // 선택된 점포 ID
   const { selectedStoreId } = useSelectedStore();
@@ -216,7 +221,7 @@ function SettingsPage() {
               <button
                 key={tab.id}
                 className={`settings-tab ${activeTab === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => navigate(tab.id === 'camera' ? '/settings/camera' : '/settings/general')}
               >
                 {tab.label}
               </button>
