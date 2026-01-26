@@ -22,6 +22,7 @@ import com.ssafy.be.global.common.enums.CameraRole;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,9 @@ public class StoreService {
   private final UserRepository userRepository;
   private final AiAnalysisService aiAnalysisService;
   private final VoiceService voiceService;
+
+  @Value("${storage.cloudfront-url}")
+  private String cloudFrontUrl;
 
   public List<StoreSummaryResponse> getMyStores(Long userId) {
     // 1. 점주가 소유한 점포 리스트 조회
@@ -68,11 +72,11 @@ public class StoreService {
         .name(store.getName())
         .location(store.getLocation())
         .greetingMsg(store.getGreetingMsg())
-        .greetingVoiceUrl(store.getGreetingVoiceUrl())
+        .greetingVoiceUrl(makeFullUrl(store.getGreetingVoiceUrl()))
         .suspiciousMsg(store.getSuspiciousMsg())
-        .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
+        .suspiciousVoiceUrl(makeFullUrl(store.getSuspiciousVoiceUrl()))
         .longTermStayMsg(store.getLongTermStayMsg())
-        .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
+        .longTermStayVoiceUrl(makeFullUrl(store.getLongTermStayVoiceUrl()))
         .enableRealtimeAlarm(store.isEnableRealtimeAlarm())
         .enableCustomerCall(store.isEnableCustomerCall())
         .callStartTime(store.getCallStartTime())
@@ -187,5 +191,16 @@ public class StoreService {
         .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
         .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
         .build();
+  }
+
+  private String makeFullUrl(String objectKey) {
+    if (objectKey == null || objectKey.isBlank()) {
+      return null;
+    }
+    // 혹시라도 이미 https로 시작하면 그대로 둠
+    if (objectKey.startsWith("https")) {
+      return objectKey;
+    }
+    return cloudFrontUrl + "/" + objectKey;
   }
 }
