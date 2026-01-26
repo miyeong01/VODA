@@ -6,13 +6,23 @@ import com.ssafy.be.domain.camera.exception.CameraNotFoundException;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.event.repository.EventRepository;
+import com.ssafy.be.domain.store.entity.Store;
+import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
+import com.ssafy.be.domain.store.exception.StoreNotFoundException;
+import com.ssafy.be.domain.store.repository.StoreRepository;
+import com.ssafy.be.domain.video.dto.request.VideoListRequest;
+import com.ssafy.be.domain.video.dto.response.VideoListResponse;
+import com.ssafy.be.domain.video.dto.response.VideoResponse;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +35,43 @@ public class VideoService {
   private final VideoRepository videoRepository;
   private final CameraRepository cameraRepository;
   private final EventRepository eventRepository;
+  private final StoreRepository storeRepository;
+
+  public VideoListResponse getVideoRecords(Long userId, Long storeId, VideoListRequest request) {
+    // 1. 권한 체크
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(StoreNotFoundException::new);
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    // 2. 시간 범위 및 타입 설정
+    LocalDateTime start = request.getStartDate() != null ? LocalDate.parse(request.getStartDate()).atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
+    LocalDateTime end = request.getEndDate() != null ? LocalDate.parse(request.getEndDate()).atTime(23, 59, 59) : LocalDateTime.now();
+
+    String type = request.getType() != null ? request.getType() : "ALL";
+    String categoryName = (type.equals("ALL") || type.equals("NORMAL")) ? null : type;
+
+    // 3. Slice 조회 (size만 넘기면 알아서 size+1을 조회함)
+    PageRequest pageRequest = PageRequest.of(0, request.getSize());
+
+    Slice<Video> videoSlice = videoRepository.findVideosWithSlice(
+        storeId, type, categoryName, start, end, request.getLastVideoId(), pageRequest
+    );
+
+    // 4. DTO 변환 (Setter 대신 정적 팩토리 메서드 사용)
+    List<VideoResponse> videoDtos = videoSlice.getContent().stream()
+        .map(v -> {
+          List<String> categories = v.getEvents().stream()
+              .map(e -> e.getCategory().name())
+              .distinct()
+              .toList();
+          return VideoResponse.of(v, categories);
+        })
+        .toList();
+
+    return VideoListResponse.of(videoDtos, videoSlice.hasNext());
+  }
 
   @Transactional
   public Long saveVideoFromAi(AiVideoEndRequest request) {
