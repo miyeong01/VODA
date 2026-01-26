@@ -1,0 +1,139 @@
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.store-registration-modal {
+  background: #fff;
+  border-radius: 24px;
+  width: 90%;
+  max-width: 600px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal-content {
+  padding: 48px 56px;
+}
+
+.modal-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #111;
+  margin: 0 0 48px 0;
+}
+
+.form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 48px;
+}
+
+.input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.input-label {
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #333;
+  min-width: 80px;
+}
+
+.text-input {
+  flex: 1;
+  padding: 16px 20px;
+  border: none;
+  background-color: #f5f5f5;
+  border-radius: 12px;
+  font-size: 15px;
+  color: #111;
+  transition: background-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.text-input:focus {
+  outline: none;
+  background-color: #ebebeb;
+}
+
+.text-input::placeholder {
+  color: #999;
+}
+
+.modal-footer {
+  display: flex;
+  gap: 16px;
+}
+
+.btn-cancel,
+.btn-submit {
+  flex: 1;
+  padding: 18px 24px;
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-cancel {
+  background-color: #b0b0b0;
+  color: #fff;
+}
+
+.btn-cancel:hover {
+  background-color: #9a9a9a;
+}
+
+.btn-submit {
+  background-color: #6366f1;
+  color: #fff;
+}
+
+.btn-submit:hover:not(:disabled) {
+  background-color: #4f46e5;
+}
+
+.btn-submit:disabled {
+  background-color: #d1d5db;
+  cursor: not-allowed;
+}

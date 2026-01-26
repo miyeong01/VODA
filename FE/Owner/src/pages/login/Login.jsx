@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import './Login.css'; // CSS 파일 임포트
 import blue from '../../assets/blue.jpg'; // 이미지 임포트
 import { useNavigate } from 'react-router-dom'; // 페이지 이동을 위해 추가
+import { useLogin, useAuthStore } from '../../features/auth';
 
 const Login = () => {
   // 입력값과 에러 메시지를 관리할 State
@@ -10,9 +11,15 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const [apiError, setApiError] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
+  const [keepLogin, setKeepLogin] = useState(false);
   const navigate = useNavigate(); // 페이지 이동 훅
+
+  // 로그인 API 훅
+  const { mutate: loginMutate, isPending } = useLogin();
+  const { setAuth } = useAuthStore();
 
   // 이메일 유효성 검사 함수
   const validateEmail = (email) => {
@@ -25,6 +32,7 @@ const Login = () => {
 
     setEmailError("");
     setPasswordError("");
+    setApiError("");
 
     let isValid = true;
 
@@ -45,7 +53,35 @@ const Login = () => {
     }
 
     if (isValid) {
-      navigate("/dashboard");
+      // 로그인 API 호출
+      loginMutate(
+        { email, password },
+        {
+          onSuccess: (response) => {
+            // 로그인 성공 시 토큰과 사용자 정보 저장
+            setAuth(response.data);
+            // 로그인 유지 설정 저장
+            localStorage.setItem('keepLogin', keepLogin.toString());
+            navigate("/dashboard");
+          },
+          onError: (error) => {
+            // API 에러 처리
+            if (error.code === 401) {
+              setApiError("아이디 또는 비밀번호를 확인해주세요.");
+            } else if (error.code === 404) {
+              setApiError("회원이 존재하지 않습니다. 회원가입을 해주세요.");
+            } else if (error.code === 429) {
+              setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+            } else if (error.code === 500) {
+              setApiError("서버 오류입니다.");
+            } else if (error.code === 503) {
+              setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
+            } else {
+              setApiError(error.message || "로그인에 실패했습니다.");
+            }
+          },
+        }
+      );
     }
   }
 
@@ -115,14 +151,28 @@ const Login = () => {
               {passwordError && <span className="error-text">{passwordError}</span>}
             </div>
 
+            {/* API 에러 메시지 */}
+            {apiError && (
+              <div className="error-text" style={{ marginBottom: '16px', textAlign: 'center' }}>
+                {apiError}
+              </div>
+            )}
+
             {/* 체크박스 */}
             <div className="checkbox-group">
-              <input type="checkbox" id="keep-login" />
+              <input
+                type="checkbox"
+                id="keep-login"
+                checked={keepLogin}
+                onChange={(e) => setKeepLogin(e.target.checked)}
+              />
               <label htmlFor="keep-login">로그인 유지</label>
             </div>
 
             {/* 버튼 */}
-            <button type="submit" className="submit-btn">로그인</button>
+            <button type="submit" className="submit-btn" disabled={isPending}>
+              {isPending ? '로그인 중...' : '로그인'}
+            </button>
 
             {/* 하단 텍스트 */}
             <div className="form-footer">

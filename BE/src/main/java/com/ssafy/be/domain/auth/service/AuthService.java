@@ -47,11 +47,18 @@ public class AuthService {
     String encodedPassword = passwordEncoder.encode(request.getPassword());
 
     // 3. Entity 변환 후 저장
-    User user = request.toEntity(encodedPassword);
+    User user = User.create(
+        request.getEmail(),
+        encodedPassword,
+        request.getName(),
+        request.getPhoneNumber(),
+        request.isServiceAgree(),
+        request.isPersonalInfoAgree()
+    );
     User savedUser = userRepository.save(user);
 
-    String accessToken = jwtTokenProvider.createAccessToken(savedUser.getEmail());
-    String refreshToken = jwtTokenProvider.createRefreshToken();
+    String accessToken = jwtTokenProvider.createAccessToken(savedUser.getUserId());
+    String refreshToken = jwtTokenProvider.createRefreshToken(savedUser.getUserId());
 
     savedUser.updateRefreshToken(refreshToken);
 
@@ -73,7 +80,7 @@ public class AuthService {
   public SignupResponse login(LoginRequest request) {
     // 1. 이메일로 사용자 찾기
     User user = userRepository.findByEmail(request.getEmail())
-        .orElseThrow(() -> new UserNotFoundException());
+        .orElseThrow(UserNotFoundException::new);
 
     // 2. 비밀번호 검증
     if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -81,8 +88,8 @@ public class AuthService {
     }
 
     // 3. 토큰 생성 (더미)
-    String accessToken = jwtTokenProvider.createAccessToken(user.getEmail());
-    String refreshToken = jwtTokenProvider.createRefreshToken();
+    String accessToken = jwtTokenProvider.createAccessToken(user.getUserId());
+    String refreshToken = jwtTokenProvider.createRefreshToken(user.getUserId());
 
     user.updateRefreshToken(refreshToken);
 
@@ -104,7 +111,7 @@ public class AuthService {
   public void logout(String email) {
     // 1. 유저 찾기
     User user = userRepository.findByEmail(email)
-        .orElseThrow(() -> new UserNotFoundException());
+        .orElseThrow(UserNotFoundException::new);
 
     // 2. 리프레시 토큰 삭제 (null로 초기화)
     user.updateRefreshToken(null);
@@ -147,11 +154,11 @@ public class AuthService {
 
     // 2. DB에 있는 토큰인지 검증 (RTR)
     User user = userRepository.findByRefreshToken(request.getRefreshToken())
-        .orElseThrow(() -> new InvalidTokenException());
+        .orElseThrow(InvalidTokenException::new);
 
     // 3. 새 토큰 생성 및 저장
-    String newAccessToken = jwtTokenProvider.createAccessToken(user.getEmail());
-    String newRefreshToken = jwtTokenProvider.createRefreshToken();
+    String newAccessToken = jwtTokenProvider.createAccessToken(user.getUserId());
+    String newRefreshToken = jwtTokenProvider.createRefreshToken(user.getUserId());
     user.updateRefreshToken(newRefreshToken);
 
     // 4. 응답 반환

@@ -12,11 +12,13 @@ public class SignupResponse {
   private String refreshToken;
   private String email;
   private String name;
+  private Long mainStoreId;
 
   public static SignupResponse of(User user, String accessToken, String refreshToken) {
     return SignupResponse.builder()
         .email(user.getEmail())
         .name(user.getName())
+        .mainStoreId(user.getMainStore() == null ? null : user.getMainStore().getStoreId())
         .accessToken(accessToken)
         .refreshToken(refreshToken)
         .build();

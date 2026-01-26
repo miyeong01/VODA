@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ================================
   # 1. 데이터베이스
@@ -8,13 +6,14 @@ services:
     image: postgres:15-alpine
     container_name: voda-db
     environment:
-      POSTGRES_DB: ${POSTGRES_DB_NAME}        # .env에서 읽어옴
-      POSTGRES_USER: ${POSTGRES_USER}         # .env에서 읽어옴
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD} # .env에서 읽어옴
+      POSTGRES_DB: ${POSTGRES_DB}             # .env에서 읽어옴
+      POSTGRES_USER: ${DB_USERNAME}         # .env에서 읽어옴
+      POSTGRES_PASSWORD: ${DB_PASSWORD} # .env에서 읽어옴
     ports:
       - "5432:5432"
     volumes:
       - ./db-data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
   # ================================
   # 2. 백엔드 (Spring Boot)
@@ -28,18 +27,25 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - db
+      db:
+        condition: service_started
+        required: false
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB_NAME}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      OPENVIDU_URL: ${OPENVIDU_URL}
-      OPENVIDU_SECRET: ${OPENVIDU_SECRET}
+      - APP_PROFILE=${APP_PROFILE}
+      - CONTEXT_PATH=${CONTEXT_PATH}
+      - DDL_AUTO=${DDL_AUTO}
+      - DB_HOSTNAME=${DB_HOSTNAME}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - OPENVIDU_URL=${OPENVIDU_URL}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET}
+      - JWT_SECRET=${JWT_SECRET}
 
   # ================================
   # 3. 프론트엔드 - 키오스크 (React)
   # ================================
+
   frontend-kiosk:
     build:
       context: ./FE/Kiosk
@@ -51,6 +57,7 @@ services:
   # ================================
   # 4. 프론트엔드 - 점주 (React)
   # ================================
+
   frontend-owner:
     build:
       context: ./FE/Owner

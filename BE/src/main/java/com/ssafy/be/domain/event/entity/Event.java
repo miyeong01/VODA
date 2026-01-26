@@ -4,14 +4,22 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "events")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@SQLDelete(sql = "UPDATE events SET is_deleted = true WHERE event_id = ?")
+@SQLRestriction("is_deleted = false")
 public class Event extends BaseEntity {
 
   @Id
@@ -20,7 +28,7 @@ public class Event extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private EventCategory category = EventCategory.NORMAL;
+  private EventCategory category;
 
   @Column(nullable = false, length = 500)
   private String aiMessage;
@@ -29,18 +37,53 @@ public class Event extends BaseEntity {
   private int aiScore;
 
   @Column(nullable = false)
-  private int startOffset;
+  private LocalDateTime startDateTime;
 
-  @Column(nullable = false)
-  private int endOffset;
+  @Column
+  private LocalDateTime endDateTime;
 
-  private String thumbnailUrl;
+  @Column(length = 1023)
+  private String clipUrl;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
 
   @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "video_id", nullable = false)
+  @JoinColumn(name = "video_id")
   private Video video;
+
+  @OneToMany(mappedBy = "event", cascade = CascadeType.ALL)
+  private List<AiDetectionItem> aiDetectionItems = new ArrayList<>();
+
+  @Builder
+  private Event(EventCategory category, String aiMessage, int aiScore,
+      LocalDateTime startDateTime, LocalDateTime endDateTime,
+      String clipUrl, Store store, Video video) {
+    this.category = category;
+    this.aiMessage = aiMessage;
+    this.aiScore = aiScore;
+    this.startDateTime = startDateTime;
+    this.endDateTime = endDateTime;
+    this.clipUrl = clipUrl;
+    this.store = store;
+    this.video = video;
+  }
+
+  public void updateClipUrl(String clipUrl) {
+    this.clipUrl = clipUrl;
+  }
+
+  public void updateEndInfo(String clipUrl, LocalDateTime endDateTime) {
+    this.clipUrl = clipUrl;
+    this.endDateTime = endDateTime;
+  }
+
+  public void setVideo(Video video) {
+    this.video = video;
+  }
+
+  public void addAiDetectionItem(AiDetectionItem item) {
+    this.aiDetectionItems.add(item);
+  }
 }
