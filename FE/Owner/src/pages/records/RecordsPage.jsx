@@ -63,7 +63,7 @@ function RecordsPage() {
     endDate,
   })
 
-  // 필터 버튼 데이터
+  // 필터 버튼 데이터 (영상 기록에서는 '일반' 항상 포함)
   const filters = useMemo(() => {
     if (!statsData) {
       return [
@@ -74,7 +74,12 @@ function RecordsPage() {
         { id: 'normal', label: '일반', count: 0 },
       ]
     }
-    return mapStatsToFilters(statsData.stats, statsData.totalCount)
+    const result = mapStatsToFilters(statsData.stats, statsData.totalCount)
+    // 백엔드에서 NORMAL 통계가 안 오더라도 '일반' 버튼 항상 표시
+    if (!result.find((f) => f.id === 'normal')) {
+      result.push({ id: 'normal', label: '일반', count: 0 })
+    }
+    return result
   }, [statsData])
 
   // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)

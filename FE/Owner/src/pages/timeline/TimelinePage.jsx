@@ -49,7 +49,7 @@ function TimelinePage() {
     endDate,
   })
 
-  // 필터 버튼 데이터
+  // 필터 버튼 데이터 (타임라인에서는 '일반' 제외)
   const filters = useMemo(() => {
     if (!statsData) {
       return [
@@ -57,10 +57,10 @@ function TimelinePage() {
         { id: 'theft', label: '절도 의심', count: 0 },
         { id: 'mismatch', label: '미결제 의심', count: 0 },
         { id: 'longstay', label: '장기체류', count: 0 },
-        { id: 'normal', label: '일반', count: 0 },
       ]
     }
     return mapStatsToFilters(statsData.stats, statsData.totalCount)
+      .filter((f) => f.id !== 'normal')
   }, [statsData])
 
   // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
