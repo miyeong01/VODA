@@ -16,7 +16,7 @@ import org.springframework.data.repository.query.Param;
 public interface EventRepository extends JpaRepository<Event, Long> {
 
   // 1. 사건 목록 조회 (필터링 + 무한 스크롤)
-  @Query("SELECT e FROM Event e JOIN FETCH e.video v " +
+  @Query("SELECT e FROM Event e LEFT JOIN FETCH e.video v " +
       "WHERE e.store.storeId = :storeId " +
       "AND (:category IS NULL OR e.category = :category) " +
       "AND (e.createdAt BETWEEN :start AND :end) " +
