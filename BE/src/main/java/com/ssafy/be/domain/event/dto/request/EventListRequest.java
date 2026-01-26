@@ -15,12 +15,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 public class EventListRequest {
   private EventCategory type;   // THEFT, MISMATCH, LONGTERM
 
-  @DateTimeFormat(pattern = "yyyy-MM-dd")
-  private LocalDate startDate;  // YYYY-MM-DD
-
-  @DateTimeFormat(pattern = "yyyy-MM-dd")
-  private LocalDate endDate;    // YYYY-MM-DD
-
   private Long lastEventId;     // 마지막으로 조회된 ID (커서)
 
   @Positive(message = "조회 개수는 1 이상이어야 합니다.")
