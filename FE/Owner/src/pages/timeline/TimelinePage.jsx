@@ -5,13 +5,13 @@ import { TimelineBlock } from '@/widgets/timeline-block'
 import { FilterButtons } from '@/shared/ui'
 import { formatDateDisplay } from '@/shared/lib'
 import {
-  useEventStats,
-  useEventList,
-  useEventFilterStore,
-  mapEventToUI,
-  mapStatsToFilters,
+  useTimelineStats,
+  useTimelineList,
+  useTimelineFilterStore,
+  mapTimelineEventToUI,
+  mapTimelineStatsToFilters,
   typeToApiType,
-} from '@/features/event'
+} from '@/features/timeline'
 import { useSelectedStore } from '@/features/store'
 import './TimelinePage.css'
 
@@ -20,7 +20,7 @@ function TimelinePage() {
   const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useEventFilterStore()
+  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useTimelineFilterStore()
 
   // Timeline 진입 시 날짜를 오늘로 초기화
   useEffect(() => {
@@ -31,19 +31,19 @@ function TimelinePage() {
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
 
   // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
+  const { data: statsData, isLoading: statsLoading } = useTimelineStats(selectedStoreId, {
     startDate,
     endDate,
   })
 
-  // API: 이벤트 리스트 조회
+  // API: 타임라인 리스트 조회
   const {
     data: eventsData,
     isLoading: eventsLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(selectedStoreId, {
+  } = useTimelineList(selectedStoreId, {
     type: typeToApiType[activeFilter],
     startDate,
     endDate,
@@ -59,15 +59,14 @@ function TimelinePage() {
         { id: 'longstay', label: '장기체류', count: 0 },
       ]
     }
-    return mapStatsToFilters(statsData.stats, statsData.totalCount)
-      .filter((f) => f.id !== 'normal')
+    return mapTimelineStatsToFilters(statsData.stats, statsData.totalCount)
   }, [statsData])
 
   // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
   const events = useMemo(() => {
     if (!eventsData) return []
     return eventsData.pages.flatMap((page) =>
-      page.events.map(mapEventToUI)
+      page.events.map(mapTimelineEventToUI)
     )
   }, [eventsData])
 

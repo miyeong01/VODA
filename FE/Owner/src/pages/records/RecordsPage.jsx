@@ -4,7 +4,8 @@ import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
-import { EventCard, FilterButtons } from '@/shared/ui'
+import { FilterButtons } from '@/shared/ui'
+import RecordCard from './RecordCard'
 import { formatDateToApi, getToday, getDaysAgo } from '@/shared/lib'
 import {
   useEventStats,
@@ -130,10 +131,9 @@ function RecordsPage() {
           ) : (
             <>
               {events.map((event) => (
-                <EventCard
+                <RecordCard
                   key={event.id}
                   event={event}
-                  showDate
                   onClick={() => navigate(`/video-viewer/${event.id}`)}
                 />
               ))}
