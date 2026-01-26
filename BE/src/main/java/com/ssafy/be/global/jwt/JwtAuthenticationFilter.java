@@ -1,5 +1,6 @@
 package com.ssafy.be.global.jwt;
 
+import com.ssafy.be.global.error.exception.AuthGroupException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,19 +9,28 @@ import java.io.IOException;
 import java.util.Collections;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j; // 로그를 위해 추가
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Slf4j // 로그 사용
 @Component
-@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtTokenProvider jwtTokenProvider;
+  private final HandlerExceptionResolver resolver;
+
+  public JwtAuthenticationFilter(
+      JwtTokenProvider jwtTokenProvider,
+      @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    this.jwtTokenProvider = jwtTokenProvider;
+    this.resolver = resolver;
+  }
 
   // /auth 로 시작하는 요청은 필터를 거치지 않고 바로 통과
   @Override
@@ -51,14 +61,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // 4. SecurityContext에 인증 정보 저장
         SecurityContextHolder.getContext().setAuthentication(authentication);
       }
+
+      // 5. 성공 시 다음 필터로 진행
+      filterChain.doFilter(request, response);
+
+    } catch (AuthGroupException e) {
+      log.warn("JWT 인증 실패: {}", e.getMessage());
+      resolver.resolveException(request, response, null, e);
+
     } catch (Exception e) {
       // [핵심 수정] 토큰이 잘못되어도 에러를 던지지 않고, 로그만 찍고 넘어갑니다.
       // 이렇게 해야 SecurityConfig의 .permitAll() 설정이 작동합니다.
-      log.warn("JWT validation failed: {}", e.getMessage());
+      log.warn("필터 내 예상치 못한 에러: {}", e.getMessage());
     }
-
-    // 5. 다음 필터로 진행 (여기가 실행되어야 403이 안 뜸)
-    filterChain.doFilter(request, response);
   }
 
   private String resolveToken(HttpServletRequest request) {

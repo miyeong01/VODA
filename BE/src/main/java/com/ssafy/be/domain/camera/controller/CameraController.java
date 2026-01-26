@@ -5,6 +5,7 @@ import com.ssafy.be.domain.camera.dto.request.CameraUpdateRequest;
 import com.ssafy.be.domain.camera.dto.response.CameraListResponse;
 import com.ssafy.be.domain.camera.service.CameraService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,7 +24,7 @@ public class CameraController {
   @PostMapping
   public ResTemplate<Map<String, Long>> registerCamera(
       @AuthenticationPrincipal Long userId,
-      @RequestBody CameraRegisterRequest request) {
+      @Valid @RequestBody CameraRegisterRequest request) {
 
     Long cameraId = cameraService.registerCamera(userId, request);
 

@@ -45,7 +45,22 @@ public class SecurityConfig {
         .csrf(AbstractHttpConfigurer::disable)
         // 2. CORS 설정 연결 (아래 정의한 source 사용)
         .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-        // 3. 접근 권한 설정
+        // 3. 예외 처리 핸들러 설정
+        .exceptionHandling(exception -> exception
+            .authenticationEntryPoint((request, response, authException) -> {
+              // 401: 토큰 없이 왔을 때
+              response.setContentType("application/json;charset=UTF-8");
+              response.setStatus(401);
+              response.getWriter().write("{\"status\":401, \"message\":\"로그인이 필요합니다.\"}");
+            })
+            .accessDeniedHandler((request, response, accessException) -> {
+              // 403: 권한 부족할 때
+              response.setContentType("application/json;charset=UTF-8");
+              response.setStatus(403);
+              response.getWriter().write("{\"status\":403, \"message\":\"권한이 없습니다.\"}");
+            })
+        )
+        // 4. 접근 권한 설정
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(org.springframework.web.cors.CorsUtils::isPreFlightRequest).permitAll()
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
@@ -55,7 +70,7 @@ public class SecurityConfig {
                 "/sessions/**", "/api/sessions/**").permitAll()
             .anyRequest().authenticated()
         )
-        // 4. JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
+        // 5. JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
         .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
