@@ -3,6 +3,7 @@ package com.ssafy.be.domain.event.entity;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.entity.BaseEntity;
+import com.ssafy.be.global.common.enums.EventCategory;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;

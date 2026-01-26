@@ -13,7 +13,7 @@ import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.domain.event.entity.EventCategory;
+import com.ssafy.be.global.common.enums.EventCategory;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
