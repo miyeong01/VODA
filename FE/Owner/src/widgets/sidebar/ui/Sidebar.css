@@ -114,15 +114,45 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: all 0.15s ease;
+  user-select: none;
 }
 
-.customer-call-btn:hover {
+.customer-call-btn:hover:not(:disabled) {
   background-color: #ef4444;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(235, 65, 65, 0.3);
+}
+
+.customer-call-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(235, 65, 65, 0.2);
+}
+
+.customer-call-btn.pushing {
+  background-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3);
+  animation: pulse 1.5s infinite;
+}
+
+.customer-call-btn.connecting,
+.customer-call-btn:disabled {
+  background-color: #999;
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .customer-call-btn i {
   font-size: 14px;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.1);
+  }
 }
 
 .logout-btn {
