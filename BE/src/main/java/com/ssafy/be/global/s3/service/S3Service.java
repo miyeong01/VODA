@@ -11,6 +11,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
@@ -20,6 +23,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 public class S3Service {
 
   private final S3Presigner s3Presigner;
+  private final S3Client s3Client;
 
   @Value("${spring.cloud.aws.s3.bucket}")
   private String bucket;
@@ -27,6 +31,9 @@ public class S3Service {
   @Value("${storage.cloudfront-url}")
   private String cloudfrontUrl;
 
+  /**
+   * 프론트엔드 직접 업로드를 위한 Presigned URL 발급
+   */
   public PresignedUrlResponse getPresignedUrl(S3Purpose purpose, String fileName, String contentType) {
     // 0. 파일 타입 검증
     validateContentType(contentType);
@@ -53,6 +60,43 @@ public class S3Service {
       return new PresignedUrlResponse(presignedUrl, objectKey, LocalDateTime.now().plusMinutes(10));
     } catch (SdkException e) {
       throw new S3ServiceException("S3 URL 발급 중 서버 오류가 발생했습니다.", e);
+    }
+  }
+
+  /**
+   * 서버에서 생성된 데이터(TTS, AI 영상 등)를 S3에 직접 업로드
+   * @param contentType 파일 타입 (예: "audio/mpeg", "video/mp4")
+   */
+  public String uploadDirect(byte[] data, String fileName, S3Purpose purpose, String contentType) {
+    try {
+      String objectKey = String.format("%s/%s_%s", purpose.getPath(), UUID.randomUUID(), fileName);
+
+      PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+          .bucket(bucket)
+          .key(objectKey)
+          .contentType(contentType)
+          .build();
+
+      s3Client.putObject(putObjectRequest, RequestBody.fromBytes(data));
+
+      return objectKey;
+    } catch (SdkException e) {
+      throw new S3ServiceException("S3 직접 업로드 중 오류가 발생했습니다.", e);
+    }
+  }
+
+  /**
+   * 기존에 생성된 음성 삭제하는 용도로 사용
+   */
+  public void deleteFile(String objectKey) {
+    try {
+      DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
+          .bucket(bucket)
+          .key(objectKey)
+          .build();
+      s3Client.deleteObject(deleteObjectRequest);
+    } catch (SdkException e) {
+      throw new S3ServiceException("S3 파일 삭제 중 오류 발생", e);
     }
   }
 

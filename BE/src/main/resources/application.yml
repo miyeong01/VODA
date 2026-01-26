@@ -58,3 +58,6 @@ server:
 
 storage:
   cloudfront-url: https://d1xbozanlc1pwu.cloudfront.net
+
+gms:
+  key: ${GMS_KEY}
