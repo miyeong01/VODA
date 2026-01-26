@@ -13,7 +13,12 @@ services:
       - "5432:5432"
     volumes:
       - ./db-data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${POSTGRES_DB}" ]
+      interval: 5s   # 5초마다 체크
+      timeout: 5s    # 5초 안에 응답 없으면 실패
+      retries: 10    # 10번까지 시도
+      start_period: 10s # 초기 구동 시 10초간은 체크 유예 (DB 부팅 시간 확보)
 
   # ================================
   # 2. 백엔드 (Spring Boot)
@@ -28,8 +33,7 @@ services:
       - "8080:8080"
     depends_on:
       db:
-        condition: service_started
-        required: false
+        condition: service_healthy
     environment:
       - APP_PROFILE=${APP_PROFILE}
       - CONTEXT_PATH=${CONTEXT_PATH}
@@ -53,6 +57,8 @@ services:
     container_name: voda-fe-kiosk
     ports:
       - "3000:80"  # localhost:3000 접속 시 -> 키오스크
+    depends_on:
+      - backend
 
   # ================================
   # 4. 프론트엔드 - 점주 (React)
@@ -65,3 +71,5 @@ services:
     container_name: voda-fe-owner
     ports:
       - "3001:80"  # localhost:3001 접속 시 -> 점주 관리자
+    depends_on:
+      - backend

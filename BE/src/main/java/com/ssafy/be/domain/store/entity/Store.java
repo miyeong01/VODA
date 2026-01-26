@@ -28,7 +28,7 @@ public class Store extends BaseEntity {
   private Long storeId;
 
   @Column(nullable = false, unique = true, length = 36)
-  private String sessionUuid;
+  private String sessionId;
 
   @Column(nullable = false, length = 50)
   private String name;
@@ -70,9 +70,9 @@ public class Store extends BaseEntity {
   private User user;
 
   @PrePersist
-  public void generateSessionUuid() {
-    if (this.sessionUuid == null) {
-      this.sessionUuid = UUID.randomUUID().toString();
+  public void generateSessionId() {
+    if (this.sessionId == null) {
+      this.sessionId = UUID.randomUUID().toString();
     }
   }
 
