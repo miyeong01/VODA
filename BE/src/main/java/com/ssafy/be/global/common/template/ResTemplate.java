@@ -12,11 +12,11 @@ import lombok.extern.slf4j.Slf4j;
 @Getter
 @JsonPropertyOrder({"code", "message", "data"})
 public class ResTemplate<T> {
-	int code;
-	String message;
+	private final int code;
+	private final String message;
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	T data;
+	private final T data;
 
 	// Private 생성자 => success, error 메서드로 반환
 	public ResTemplate(HttpStatus httpStatus, String message, T data) {

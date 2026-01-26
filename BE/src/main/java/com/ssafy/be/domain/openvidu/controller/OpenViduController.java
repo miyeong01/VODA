@@ -1,14 +1,13 @@
 package com.ssafy.be.domain.openvidu.controller;
 
 import com.ssafy.be.domain.openvidu.service.OpenViduService;
-import com.ssafy.be.global.common.ResTemplate;
 import com.ssafy.be.domain.openvidu.dto.ConnectionResponse;
 
+import com.ssafy.be.global.common.template.ResTemplate;
 import io.openvidu.java.client.OpenViduHttpException;
 import io.openvidu.java.client.OpenViduJavaClientException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -28,7 +27,7 @@ public class OpenViduController {
      * @throws OpenViduHttpException OpenVidu HTTP 예외
      */
     @PostMapping("/{sessionId}/connections")
-    public ResponseEntity<ResTemplate<ConnectionResponse>> initializeSessionAndGetToken(@PathVariable("sessionId") String sessionId)
+    public ResTemplate<ConnectionResponse> initializeSessionAndGetToken(@PathVariable("sessionId") String sessionId)
             throws OpenViduJavaClientException, OpenViduHttpException {
 
         // TODO: Spring Security를 사용하여 인증된 사용자만 접근 가능하도록 해야한다
@@ -37,6 +36,6 @@ public class OpenViduController {
         String token = openViduService.initializeSessionAndGetToken(sessionId);
         ConnectionResponse response = new ConnectionResponse(token);
 
-        return ResponseEntity.ok(ResTemplate.success(HttpStatus.OK, "토큰이 성공적으로 발급되었습니다.", response));
+        return ResTemplate.success(HttpStatus.OK, "토큰이 성공적으로 발급되었습니다.", response);
     }
 }

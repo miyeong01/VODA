@@ -1,6 +1,15 @@
 import api from '@/shared/api/client'
 
 /**
+ * 사건 상세 조회
+ * GET /events/{eventId}
+ */
+export const getEventDetail = async (eventId) => {
+  const response = await api.get(`/events/${eventId}`)
+  return response.data.data
+}
+
+/**
  * 사건 유형별 통계 조회
  * GET /events/stores/{storeId}/stats
  */

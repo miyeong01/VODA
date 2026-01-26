@@ -11,6 +11,7 @@ import com.ssafy.be.domain.store.exception.TTSGenerationException;
 import com.ssafy.be.domain.store.exception.TTSTimeoutException;
 import com.ssafy.be.domain.store.service.StoreService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
 import java.util.concurrent.ForkJoinPool;
@@ -63,7 +64,7 @@ public class StoreController {
   @PatchMapping("/{storeId}/settings")
   public ResTemplate<StoreSettingDetailResponse> updateStoreSetting(
       @PathVariable Long storeId,
-      @RequestBody StoreSettingUpdateRequest request,
+      @Valid @RequestBody StoreSettingUpdateRequest request,
       Principal principal
   ) {
     Long userId = Long.parseLong(principal.getName());
@@ -77,7 +78,7 @@ public class StoreController {
 
   @PostMapping
   public ResTemplate<StoreCreateResponse> createStore(
-      @RequestBody StoreCreateRequest request,
+      @Valid @RequestBody StoreCreateRequest request,
       Principal principal
   ) {
     Long userId = Long.parseLong(principal.getName());
