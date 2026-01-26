@@ -1,76 +1,157 @@
-import asyncio
 import cv2
 import sys
 import os
 import time
+import asyncio
+from collections import deque
 
-# 모듈 경로 설정
+# [중요] 프로젝트 루트 경로 설정 (app 모듈을 찾기 위함)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from app.services.recording_service import SmartRecorder
+# 우리가 만든 서비스 모듈 임포트
+from app.services.ai_service import TheftDetectionService
+from app.services.recording_service import SmartRecorderService
 
 async def main():
-    # ==========================================
-    # [설정] 테스트할 소스를 선택하세요.
-    # VIDEO_SOURCE = 0              # 0: 노트북 웹캠
-    VIDEO_SOURCE = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Test\video\C_3_12_1_BU_SMC_08-07_13-30-11_CB_RGB_DF2_M1.mp4"  # 파일 경로: 프로젝트 폴더에 있는 파일명
-    # ==========================================
+    # ====================================================
+    # ⚙️ [설정] 환경에 맞게 경로를 수정하세요
+    # ====================================================
+    # 1. 입력 소스 (0: 웹캠, 또는 'video.mp4' 파일 경로)
+    VIDEO_SOURCE = r"C:\path\to\your\test_video.mp4" 
+    # VIDEO_SOURCE = 0 
 
-    cap = cv2.VideoCapture(VIDEO_SOURCE)
+    # 2. AI 모델 경로 (실제 파일이 있는 경로로 수정 필수!)
+    YOLO_PATH = "yolov8n.pt"  
+    TSM_CONFIG = "configs/tsm_config.py"         # 예: configs/recognition/tsm/tsm_...py
+    TSM_CHECKPOINT = "checkpoints/tsm_epoch_50.pth" # 예: checkpoints/tsm_...pth
     
-    if not cap.isOpened():
-        print(f"에러: 영상 소스({VIDEO_SOURCE})를 열 수 없습니다.")
+    # ====================================================
+
+    print("🚀 [System] 시스템 초기화 중...")
+
+    # 1. 서비스 인스턴스 생성
+    try:
+        # AI 서비스 (YOLO + TSM)
+        ai_service = TheftDetectionService(YOLO_PATH, TSM_CONFIG, TSM_CHECKPOINT)
+        
+        # 녹화 서비스 (버퍼링 + 저장)
+        recorder = SmartRecorderService(save_dir="result_recordings")
+        print("✅ [System] 모든 서비스 로드 완료!")
+        
+    except Exception as e:
+        print(f"❌ [Error] 모델 로드 실패: {e}")
+        print("💡 팁: 경로가 정확한지, 라이브러리가 설치되었는지 확인하세요.")
         return
 
-    # 영상의 원본 FPS 가져오기 (웹캠인 경우 보통 30)
+    # 2. 비디오 소스 열기
+    cap = cv2.VideoCapture(VIDEO_SOURCE)
+    if not cap.isOpened():
+        print(f"❌ [Error] 영상을 열 수 없습니다: {VIDEO_SOURCE}")
+        return
+
+    # FPS 및 딜레이 설정 (파일 재생 시 속도 조절용)
     fps = cap.get(cv2.CAP_PROP_FPS)
-    if fps <= 0: fps = 30 # 값을 못 가져오면 기본 30으로 설정
-    
-    # 프레임 간 대기 시간 계산 (밀리초 단위)
-    # 예: 30fps -> 1초/30 = 약 33ms 대기
+    if fps <= 0: fps = 30
     frame_delay_ms = int(1000 / fps)
 
-    recorder = SmartRecorder(save_dir="test_recordings")
+    # 3. 실시간 추론용 버퍼 (8프레임 슬라이딩 윈도우)
+    frame_buffer = deque(maxlen=8)
+    bbox_buffer = deque(maxlen=8)
     
-    print(f"=== 테스트 시작 (Source: {VIDEO_SOURCE}, FPS: {fps}) ===")
-    print("스페이스바(Space)를 누르고 있으면 '도난 감지'로 인식합니다.")
+    frame_cnt = 0
+    
+    # 상태 변수 (시각화용)
+    current_action_label = "Analyzing..."
+    current_confidence = 0.0
+    is_theft_detected = False
+
+    print(f"▶️ 테스트 시작 (Source: {VIDEO_SOURCE}, FPS: {fps})")
     print("종료하려면 'q'를 누르세요.")
 
     try:
         while True:
-            # 루프 시작 시간 기록 (FPS 보정용)
-            loop_start = time.time()
-
+            start_time = time.time()
+            
             ret, frame = cap.read()
-            
-            # 영상이 끝나면(ret가 False면) 루프 종료
-            # (반복 재생하고 싶다면 여기서 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)을 호출)
             if not ret:
-                print("영상 재생이 끝났습니다.")
+                print("👋 영상 종료")
                 break
-            
-            # --- [시뮬레이션 키 입력] ---
-            # waitKey에 위에서 계산한 delay를 넣어줘야 실제 속도처럼 재생됨
-            key = cv2.waitKey(frame_delay_ms) & 0xFF
-            is_theft_detected = (key == 32) # Spacebar code
-            
-            if is_theft_detected:
-                cv2.putText(frame, "THEFT DETECTED!", (50, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
-            
-            # 레코더 처리
-            recorder.process_frame(frame, is_theft_detected)
-            
-            cv2.imshow("Smart Recording Test", frame)
 
-            if key == ord('q'):
+            # ---------------------------------------------------------
+            # [Step 1] YOLO 사람 탐지 (매 프레임)
+            # ---------------------------------------------------------
+            bbox = ai_service.detect_person(frame)
+            is_person_detected = (bbox is not None)
+
+            # ---------------------------------------------------------
+            # [Step 2] 버퍼 업데이트
+            # ---------------------------------------------------------
+            frame_buffer.append(frame)
+            bbox_buffer.append(bbox)
+            frame_cnt += 1
+
+            # ---------------------------------------------------------
+            # [Step 3] TSM 행동 인식 (8프레임 찼을 때 && 4프레임마다)
+            # ---------------------------------------------------------
+            if len(frame_buffer) == 8 and frame_cnt % 4 == 0:
+                # 버퍼 스냅샷을 떠서 AI 서비스에 전달 (list 변환)
+                result = ai_service.predict_with_crop(list(frame_buffer), list(bbox_buffer))
+                
+                if result['status'] == 'success':
+                    current_action_label = result['label']       # 'Normal' or 'Theft'
+                    current_confidence = result['confidence']
+                    
+                    # 절도 판단 (Confidence 0.7 이상일 때만 True로 간주하는 등 튜닝 가능)
+                    if current_action_label == 'Theft' and current_confidence > 0.7:
+                        is_theft_detected = True
+                    else:
+                        is_theft_detected = False
+            
+            # (참고) 4프레임 사이의 공백기에는 이전 상태(is_theft_detected)를 유지함
+
+            # ---------------------------------------------------------
+            # [Step 4] 녹화 서비스에 상황 전달 (핵심!)
+            # ---------------------------------------------------------
+            #  - yolo_detected: 입장/퇴장 관리용
+            #  - tsm_detected: 절도 클립 저장용
+            recorder.process_frame(frame, is_person_detected, is_theft_detected)
+
+            # ---------------------------------------------------------
+            # [Step 5] 결과 시각화 (화면에 그리기)
+            # ---------------------------------------------------------
+            # 1. 사람 박스 그리기
+            if is_person_detected:
+                x1, y1, x2, y2 = bbox
+                # 절도 감지 시 빨간 박스, 아니면 초록 박스
+                color = (0, 0, 255) if is_theft_detected else (0, 255, 0)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+                cv2.putText(frame, "Person", (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+
+            # 2. 상태 텍스트 출력
+            status_text = f"Action: {current_action_label} ({current_confidence:.2f})"
+            bg_color = (0, 0, 255) if is_theft_detected else (0, 255, 0)
+            
+            # 텍스트 배경
+            cv2.rectangle(frame, (0, 0), (350, 40), bg_color, -1)
+            cv2.putText(frame, status_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+
+            # 3. 화면 표시
+            cv2.imshow("AI Surveillance System", frame)
+
+            # ---------------------------------------------------------
+            # [Step 6] 루프 제어
+            # ---------------------------------------------------------
+            # 'q' 키 종료
+            if cv2.waitKey(frame_delay_ms) & 0xFF == ord('q'):
                 break
             
-            # asyncio sleep은 최소화 (이미 cv2.waitKey에서 대기했으므로)
+            # 비동기 양보
             await asyncio.sleep(0.0001)
 
     finally:
         cap.release()
         cv2.destroyAllWindows()
+        print("🛑 시스템 종료 및 자원 해제")
 
 if __name__ == "__main__":
     asyncio.run(main())
