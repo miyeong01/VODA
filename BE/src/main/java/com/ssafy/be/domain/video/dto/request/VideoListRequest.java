@@ -2,6 +2,7 @@ package com.ssafy.be.domain.video.dto.request;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -14,10 +15,10 @@ public class VideoListRequest {
   private String type;          // ALL, THEFT, MISMATCH, LONGTERM, NORMAL
 
   @DateTimeFormat(pattern = "yyyy-MM-dd")
-  private String startDate;     // YYYY-MM-DD
+  private LocalDate startDate;     // YYYY-MM-DD
 
   @DateTimeFormat(pattern = "yyyy-MM-dd")
-  private String endDate;       // YYYY-MM-DD
+  private LocalDate endDate;       // YYYY-MM-DD
   private Long lastVideoId;     // 무한 스크롤 커서
 
   @Positive(message = "조회 개수는 1 이상이어야 합니다.")

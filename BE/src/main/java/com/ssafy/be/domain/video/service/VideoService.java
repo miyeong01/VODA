@@ -47,8 +47,13 @@ public class VideoService {
     }
 
     // 2. 시간 범위 및 타입 설정
-    LocalDateTime start = request.getStartDate() != null ? LocalDate.parse(request.getStartDate()).atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-    LocalDateTime end = request.getEndDate() != null ? LocalDate.parse(request.getEndDate()).atTime(23, 59, 59) : LocalDateTime.now();
+    LocalDateTime start = request.getStartDate() != null
+        ? request.getStartDate().atStartOfDay()
+        : LocalDateTime.of(2000, 1, 1, 0, 0);
+
+    LocalDateTime end = request.getEndDate() != null
+        ? request.getEndDate().atTime(23, 59, 59)
+        : LocalDateTime.now();
 
     String type = request.getType() != null ? request.getType() : "ALL";
     String categoryName = (type.equals("ALL") || type.equals("NORMAL")) ? null : type;
