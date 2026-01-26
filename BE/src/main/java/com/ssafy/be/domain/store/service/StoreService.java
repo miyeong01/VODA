@@ -1,6 +1,8 @@
 package com.ssafy.be.domain.store.service;
 
+import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.auth.exception.UserNotFoundException;
+import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
 import com.ssafy.be.domain.store.dto.request.StoreCreateRequest;
 import com.ssafy.be.domain.store.dto.request.StoreSettingUpdateRequest;
@@ -15,6 +17,8 @@ import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.domain.user.repository.UserRepository;
+import com.ssafy.be.global.common.enums.CameraRole;
+
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -29,15 +33,13 @@ public class StoreService {
   private final StoreRepository storeRepository;
   private final CameraRepository cameraRepository;
   private final UserRepository userRepository;
+  private final AiAnalysisService aiAnalysisService;
 
-  /**
-   * 점주 소유 점포 목록 조회
-   */
   public List<StoreSummaryResponse> getMyStores(Long userId) {
-    // 1. 처리: 점주가 소유한 점포 리스트 조회
+    // 1. 점주가 소유한 점포 리스트 조회
     List<Store> stores = storeRepository.findAllByUser_UserId(userId);
 
-    // 2. 반환: DTO 변환 (각 점포별 카메라 개수 조회 포함)
+    // 2. DTO 변환 (각 점포별 카메라 개수 조회 포함)
     return stores.stream()
         .map(store -> {
           Integer cameraCount = cameraRepository.countByStore_StoreId(store.getStoreId());
@@ -46,16 +48,21 @@ public class StoreService {
         .collect(Collectors.toList());
   }
 
-  /**
-   * 점포 설정 상세 조회
-   */
+  @Transactional(readOnly = true)
   public StoreSettingDetailResponse getStoreSettingDetail(Long userId, Long storeId) {
-    // 1. 검증: 점포 존재 여부 및 소유권 확인
-    Store store = validateStore(userId, storeId);
+    // 1. 상세 조회를 요청한 점포 정보 가져오기
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(() -> new StoreNotFoundException());
 
-    // 2. 처리: 점주 소유 전체 점포 목록 및 현재 점포 상세 가공
+    // 2. 권한 확인 (본인의 점포인지 검증)
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    // 3. 점주 소유 전체 점포 목록 가져오기
     List<StoreSummaryResponse> myStores = getMyStores(userId);
 
+    // 4. DTO
     StoreSettingDetailResponse.CurrentStoreDetail currentDetail = StoreSettingDetailResponse.CurrentStoreDetail.builder()
         .name(store.getName())
         .location(store.getLocation())
@@ -71,110 +78,113 @@ public class StoreService {
         .callEndTime(store.getCallEndTime())
         .build();
 
-    // 3. 반환
     return StoreSettingDetailResponse.builder()
         .currentStore(currentDetail)
         .myStores(myStores)
         .build();
   }
 
-  /**
-   * 점포 설정 업데이트
-   */
   @Transactional
   public StoreSettingDetailResponse updateStoreSetting(Long userId, Long storeId, StoreSettingUpdateRequest request) {
-    // 1. 검증: 점포 소유권 확인
-    Store store = validateStore(userId, storeId);
+    // 1. 점포 조회 및 권한 검증
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(() -> new StoreNotFoundException("점포를 찾을 수 없습니다."));
 
-    // 2. 처리: 필드 업데이트 (Null 체크 포함)
-    updateStoreFields(store, request);
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException("해당 점포에 대한 수정 권한이 없습니다.");
+    }
 
-    // 3. 반환: 수정 후 상세 정보 재조회 및 반환
+    // 2. 필드 업데이트 (null이 아닌 값만 업데이트)
+    if (request.getName() != null) store.updateName(request.getName());
+    if (request.getLocation() != null) store.updateLocation(request.getLocation());
+
+    // 메시지 수정 시 voiceUrl은 null 처리
+    if (request.getGreetingMsg() != null) {
+      store.updateGreetingVoice(request.getGreetingMsg(), null);
+    }
+    if (request.getSuspiciousMsg() != null) {
+      store.updateSuspiciousVoice(request.getSuspiciousMsg(), null);
+    }
+    if (request.getLongTermStayMsg() != null) {
+      store.updateLongTermStayVoice(request.getLongTermStayMsg(), null);
+    }
+
+    if (request.getEnableRealtimeAlarm() != null) {
+      store.updateRealtimeAlarm(request.getEnableRealtimeAlarm());
+    }
+    if (request.getEnableCustomerCall() != null) {
+      store.updateCustomerCall(request.getEnableCustomerCall());
+    }
+    if (request.getCallStartTime() != null) store.updateCallStartTime(request.getCallStartTime());
+    if (request.getCallEndTime() != null) store.updateCallEndTime(request.getCallEndTime());
+
+    // 3. 수정 후 상세 정보 반환 (기존 상세 조회 DTO 재사용)
     return getStoreSettingDetail(userId, storeId);
   }
 
-  /**
-   * 신규 점포 생성
-   */
   @Transactional
   public StoreCreateResponse createStore(Long userId, StoreCreateRequest request) {
-    // 1. 검증: 요청한 사용자가 존재하는지 확인
+    // 1. 점주(User) 조회
     User user = userRepository.findById(userId)
-        .orElseThrow(UserNotFoundException::new);
+        .orElseThrow(() -> new UserNotFoundException());
 
-    // 2. 처리: 엔티티 생성 및 데이터 매핑
-    Store store = Store.create(user, request.getName(), request.getLocation());
+    // 2. 엔티티 생성 및 데이터 매핑
+    Store store = Store.builder()
+        .user(user)
+        .name(request.getName())
+        .location(request.getLocation())
+        .build();
 
     // 3. 저장 및 반환
-    storeRepository.save(store);
+    Store savedStore = storeRepository.save(store);
+
+    Camera kioskCam = Camera.create(savedStore, CameraRole.KIOSK, "키오스크 카메라");
+    Camera mainHallCam = Camera.create(savedStore, CameraRole.MAIN_HALL, "매장 전체 카메라");
+    cameraRepository.saveAll(List.of(kioskCam, mainHallCam));
+
+    // 4. 저장 후 AI 분석 요청
+    aiAnalysisService.startAnalysis(savedStore, List.of(kioskCam, mainHallCam));
 
     return StoreCreateResponse.builder()
-        .storeId(store.getStoreId())
-        .name(store.getName())
+        .storeId(savedStore.getStoreId())
+        .name(savedStore.getName())
+        .sessionId(savedStore.getSessionUuid())
         .build();
   }
 
-  /**
-   * 점포 삭제 (Soft Delete)
-   */
   @Transactional
   public StoreDeleteResponse deleteStore(Long userId, Long storeId) {
-    // 1. 검증: 소유권 확인
-    Store store = validateStore(userId, storeId);
+    // 1. 점포 존재 여부 확인
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(() -> new StoreNotFoundException());
 
-    // 2. 처리: 삭제 상태 업데이트
-    store.delete();
+    // 2. 권한 검증 (본인의 점포인지 확인)
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
 
-    // 3. 반환
+    // 3. Soft Delete (@SQLDelete 어노테이션으로 자동 처리)
+    storeRepository.delete(store);
+
     return new StoreDeleteResponse(storeId);
   }
 
-  /**
-   * 음성 생성 상태 조회
-   */
+  @Transactional(readOnly = true)
   public StoreVoiceStatusResponse getVoiceStatus(Long storeId) {
-    // 1. 검증: 점포 존재 확인 (소유권은 API 설계에 따라 생략 가능하지만, 존재 확인은 필수)
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(StoreNotFoundException::new);
+        .orElseThrow(() -> new StoreNotFoundException());
 
-    // 2. 처리: 모든 URL 생성 완료 여부 확인
+    // 모든 URL이 null이 아니어야 완료된 것으로 간주
     if (store.getGreetingVoiceUrl() == null ||
         store.getSuspiciousVoiceUrl() == null ||
         store.getLongTermStayVoiceUrl() == null) {
-      return null;
+      return null; // 아직 생성 중
     }
 
-    // 3. 반환
     return StoreVoiceStatusResponse.builder()
         .greetingVoiceUrl(store.getGreetingVoiceUrl())
         .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
         .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
         .build();
-  }
-
-  // ================== 공통 검증 및 유틸리티 로직 ==================
-
-  private Store validateStore(Long userId, Long storeId) {
-    Store store = storeRepository.findById(storeId)
-        .orElseThrow(StoreNotFoundException::new);
-
-    if (!store.getUser().getUserId().equals(userId)) {
-      throw new StoreAccessDeniedException();
-    }
-    return store;
-  }
-
-  private void updateStoreFields(Store store, StoreSettingUpdateRequest request) {
-    if (request.getName() != null) store.updateName(request.getName());
-    if (request.getLocation() != null) store.updateLocation(request.getLocation());
-
-    if (request.getGreetingMsg() != null) store.updateGreetingVoice(request.getGreetingMsg(), null);
-    if (request.getSuspiciousMsg() != null) store.updateSuspiciousVoice(request.getSuspiciousMsg(), null);
-    if (request.getLongTermStayMsg() != null) store.updateLongTermStayVoice(request.getLongTermStayMsg(), null);
-
-    if (request.getEnableRealtimeAlarm() != null) store.updateRealtimeAlarm(request.getEnableRealtimeAlarm());
-    if (request.getEnableCustomerCall() != null) store.updateCustomerCall(request.getEnableCustomerCall());
-    if (request.getCallStartTime() != null) store.updateCallStartTime(request.getCallStartTime());
-    if (request.getCallEndTime() != null) store.updateCallEndTime(request.getCallEndTime());
   }
 }

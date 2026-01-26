@@ -1,31 +1,44 @@
 package com.ssafy.be.domain.event.service;
 
+import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
+import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
+import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
+import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.event.entity.EventCategory;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
+import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
+import com.ssafy.be.domain.notification.dto.KioskNotification;
+import com.ssafy.be.domain.notification.service.NotificationService;
+import com.ssafy.be.domain.product.entity.Product;
+import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -33,135 +46,210 @@ public class EventService {
 
   private final EventRepository eventRepository;
   private final StoreRepository storeRepository;
+  private final ProductRepository productRepository;
+  private final AiDetectionRepository aiDetectionRepository;
+  private final NotificationService notificationService;
+  private final AlarmService alarmService;
 
-  /**
-   * 사건 목록 조회 (무한 스크롤)
-   */
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
-    // 1. 권한 검증: 사용자가 해당 점포의 주인인지 확인
-    validateStore(userId, storeId);
+    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
+    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
+    EventCategory category = request.getType();
 
-    // 2. 파라미터 처리: 검색 시간 범위 및 필터 설정
-    LocalDateTime start = getStartDateTime(request.getStartDate());
-    LocalDateTime end = getEndDateTime(request.getEndDate());
+    // Pageable 생성
+    PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
-    // 3. 데이터 조회: 필터 기반 Slice 페이징 조회
+    // 1. Slice로 데이터 조회
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
-        storeId, request.getType(), start, end, request.getLastEventId(), PageRequest.of(0, request.getSize())
+        storeId, category, start, end, request.getLastEventId(), pageRequest
     );
 
-    // 4. 결과 변환 및 반환: Entity -> DTO 매핑
+    // 2. DTO 변환 및 Slice 메서드 활용
     List<EventDetailResponse> eventDtos = eventSlice.getContent().stream()
         .map(EventDetailResponse::of)
         .collect(Collectors.toList());
 
     return EventListResponse.builder()
-        .hasNext(eventSlice.hasNext())
+        .hasNext(eventSlice.hasNext()) // Slice가 제공하는 hasNext() 사용
         .events(eventDtos)
         .build();
   }
 
-  /**
-   * 사건 상세 조회
-   */
-  public EventDetailResponse getEventDetail(Long userId, Long eventId) {
-    // 1. 검증: 사건 존재 및 소유권 확인 (직접 서비스 로직에서 처리)
-    Event event = validateEvent(userId, eventId);
-
-    // 2. 반환
-    return EventDetailResponse.of(event);
-  }
-
-  /**
-   * 통계 데이터 조회
-   */
   public EventStatsResponse getEventStats(Long userId, Long storeId, EventStatsRequest request) {
-    // 1. 권한 검증: 점포 소유권 확인
-    validateStore(userId, storeId);
+    // 1. 권한 체크 (본인 점포인지)
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(() -> new StoreNotFoundException());
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
 
-    // 2. 파라미터 처리: 통계 집계 기간 설정
-    LocalDateTime start = getStartDateTime(request.getStartDate());
-    LocalDateTime end = getEndDateTime(request.getEndDate());
+    // 2. 시간 범위 설정 (기본값: 전체 기간 또는 요청된 기간)
+    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
+    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
 
-    // 3. 데이터 집계: DB에서 카테고리별 카운트 조회
+    // 3. DB에서 카테고리별 Count 조회
     List<Object[]> results = eventRepository.findStatsByStore(storeId, start, end);
-    Map<EventCategory, Long> statsMap = results.stream()
-        .collect(Collectors.toMap(result -> (EventCategory) result[0], result -> (Long) result[1]));
 
-    // 4. 결과 가공: 모든 카테고리에 대해 데이터 생성 (0건 포함)
+    // 4. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
+    Map<EventCategory, Long> statsMap = results.stream()
+        .collect(Collectors.toMap(
+            result -> (EventCategory) result[0],
+            result -> (Long) result[1]
+        ));
+
+    // 5. 모든 카테고리에 대해 데이터 생성 (0건인 항목 포함)
     List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventCategory.values())
-        .map(category -> new EventStatsResponse.CategoryStat(category.name(), statsMap.getOrDefault(category, 0L)))
+        .map(category -> new EventStatsResponse.CategoryStat(
+            category.name(),
+            statsMap.getOrDefault(category, 0L) // 없으면 0건
+        ))
         .collect(Collectors.toList());
 
-    // 5. 최종 반환
+    // 6. 전체 개수 계산 및 반환
+    int totalCount = stats.stream().mapToInt(s -> s.getCount().intValue()).sum();
+
     return EventStatsResponse.builder()
-        .totalCount(stats.stream().mapToInt(s -> s.getCount().intValue()).sum())
+        .totalCount(totalCount)
         .stats(stats)
         .build();
   }
 
-  /**
-   * TODO: 사건 영상 클립 URL 업데이트
-   */
-  @Transactional
-  public void updateEventClip(Long userId, Long eventId, String clipUrl) {
+  // 1. 사건 상세 조회
+  public EventDetailResponse getEventDetail(Long userId, Long eventId) {
+    Event event = eventRepository.findEventWithVideoAndStore(eventId)
+        .orElseThrow(() -> new EventNotFoundException()); // 404
+
+    // 본인 점포의 사건인지 권한 확인
+    if (!event.getStore().getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException(); // 403
+    }
+
+    return EventDetailResponse.of(event);
   }
 
-  /**
-   * TODO: AI 서버로부터 데이터를 받아 사건을 생성하는 로직
-   * 여기에 addAiDetectionItem(item) 호출
-   */
-  @Transactional
-  public void createEventFromAi() {}
-
-  /**
-   * 사건 상세 및 계산 불일치 결과 조회
-   */
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
-    // 1. 권한 검증: 사건 정보 로드
-    Event event = validateEvent(userId, eventId);
+    // 1. 사건 존재 확인
+    Event event = eventRepository.findEventWithVideoAndStore(eventId)
+        .orElseThrow(() -> new EventNotFoundException());
 
-    // 2. 데이터 매핑: 불일치 품목 리스트 생성
+    // 2. 권한 확인
+    if (!event.getStore().getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    // 3. 데이터 조회 및 매핑 (count != aiCount 로직 포함)
     List<MismatchResponse.MismatchItemResponse> itemDtos = event.getAiDetectionItems().stream()
         .map(item -> MismatchResponse.MismatchItemResponse.builder()
-            .name(item.getProduct().getName())
+            .name(item.getProductName())
             .count(item.getCount())
             .aiCount(item.getAiCount())
-            .barcode(item.getProduct().getBarcode())
+            .barcode(item.getProduct() != null ? item.getProduct().getBarcode() : null)
             .isMismatch(item.getCount() != item.getAiCount())
             .build())
         .collect(Collectors.toList());
 
-    // 3. 결과 반환
     return MismatchResponse.builder()
         .items(itemDtos)
         .build();
   }
 
-  // ================== 공통 검증 및 유틸리티 로직 ==================
+  // ==================== AI 콜백 관련 메서드 ====================
 
-  private void validateStore(Long userId, Long storeId) {
-    Store store = storeRepository.findById(storeId)
-        .orElseThrow(StoreNotFoundException::new);
-    if (!store.getUser().getUserId().equals(userId)) {
-      throw new StoreAccessDeniedException();
+  @Transactional
+  public Long createTheftEvent(AiTheftEventRequest request) {
+    Store store = findStoreBySession(request.getSessionId());
+    String aiMessage = generateAiMessage(EventCategory.THEFT, request.getAiScore());
+
+    Event event = Event.builder()
+        .category(EventCategory.THEFT)
+        .aiScore(request.getAiScore())
+        .aiMessage(aiMessage)
+        .startDateTime(request.getStartDateTime())
+        .store(store)
+        .build();
+
+    eventRepository.save(event);
+    log.info("도난 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+
+    // 1. Kiosk에 절도 의심 음성 URL 전송
+    KioskNotification kioskNotification = KioskNotification.ofTheft(
+        event.getEventId(),
+        store.getSuspiciousVoiceUrl(),
+        store.getSuspiciousMsg()
+    );
+    notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
+
+    // 2. Owner에게 알림 전송 + Alarm 테이블 저장
+    alarmService.createAlarm(store, event, aiMessage);
+
+    return event.getEventId();
+  }
+
+  @Transactional
+  public Long createMismatchEvent(AiMismatchEventRequest request) {
+    Store store = findStoreBySession(request.getSessionId());
+
+    Event event = Event.builder()
+        .category(EventCategory.MISMATCH)
+        .aiScore(request.getAiScore())
+        .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
+        .startDateTime(request.getStartDateTime())
+        .store(store)
+        .build();
+
+    eventRepository.save(event);
+    log.info("상품 불일치 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+
+    if (request.getItems() != null) {
+      saveDetectionItems(event, request.getItems());
+    }
+
+    return event.getEventId();
+  }
+
+  private Store findStoreBySession(String sessionId) {
+    return storeRepository.findBySessionUuid(sessionId)
+        .orElseThrow(() -> new InvalidSessionException(sessionId));
+  }
+
+  @Transactional
+  public void updateEventEnd(AiEventEndRequest request) {
+    Event event = eventRepository.findById(request.getEventId())
+        .orElseThrow(() -> new EventNotFoundException());
+
+    event.updateEndInfo(request.getClipUrl(), request.getEndDateTime());
+    log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+  }
+
+  private void saveDetectionItems(Event event, List<DetectionItemDto> items) {
+    for (DetectionItemDto itemDto : items) {
+      Product product = productRepository.findById(itemDto.getBarcode())
+          .orElse(null);
+
+      String productName = product != null ? product.getName() : itemDto.getBarcode();
+
+      AiDetectionItem detectionItem = AiDetectionItem.builder()
+          .productName(productName)
+          .count(itemDto.getCount())
+          .aiCount(itemDto.getAiCount())
+          .product(product)
+          .event(event)
+          .build();
+
+      aiDetectionRepository.save(detectionItem);
+      event.addAiDetectionItem(detectionItem);
+
+      if (product == null) {
+        log.warn("상품을 찾을 수 없음: barcode={}", itemDto.getBarcode());
+      }
     }
   }
 
-  private Event validateEvent(Long userId, Long eventId) {
-    Event event = eventRepository.findEventWithVideoAndStore(eventId)
-        .orElseThrow(EventNotFoundException::new);
-    if (!event.getStore().getUser().getUserId().equals(userId)) {
-      throw new StoreAccessDeniedException();
-    }
-    return event;
-  }
-
-  private LocalDateTime getStartDateTime(LocalDate startDate) {
-    return startDate != null ? startDate.atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-  }
-
-  private LocalDateTime getEndDateTime(LocalDate endDate) {
-    return endDate != null ? endDate.atTime(23, 59, 59) : LocalDateTime.now();
+  private String generateAiMessage(EventCategory category, int aiScore) {
+    return switch (category) {
+      case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
+      case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
+      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
+    };
   }
 }
