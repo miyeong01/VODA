@@ -19,14 +19,11 @@ public interface EventRepository extends JpaRepository<Event, Long> {
   @Query("SELECT e FROM Event e LEFT JOIN FETCH e.video v " +
       "WHERE e.store.storeId = :storeId " +
       "AND (:category IS NULL OR e.category = :category) " +
-      "AND (e.createdAt BETWEEN :start AND :end) " +
       "AND (:lastEventId IS NULL OR e.eventId < :lastEventId) " +
       "ORDER BY e.eventId DESC")
   Slice<Event> findEventsWithFilters(
       @Param("storeId") Long storeId,
       @Param("category") EventCategory category,
-      @Param("start") LocalDateTime start,
-      @Param("end") LocalDateTime end,
       @Param("lastEventId") Long lastEventId,
       Pageable pageable
   );
@@ -34,12 +31,9 @@ public interface EventRepository extends JpaRepository<Event, Long> {
   // 2. 사건 유형별 통계 조회
   @Query("SELECT e.category, COUNT(e) FROM Event e " +
       "WHERE e.store.storeId = :storeId " +
-      "AND e.createdAt BETWEEN :start AND :end " +
       "GROUP BY e.category")
   List<Object[]> findStatsByStore(
-      @Param("storeId") Long storeId,
-      @Param("start") LocalDateTime start,
-      @Param("end") LocalDateTime end
+      @Param("storeId") Long storeId
   );
 
   // 3. 사건 상세 조회 (N+1 방지 Fetch Join)
