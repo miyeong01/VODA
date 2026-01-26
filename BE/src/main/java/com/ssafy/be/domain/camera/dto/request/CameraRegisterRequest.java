@@ -9,6 +9,5 @@ import lombok.NoArgsConstructor;
 public class CameraRegisterRequest {
   private Long storeId;
   private String cameraName;
-  private String url;
   private CameraRole role;
 }

@@ -52,6 +52,18 @@ public class User extends BaseEntity {
   @JoinColumn(name = "main_store_id")
   private Store mainStore;
 
+  public static User create(String email, String password, String name, String phoneNumber,
+      boolean serviceAgree, boolean personalInfoAgree) {
+    return User.builder()
+        .email(email)
+        .password(password) // 암호화된 비밀번호가 들어와야 함
+        .name(name)
+        .phoneNumber(phoneNumber)
+        .serviceAgree(serviceAgree)
+        .personalInfoAgree(personalInfoAgree)
+        .build();
+  }
+
   public void updateRefreshToken(String refreshToken) {
     this.refreshToken = refreshToken;
   }

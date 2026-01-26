@@ -4,6 +4,7 @@ import com.ssafy.be.domain.alarm.dto.request.AlarmListRequest;
 import com.ssafy.be.domain.alarm.dto.response.AlarmListResponse;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,7 +20,7 @@ public class AlarmController {
   @GetMapping
   public ResTemplate<AlarmListResponse> getAlarms(
       @AuthenticationPrincipal Long userId,
-      @ModelAttribute AlarmListRequest request) {
+      @Valid @ModelAttribute AlarmListRequest request) {
 
     AlarmListResponse response = alarmService.getAlarms(userId, request);
 

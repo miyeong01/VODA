@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { EventCard, FilterButtons } from '@/shared/ui'
-import { formatDateToApi } from '@/shared/lib'
+import { formatDateToApi, getToday, getDaysAgo } from '@/shared/lib'
 import {
   useEventStats,
   useEventList,
@@ -13,14 +14,22 @@ import {
   mapStatsToFilters,
   typeToApiType,
 } from '@/features/event'
+import { useSelectedStore } from '@/features/store'
 import './RecordsPage.css'
 
 function RecordsPage() {
-  // TODO: 실제 storeId는 로그인한 점주의 선택된 점포에서 가져와야 함
-  const storeId = 1
+  const navigate = useNavigate()
+
+  // 선택된 점포 ID
+  const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
   const { activeFilter, startDate, endDate, setActiveFilter, setDateRange } = useEventFilterStore()
+
+  // Records 진입 시 기본 일주일 범위로 초기화
+  useEffect(() => {
+    setDateRange(getDaysAgo(7), getToday())
+  }, [setDateRange])
 
   // DatePicker용 Date 객체 변환
   const datePickerStart = startDate ? new Date(startDate) : null
@@ -36,7 +45,7 @@ function RecordsPage() {
   }
 
   // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(storeId, {
+  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
     startDate,
     endDate,
   })
@@ -48,7 +57,7 @@ function RecordsPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(storeId, {
+  } = useEventList(selectedStoreId, {
     type: typeToApiType[activeFilter],
     startDate,
     endDate,
@@ -116,7 +125,12 @@ function RecordsPage() {
           ) : (
             <>
               {events.map((event) => (
-                <EventCard key={event.id} event={event} showDate />
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  showDate
+                  onClick={() => navigate(`/video-viewer/${event.id}`)}
+                />
               ))}
               {hasNextPage && (
                 <button
