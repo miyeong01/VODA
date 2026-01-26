@@ -10,6 +10,7 @@ class OpenViduAudioPublisher {
     this.session = null;
     this.publisher = null;
     this.connectionState = 'idle';
+    this.isPublishing = false; // 발행 중 여부 추가
   }
 
   /**
@@ -55,7 +56,15 @@ class OpenViduAudioPublisher {
       if (!this.session || !this.publisher) {
         throw new Error('세션이 연결되지 않았습니다.');
       }
+
+      // 이미 publish 중이면 무시
+      if (this.isPublishing) {
+        console.log('[OpenViduPublisher] 이미 발행 중');
+        return true;
+      }
+
       await this.session.publish(this.publisher);
+      this.isPublishing = true;
       console.log('[OpenViduPublisher] 오디오 발행 시작');
       return true;
     } catch (error) {
@@ -69,13 +78,26 @@ class OpenViduAudioPublisher {
    */
   async stopPublishing() {
     try {
-      if (!this.session || !this.publisher) return;
+      if (!this.session || !this.publisher) {
+        console.warn('[OpenViduPublisher] 발행 중지 - 세션 없음');
+        return;
+      }
+
+      // publish 중이 아니면 무시
+      if (!this.isPublishing) {
+        console.log('[OpenViduPublisher] 이미 발행 중지 상태');
+        return;
+      }
+
       await this.session.unpublish(this.publisher);
+      this.isPublishing = false;
       console.log('[OpenViduPublisher] 오디오 발행 중지');
       return true;
     } catch (error) {
       console.error('[OpenViduPublisher] 발행 중지 실패:', error);
-      throw error;
+      // 에러가 나도 상태는 초기화
+      this.isPublishing = false;
+      // 에러 무시 (이미 unpublish된 상태일 수 있음)
     }
   }
 
@@ -111,6 +133,7 @@ class OpenViduAudioPublisher {
       this.session = null;
       this.publisher = null;
       this.connectionState = 'idle';
+      this.isPublishing = false;
 
       console.log('[OpenViduPublisher] 연결 해제 완료');
       return true;
