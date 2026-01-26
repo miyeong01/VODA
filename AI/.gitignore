@@ -1,0 +1,27 @@
+# Python 캐시
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 가상환경
+venv/
+env/
+.env
+.venv/
+
+# Conda/Miniforge 관련
+.conda/
+.anaconda/
+
+# IDE 설정
+.vscode/
+.idea/
+
+# 로그 및 배포 파일
+*.log
+dist/
+build/
+
+# Datasets
+ai_model_test/data/
+ai_model_test/cctvai/

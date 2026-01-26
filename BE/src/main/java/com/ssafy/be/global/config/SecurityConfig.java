@@ -1,11 +1,19 @@
 package com.ssafy.be.global.config;
 
+import com.ssafy.be.global.jwt.JwtAuthenticationFilter;
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.DispatcherType;
+import java.util.Collections;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -14,37 +22,66 @@ import java.util.Arrays;
 
 @Configuration
 @EnableWebSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
 
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-                // 1. CSRF 해제 (REST API이므로)
-                .csrf(AbstractHttpConfigurer::disable)
-                // 2. CORS 설정 연결 (아래 정의한 source 사용)
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // 3. 모든 요청에 대해 인증 없이 허용 (401 에러 해결)
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/ws/**", "/ws-stomp/**").permitAll()
-                        .anyRequest().permitAll()
-                );
+  private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-        return http.build();
-    }
+  @PostConstruct
+  public void setupSecurityContext() {
+    // 비동기 스레드에서도 보안 컨텍스트(인증 정보)를 공유할 수 있도록 설정
+    SecurityContextHolder.setStrategyName(SecurityContextHolder.MODE_INHERITABLETHREADLOCAL);
+  }
 
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration configuration = new CorsConfiguration();
+  @Bean
+  public BCryptPasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder();
+  }
 
-        // 프론트엔드 도메인 허용
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000", "http://43.203.240.171:3000", "http://localhost:3001", "http://43.203.240.171:3001"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("*"));
-        configuration.setAllowCredentials(true);
-        configuration.setMaxAge(3600L);
+  @Bean
+  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    http
+        // 1. CSRF 해제 (REST API이므로)
+        .csrf(AbstractHttpConfigurer::disable)
+        // 2. CORS 설정 연결 (아래 정의한 source 사용)
+        .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+        // 3. 접근 권한 설정
+        .authorizeHttpRequests(auth -> auth
+            .requestMatchers(org.springframework.web.cors.CorsUtils::isPreFlightRequest).permitAll()
+            .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+            .requestMatchers("/auth/**", "/api/auth/**",
+                "/ws/**", "/api/ws/**",
+                "/ws-stomp/**", "/api/ws-stomp/**",
+                "/sessions/**", "/api/sessions/**").permitAll()
+            .anyRequest().authenticated()
+        )
+        // 4. JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
+        .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", configuration);
-        return source;
-    }
+    return http.build();
+  }
+        
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration configuration = new CorsConfiguration();
+
+    // 프론트엔드 도메인 허용
+    // TODO: vercel 배포시 추가로 해당 주소도 CORS 허용
+
+    configuration.setAllowedOrigins(Arrays.asList("http://localhost:3000",
+        "http://localhost:3001",
+        "https://vodaa.shop",
+        "https://www.vodaa.shop",
+        "https://ov.vodaa.shop",
+        "https://owner.vodaa.shop",
+        "https://kiosk.vodaa.shop"));
+    configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+    configuration.setAllowedHeaders(Arrays.asList("*"));
+    configuration.setAllowCredentials(true);
+    configuration.setMaxAge(3600L);
+
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", configuration);
+    return source;
+  }
 }

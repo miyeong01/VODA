@@ -8,6 +8,7 @@ import {
   TimeSelector,
   CameraNameEditModal,
 } from '@/features/settings';
+import { StoreRegistrationModal, useGetStores } from '@/features/store';
 import { CameraTab, CameraCard } from '@/shared/ui';
 import { useVideoStream } from '@/features/video-stream';
 import './SettingsPage.css';
@@ -27,11 +28,8 @@ function VideoElement({ streamManager }) {
 function SettingsPage() {
   const [activeTab, setActiveTab] = useState('store');
 
-  // 점포 목록 (임시 데이터 - 나중에 API 연동)
-  const [stores, setStores] = useState([
-    { id: 1, name: '강남점', address: '강남구 테헤란로 123' },
-    { id: 2, name: '홍대점', address: '마포구 홍익로 456' },
-  ]);
+  // 점포 목록 조회 API
+  const { data: stores = [], isLoading: isStoresLoading, refetch: refetchStores } = useGetStores();
 
   // 메시지 설정
   const [greeting, setGreeting] = useState('어서오세요 고객님!');
@@ -63,6 +61,9 @@ function SettingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStreamId, setEditingStreamId] = useState(null);
 
+  // 점포 등록 모달
+  const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
+
   const tabs = [
     { id: 'store', label: '일반' },
     { id: 'camera', label: '카메라' },
@@ -70,7 +71,8 @@ function SettingsPage() {
 
   const handleDeleteStore = (storeId) => {
     if (window.confirm('정말 삭제하시겠습니까?')) {
-      setStores(stores.filter((store) => store.id !== storeId));
+      // TODO: 점포 삭제 API 연동
+      console.log('점포 삭제:', storeId);
     }
   };
 
@@ -97,6 +99,12 @@ function SettingsPage() {
     // TODO: API 연동 - 서버에 카메라 이름 저장
     console.log('카메라 이름 변경:', { streamId: editingStreamId, newName });
     setIsModalOpen(false);
+  };
+
+  const handleStoreRegistrationSuccess = (data) => {
+    // 점포 등록 성공 시 목록 새로고침
+    console.log('점포 등록 성공:', data);
+    refetchStores();
   };
 
   // 현재 선택된 스트림
@@ -132,15 +140,23 @@ function SettingsPage() {
                 <section className="settings-section">
                   <h2 className="section-title">점포</h2>
                   <div className="store-cards">
-                    {stores.map((store) => (
-                      <StoreCard
-                        key={store.id}
-                        name={store.name}
-                        address={store.address}
-                        onDelete={() => handleDeleteStore(store.id)}
-                      />
-                    ))}
-                    <button className="store-add-btn">+</button>
+                    {isStoresLoading ? (
+                      <span>로딩 중...</span>
+                    ) : (
+                      <>
+                        {stores.map((store) => (
+                          <StoreCard
+                            key={store.storeId}
+                            name={store.name}
+                            address={store.location}
+                            onDelete={() => handleDeleteStore(store.storeId)}
+                          />
+                        ))}
+                        <button className="store-add-btn" onClick={() => setIsStoreModalOpen(true)}>
+                          +
+                        </button>
+                      </>
+                    )}
                   </div>
                 </section>
 
@@ -266,6 +282,13 @@ function SettingsPage() {
             )}
           </div>
         </div>
+
+        {/* 점포 등록 모달 */}
+        <StoreRegistrationModal
+          isOpen={isStoreModalOpen}
+          onClose={() => setIsStoreModalOpen(false)}
+          onSuccess={handleStoreRegistrationSuccess}
+        />
       </main>
     </div>
   );

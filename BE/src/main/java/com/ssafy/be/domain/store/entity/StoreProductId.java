@@ -4,7 +4,6 @@ import jakarta.persistence.Embeddable;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
-
 import java.io.Serializable;
 
 @Embeddable
@@ -12,6 +11,6 @@ import java.io.Serializable;
 @AllArgsConstructor
 @EqualsAndHashCode
 public class StoreProductId implements Serializable {
-    private String barcode;
-    private Long storeId;
+  private String barcode;
+  private Long storeId;
 }

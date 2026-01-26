@@ -1,115 +1,83 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { EventCard, FilterButtons } from '@/shared/ui'
+import { formatDateToApi } from '@/shared/lib'
+import {
+  useEventStats,
+  useEventList,
+  useEventFilterStore,
+  mapEventToUI,
+  mapStatsToFilters,
+  typeToApiType,
+} from '@/features/event'
 import './RecordsPage.css'
 
 function RecordsPage() {
-  const [activeFilter, setActiveFilter] = useState('all')
-  const [dateRange, setDateRange] = useState([null, null])
-  const [startDate, endDate] = dateRange
+  // TODO: 실제 storeId는 로그인한 점주의 선택된 점포에서 가져와야 함
+  const storeId = 1
 
-  // TODO: API 연동 후 사건 기록 데이터로 대체
-  const records = [
-    {
-      id: 1,
-      type: 'theft',
-      title: '절도 의심',
-      score: 98,
-      path: '입구 → 1번 진열대 → 2번 진열대 → 1번 진열대',
-      duration: '45분',
-      date: '2026. 1. 3',
-      dateISO: '2026-01-03',
-      aiResponse: '여기에는 AI가 어떻게 대응했는지 적기',
-      thumbnail: null,
-    },
-    {
-      id: 2,
-      type: 'theft',
-      title: '절도 의심',
-      score: 50,
-      path: '입구 → 1번 진열대 → 2번 진열대 → 1번 진열대',
-      duration: '45분',
-      date: '2026. 1. 3',
-      dateISO: '2026-01-03',
-      aiResponse: '여기에는 AI가 어떻게 대응했는지 적기',
-      thumbnail: null,
-    },
-    {
-      id: 3,
-      type: 'normal',
-      title: '일반',
-      score: 20,
-      path: '입구 → 1번 진열대 → 2번 진열대 → 1번 진열대',
-      duration: '45분',
-      date: '2026. 1. 2',
-      dateISO: '2026-01-02',
-      aiResponse: '여기에는 AI가 어떻게 대응했는지 적기',
-      thumbnail: null,
-    },
-    {
-      id: 4,
-      type: 'longstay',
-      title: '장기거주',
-      score: 98,
-      path: '창고 → 3번 진열대 → 포장존 → 계산대',
-      duration: '1시간 20분',
-      date: '2026. 1. 2',
-      dateISO: '2026-01-02',
-      aiResponse: '여기에는 AI가 어떻게 대응했는지 적기',
-      thumbnail: null,
-    },
-  ]
+  // Zustand store
+  const { activeFilter, startDate, endDate, setActiveFilter, setDateRange } = useEventFilterStore()
 
-  const filteredByDate = useMemo(() => {
-    if (!startDate && !endDate) {
-      return records
+  // DatePicker용 Date 객체 변환
+  const datePickerStart = startDate ? new Date(startDate) : null
+  const datePickerEnd = endDate ? new Date(endDate) : null
+
+  // DatePicker 변경 핸들러
+  const handleDateChange = (range) => {
+    const [start, end] = range
+    setDateRange(
+      start ? formatDateToApi(start) : null,
+      end ? formatDateToApi(end) : null
+    )
+  }
+
+  // API: 통계 조회 (필터 버튼 count용)
+  const { data: statsData, isLoading: statsLoading } = useEventStats(storeId, {
+    startDate,
+    endDate,
+  })
+
+  // API: 이벤트 리스트 조회
+  const {
+    data: eventsData,
+    isLoading: eventsLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useEventList(storeId, {
+    type: typeToApiType[activeFilter],
+    startDate,
+    endDate,
+  })
+
+  // 필터 버튼 데이터
+  const filters = useMemo(() => {
+    if (!statsData) {
+      return [
+        { id: 'all', label: '전체', count: 0 },
+        { id: 'theft', label: '절도 의심', count: 0 },
+        { id: 'mismatch', label: '미결제 의심', count: 0 },
+        { id: 'longstay', label: '장기체류', count: 0 },
+        { id: 'normal', label: '일반', count: 0 },
+      ]
     }
+    return mapStatsToFilters(statsData.stats, statsData.totalCount)
+  }, [statsData])
 
-    const start = startDate ? new Date(startDate) : null
-    const end = endDate ? new Date(endDate) : null
-    if (end) {
-      end.setHours(23, 59, 59, 999)
-    }
+  // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
+  const events = useMemo(() => {
+    if (!eventsData) return []
+    return eventsData.pages.flatMap((page) =>
+      page.events.map(mapEventToUI)
+    )
+  }, [eventsData])
 
-    return records.filter((record) => {
-      if (!record.dateISO) {
-        return true
-      }
-
-      const recordDate = new Date(`${record.dateISO}T00:00:00`)
-      if (start && recordDate < start) return false
-      if (end && recordDate > end) return false
-      return true
-    })
-  }, [endDate, records, startDate])
-
-  const filters = useMemo(() => ([
-    { id: 'all', label: '전체', count: filteredByDate.length },
-    {
-      id: 'theft',
-      label: '절도 의심',
-      count: filteredByDate.filter(record => record.type === 'theft').length,
-    },
-    {
-      id: 'longstay',
-      label: '장기거주',
-      count: filteredByDate.filter(record => record.type === 'longstay').length,
-    },
-    {
-      id: 'normal',
-      label: '일반',
-      count: filteredByDate.filter(record => record.type === 'normal').length,
-    },
-  ]), [filteredByDate])
-
-  const filteredRecords = useMemo(() => (
-    activeFilter === 'all'
-      ? filteredByDate
-      : filteredByDate.filter(record => record.type === activeFilter)
-  ), [activeFilter, filteredByDate])
+  // 로딩 상태
+  const isLoading = statsLoading || eventsLoading
 
   return (
     <div className="records-page">
@@ -125,12 +93,11 @@ function RecordsPage() {
           />
 
           <div className="records-date-range">
-            {/* TODO: Replace with API-driven default date range */}
             <DatePicker
               selectsRange
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(range) => setDateRange(range)}
+              startDate={datePickerStart}
+              endDate={datePickerEnd}
+              onChange={handleDateChange}
               dateFormat="yyyy. M. d"
               placeholderText="날짜 선택"
               className="records-date-picker-input"
@@ -142,9 +109,26 @@ function RecordsPage() {
         </div>
 
         <div className="records-list">
-          {filteredRecords.map((record) => (
-            <EventCard key={record.id} event={record} showDate />
-          ))}
+          {isLoading ? (
+            <div className="records-loading">로딩 중...</div>
+          ) : events.length === 0 ? (
+            <div className="records-empty">해당 기간에 발생한 사건이 없습니다.</div>
+          ) : (
+            <>
+              {events.map((event) => (
+                <EventCard key={event.id} event={event} showDate />
+              ))}
+              {hasNextPage && (
+                <button
+                  className="records-load-more"
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                >
+                  {isFetchingNextPage ? '로딩 중...' : '더 보기'}
+                </button>
+              )}
+            </>
+          )}
         </div>
       </main>
     </div>

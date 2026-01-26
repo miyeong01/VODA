@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, CheckCircle } from 'lucide-react'; // CheckCircle 추가
-import './Signup.css';
+import { Eye, EyeOff, CheckCircle } from 'lucide-react';
+import './SignUp.css';
 import blue from '../../assets/blue.jpg';
+import { useSignup, useAuthStore, checkEmail } from '../../features/auth';
 
 const Signup = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // API 훅 추가
+  const { mutate: signupMutate, isPending } = useSignup();
+  const { setAuth } = useAuthStore();
 
   // 폼 데이터 상태 관리
   const [formData, setFormData] = useState({
@@ -19,27 +24,26 @@ const Signup = () => {
   });
 
   const [errors, setErrors] = useState({});
+  const [apiError, setApiError] = useState('');
   const [agreements, setAgreements] = useState({
     terms: false,
     privacy: false,
     all: false,
   });
 
-  // [수정] 누락되었던 중복 확인 관련 상태 선언 추가
-  const [isEmailVerified, setIsEmailVerified] = useState(false); 
+  const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
 
-    // 이메일 수정 시 다시 중복 확인을 하도록 초기화
     if (name === 'email') {
       setIsEmailVerified(false);
     }
   };
 
-  const handleDuplicateCheck = () => {
+  const handleDuplicateCheck = async () => {
     if (!formData.email || !formData.email.includes('@')) {
       setErrors(prev => ({ ...prev, email: "유효한 이메일을 입력해 주세요." }));
       return;
@@ -47,19 +51,23 @@ const Signup = () => {
 
     setIsChecking(true);
 
-    // DB가 없는 상태를 고려한 시뮬레이션
-    setTimeout(() => {
-      const takenEmails = "test@test.com"; // 예시로 이미 사용 중인 이메일
-      if (takenEmails.includes(formData.email)) {
+    try {
+      await checkEmail(formData.email);
+      // 성공: 사용 가능한 이메일
+      setErrors(prev => ({ ...prev, email: "" }));
+      setIsEmailVerified(true);
+      alert("사용 가능한 이메일입니다.");
+    } catch (error) {
+      // 에러: 이미 사용 중인 이메일
+      if (error.code === 409) {
         setErrors(prev => ({ ...prev, email: "이미 사용 중인 이메일입니다." }));
-        setIsEmailVerified(false);
       } else {
-        setErrors(prev => ({ ...prev, email: "" }));
-        setIsEmailVerified(true);
-        alert("사용 가능한 이메일입니다.");
+        setErrors(prev => ({ ...prev, email: "이메일 확인 중 오류가 발생했습니다." }));
       }
+      setIsEmailVerified(false);
+    } finally {
       setIsChecking(false);
-    }, 800);
+    }
   };
 
   const handleCheck = (name) => {
@@ -77,7 +85,8 @@ const Signup = () => {
     e.preventDefault();
     let newErrors = {};
 
-    // 중복 확인 여부 검사 추가
+    setApiError('');
+
     if (!isEmailVerified) {
       newErrors.email = "이메일 중복 확인이 필요합니다.";
     }
@@ -90,8 +99,10 @@ const Signup = () => {
 
     if (!formData.password) {
       newErrors.password = "비밀번호를 입력해주세요.";
-    } else if (formData.password.length < 8) {
-      newErrors.password = "8자 이상 입력해주세요.";
+    } else if (formData.password.length < 8 || formData.password.length > 16) {
+      newErrors.password = "비밀번호는 8자 이상 16자 이하여야 합니다.";
+    } else if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,16}$/.test(formData.password)) {
+      newErrors.password = "영문, 숫자, 특수문자(@$!%*#?&)를 모두 포함해야 합니다.";
     }
 
     if (formData.password !== formData.confirmPassword) {
@@ -113,10 +124,40 @@ const Signup = () => {
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('userEmail', formData.email);
-      localStorage.setItem('userName', formData.name);
-      navigate('/dashboard');
+      // 실제 회원가입 API 호출
+      signupMutate(
+        {
+          email: formData.email,
+          password: formData.password,
+          name: formData.name,
+          phoneNumber: formData.phone,
+          serviceAgree: agreements.terms,
+          personalInfoAgree: agreements.privacy,
+        },
+        {
+          onSuccess: (response) => {
+            // 회원가입 성공 시 토큰과 사용자 정보 저장
+            setAuth(response.data);
+            navigate("/dashboard");
+          },
+          onError: (error) => {
+            // API 에러 처리
+            if (error.code === 400) {
+              setApiError("잘못된 요청입니다.");
+            } else if (error.code === 409) {
+              setApiError("이미 사용 중인 이메일입니다.");
+            } else if (error.code === 429) {
+              setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+            } else if (error.code === 500) {
+              setApiError("서버 오류입니다.");
+            } else if (error.code === 503) {
+              setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
+            } else {
+              setApiError(error.message || "회원가입에 실패했습니다.");
+            }
+          },
+        }
+      );
     }
   };
 
@@ -167,7 +208,7 @@ const Signup = () => {
             <div className={`input-group ${errors.password ? 'error' : ''}`}>
               <label className="floating-label">비밀번호</label>
               <div className="password-wrapper">
-                <input name="password" type={showPassword ? "text" : "password"} className="input-field" onChange={handleChange} placeholder="8자 이상" />
+                <input name="password" type={showPassword ? "text" : "password"} className="input-field" onChange={handleChange} placeholder="영문, 숫자, 특수문자 포함 8-16자" />
                 <button type="button" className="toggle-password" onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
@@ -215,7 +256,15 @@ const Signup = () => {
               {errors.agreements && <span className="error-text">{errors.agreements}</span>}
             </div>
 
-            <button type="submit" className="submit-btn" disabled={!isEmailVerified}>회원가입</button>
+            {apiError && (
+              <div className="error-text" style={{ marginBottom: '16px', textAlign: 'center' }}>
+                {apiError}
+              </div>
+            )}
+
+            <button type="submit" className="submit-btn" disabled={!isEmailVerified || isPending}>
+              {isPending ? '회원가입 중...' : '회원가입'}
+            </button>
             <div className="form-footer">
               이미 계정이 있으신가요? <Link to="/login">로그인</Link>
             </div>

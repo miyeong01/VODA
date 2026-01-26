@@ -49,7 +49,24 @@
 .event-card-title {
   font-size: 15px;
   font-weight: 600;
-  color: #d85252;
+  color: #6B7280;
+}
+
+/* 타입별 색상 */
+.event-card-title--theft {
+  color: #DC2626;
+}
+
+.event-card-title--mismatch {
+  color: #F59E0B;
+}
+
+.event-card-title--longstay {
+  color: #8B5CF6;
+}
+
+.event-card-title--normal {
+  color: #111;
 }
 
 .event-card-separator {
@@ -60,11 +77,6 @@
   font-size: 15px;
   font-weight: 600;
   color: #111;
-}
-
-.event-card-path {
-  font-size: 13px;
-  color: #666;
 }
 
 .event-card-ai-note {
