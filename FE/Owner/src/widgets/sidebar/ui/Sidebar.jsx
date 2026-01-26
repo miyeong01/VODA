@@ -12,7 +12,7 @@ function Sidebar() {
   const menuItems = [
     { path: '/dashboard', icon: 'fa-solid fa-house', label: '대시보드' },
     { path: '/timeline', icon: 'fa-regular fa-chart-bar', label: '사건 타임라인' },
-    { path: '/records', icon: 'fa-regular fa-bell', label: '사건 기록' },
+    { path: '/records', icon: 'fa-regular fa-bell', label: '영상 기록' },
     {
       path: '/settings',
       icon: 'fa-solid fa-gear',
