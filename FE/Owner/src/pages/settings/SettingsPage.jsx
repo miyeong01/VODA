@@ -8,7 +8,13 @@ import {
   TimeSelector,
   CameraNameEditModal,
 } from '@/features/settings';
-import { StoreRegistrationModal, useGetStores } from '@/features/store';
+import {
+  StoreRegistrationModal,
+  useGetStoreSettings,
+  useUpdateStoreSettings,
+  useDeleteStore,
+  useSelectedStore,
+} from '@/features/store';
 import { CameraTab, CameraCard } from '@/shared/ui';
 import { useVideoStream } from '@/features/video-stream';
 import './SettingsPage.css';
@@ -28,21 +34,74 @@ function VideoElement({ streamManager }) {
 function SettingsPage() {
   const [activeTab, setActiveTab] = useState('store');
 
-  // 점포 목록 조회 API
-  const { data: stores = [], isLoading: isStoresLoading, refetch: refetchStores } = useGetStores();
+  // 선택된 점포 ID
+  const { selectedStoreId } = useSelectedStore();
+
+  // 점포 설정 상세 조회 API (myStores도 함께 제공됨)
+  const {
+    data: storeSettingsData,
+    isLoading: isSettingsLoading,
+    refetch: refetchSettings,
+  } = useGetStoreSettings(selectedStoreId);
+
+  // 점포 설정 수정 API
+  const { mutate: updateSettings, isPending: isUpdating } = useUpdateStoreSettings();
+
+  // 점포 삭제 API
+  const { mutate: deleteStoreMutate, isPending: isDeleting } = useDeleteStore();
+
+  // storeSettings에서 myStores 추출 (최적화: 별도 API 호출 불필요)
+  const stores = storeSettingsData?.myStores || [];
+  const isStoresLoading = isSettingsLoading;
 
   // 메시지 설정
-  const [greeting, setGreeting] = useState('어서오세요 고객님!');
+  const [greeting, setGreeting] = useState('');
   const [suspiciousMessage, setSuspiciousMessage] = useState('');
   const [longStayMessage, setLongStayMessage] = useState('');
 
   // 토글 설정
-  const [isCallEnabled, setIsCallEnabled] = useState(true);
+  const [isCallEnabled, setIsCallEnabled] = useState(false);
   const [isAlarmEnabled, setIsAlarmEnabled] = useState(true);
 
   // 시간 설정
-  const [callStartTime, setCallStartTime] = useState('21:00');
-  const [callEndTime, setCallEndTime] = useState('07:00');
+  const [callStartTime, setCallStartTime] = useState('09:00');
+  const [callEndTime, setCallEndTime] = useState('22:00');
+
+  // 점포 변경 시 localStorage에서 시간 설정 로드
+  useEffect(() => {
+    if (selectedStoreId) {
+      const storedStartTime = localStorage.getItem(`store_${selectedStoreId}_callStartTime`);
+      const storedEndTime = localStorage.getItem(`store_${selectedStoreId}_callEndTime`);
+      if (storedStartTime) setCallStartTime(storedStartTime);
+      if (storedEndTime) setCallEndTime(storedEndTime);
+    }
+  }, [selectedStoreId]);
+
+  // 유효한 시간 형식(HH:mm)인지 검증
+  const isValidTimeFormat = (time) => {
+    if (!time || typeof time !== 'string') return false;
+    const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    return timeRegex.test(time) && time !== '00:00';
+  };
+
+  // API 데이터로 상태 초기화
+  useEffect(() => {
+    if (storeSettingsData?.currentStore) {
+      const { currentStore } = storeSettingsData;
+      setGreeting(currentStore.greetingMsg || '');
+      setSuspiciousMessage(currentStore.suspiciousMsg || '');
+      setLongStayMessage(currentStore.longTermStayMsg || '');
+      setIsAlarmEnabled(currentStore.enableRealtimeAlarm ?? true);
+      setIsCallEnabled(currentStore.enableCustomerCall ?? false);
+      // API 응답이 유효하면 사용, 아니면 localStorage 값 유지
+      if (isValidTimeFormat(currentStore.callStartTime)) {
+        setCallStartTime(currentStore.callStartTime);
+      }
+      if (isValidTimeFormat(currentStore.callEndTime)) {
+        setCallEndTime(currentStore.callEndTime);
+      }
+    }
+  }, [storeSettingsData]);
 
   // WebRTC 영상 스트리밍
   const { subscribers, isConnected } = useVideoStream('store_105');
@@ -71,23 +130,55 @@ function SettingsPage() {
 
   const handleDeleteStore = (storeId) => {
     if (window.confirm('정말 삭제하시겠습니까?')) {
-      // TODO: 점포 삭제 API 연동
-      console.log('점포 삭제:', storeId);
+      deleteStoreMutate(storeId, {
+        onSuccess: () => {
+          alert('점포가 삭제되었습니다.');
+          refetchSettings();
+        },
+        onError: (error) => {
+          alert('점포 삭제에 실패했습니다.');
+          console.error('점포 삭제 실패:', error);
+        },
+      });
     }
   };
 
   const handleSave = () => {
-    // TODO: API 연동
-    console.log('저장:', {
-      stores,
-      greeting,
-      suspiciousMessage,
-      longStayMessage,
-      isCallEnabled,
-      isAlarmEnabled,
-      callStartTime,
-      callEndTime,
-    });
+    if (!selectedStoreId) {
+      alert('점포를 선택해주세요.');
+      return;
+    }
+
+    // 수정된 설정 데이터 (API 명세서 필드명에 맞춤)
+    // 백엔드에서 name, location을 필수로 요구함
+    const settingsData = {
+      name: storeSettingsData?.currentStore?.name,
+      location: storeSettingsData?.currentStore?.location,
+      greetingMsg: greeting,
+      suspiciousMsg: suspiciousMessage,
+      longTermStayMsg: longStayMessage,
+      enableRealtimeAlarm: isAlarmEnabled,
+      enableCustomerCall: isCallEnabled,
+      callStartTime: callStartTime,
+      callEndTime: callEndTime,
+    };
+
+    updateSettings(
+      { storeId: selectedStoreId, settingsData },
+      {
+        onSuccess: (data) => {
+          // 시간 설정을 localStorage에 저장 (백엔드 응답과 관계없이 유지)
+          localStorage.setItem(`store_${selectedStoreId}_callStartTime`, callStartTime);
+          localStorage.setItem(`store_${selectedStoreId}_callEndTime`, callEndTime);
+          alert('설정이 수정되었습니다.');
+          console.log('설정 수정 성공:', data);
+        },
+        onError: (error) => {
+          alert('설정 수정에 실패했습니다.');
+          console.error('설정 수정 실패:', error);
+        },
+      }
+    );
   };
 
   const handleEditCameraName = (streamId) => {
@@ -102,9 +193,9 @@ function SettingsPage() {
   };
 
   const handleStoreRegistrationSuccess = (data) => {
-    // 점포 등록 성공 시 목록 새로고침
+    // 점포 등록 성공 시 설정 새로고침 (myStores 포함)
     console.log('점포 등록 성공:', data);
-    refetchStores();
+    refetchSettings();
   };
 
   // 현재 선택된 스트림
@@ -171,10 +262,10 @@ function SettingsPage() {
                       placeholder="어서오세요 고객님!"
                     />
                     <MessageInput
-                      label="의상행동"
+                      label="이상 행동"
                       value={suspiciousMessage}
                       onChange={setSuspiciousMessage}
-                      placeholder="의심 행동 감지 시 표시할 메시지"
+                      placeholder="이상 행동 감지 시 표시할 메시지"
                     />
                     <MessageInput
                       label="장기 거주"
@@ -222,8 +313,8 @@ function SettingsPage() {
 
                 {/* 수정하기 버튼 */}
                 <div className="settings-actions">
-                  <button className="btn-save" onClick={handleSave}>
-                    수정하기
+                  <button className="btn-save" onClick={handleSave} disabled={isUpdating}>
+                    {isUpdating ? '수정 중...' : '수정하기'}
                   </button>
                 </div>
               </div>
