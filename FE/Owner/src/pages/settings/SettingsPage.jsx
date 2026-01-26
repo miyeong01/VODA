@@ -12,6 +12,7 @@ import {
   StoreRegistrationModal,
   useGetStoreSettings,
   useUpdateStoreSettings,
+  useDeleteStore,
   useSelectedStore,
 } from '@/features/store';
 import { CameraTab, CameraCard } from '@/shared/ui';
@@ -45,6 +46,9 @@ function SettingsPage() {
 
   // 점포 설정 수정 API
   const { mutate: updateSettings, isPending: isUpdating } = useUpdateStoreSettings();
+
+  // 점포 삭제 API
+  const { mutate: deleteStoreMutate, isPending: isDeleting } = useDeleteStore();
 
   // storeSettings에서 myStores 추출 (최적화: 별도 API 호출 불필요)
   const stores = storeSettingsData?.myStores || [];
@@ -104,8 +108,16 @@ function SettingsPage() {
 
   const handleDeleteStore = (storeId) => {
     if (window.confirm('정말 삭제하시겠습니까?')) {
-      // TODO: 점포 삭제 API 연동
-      console.log('점포 삭제:', storeId);
+      deleteStoreMutate(storeId, {
+        onSuccess: () => {
+          alert('점포가 삭제되었습니다.');
+          refetchSettings();
+        },
+        onError: (error) => {
+          alert('점포 삭제에 실패했습니다.');
+          console.error('점포 삭제 실패:', error);
+        },
+      });
     }
   };
 

@@ -53,9 +53,21 @@ export const updateStoreSettings = async (storeId, settingsData) => {
   return response.data;
 };
 
+/**
+ * 점포 삭제 API
+ * DELETE /stores/{storeId}
+ * @param {number} storeId - 삭제할 점포 ID
+ * @returns {Promise<Object>} 삭제된 점포 ID
+ */
+export const deleteStore = async (storeId) => {
+  const response = await api.delete(`/stores/${storeId}`);
+  return response.data;
+};
+
 export const storeApi = {
   getStores,
   getStoreSettings,
   createStore,
   updateStoreSettings,
+  deleteStore,
 };
