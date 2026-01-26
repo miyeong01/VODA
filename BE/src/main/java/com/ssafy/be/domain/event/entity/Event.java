@@ -8,15 +8,18 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
+@Builder
 @Entity
 @Table(name = "events")
 @Getter
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SQLDelete(sql = "UPDATE events SET is_deleted = true WHERE event_id = ?")
 @SQLRestriction("is_deleted = false")
@@ -53,24 +56,31 @@ public class Event extends BaseEntity {
   @JoinColumn(name = "video_id")
   private Video video;
 
-  @OneToMany(mappedBy = "event", cascade = CascadeType.ALL)
+  @Builder.Default
+  @OneToMany(mappedBy = "event", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<AiDetectionItem> aiDetectionItems = new ArrayList<>();
 
-  @Builder
-  private Event(EventCategory category, String aiMessage, int aiScore,
-      LocalDateTime startDateTime, LocalDateTime endDateTime,
-      String clipUrl, Store store, Video video) {
-    this.category = category;
-    this.aiMessage = aiMessage;
-    this.aiScore = aiScore;
-    this.startDateTime = startDateTime;
-    this.endDateTime = endDateTime;
-    this.clipUrl = clipUrl;
-    this.store = store;
-    this.video = video;
+  public static Event create(Store store, Video video, EventCategory category,
+      String aiMessage, int aiScore,
+      LocalDateTime startDateTime, LocalDateTime endDateTime) {
+    return Event.builder()
+        .store(store)
+        .video(video)
+        .category(category)
+        .aiMessage(aiMessage)
+        .aiScore(aiScore)
+        .startDateTime(startDateTime)
+        .endDateTime(endDateTime)
+        .clipUrl(null)
+        .build();
   }
 
-  // 🌟 나중에 AI가 URL 주면 업데이트하는 메서드
+  public void addAiDetectionItem(AiDetectionItem item) {
+    this.aiDetectionItems.add(item); // 1. 내 리스트에 추가
+    item.assignEvent(this);          // 2. 아이템에게 "너 주인은 나야"라고 알려줌
+  }
+
+  // TODO: 나중에 AI가 URL 주면 업데이트하는 메서드
   public void updateClipUrl(String clipUrl) {
     this.clipUrl = clipUrl;
   }

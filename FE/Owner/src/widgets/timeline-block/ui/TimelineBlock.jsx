@@ -1,11 +1,18 @@
+import { useNavigate } from 'react-router-dom'
 import { EventCard } from '@/shared/ui'
 import './TimelineBlock.css'
 
 function TimelineBlock({ event }) {
+  const navigate = useNavigate()
+
   const getTimeIndicatorClass = (score) => {
     if (score >= 80) return 'danger'
     if (score >= 40) return 'warning'
     return 'normal'
+  }
+
+  const handleClick = () => {
+    navigate(`/video-viewer/${event.id}`)
   }
 
   return (
@@ -17,8 +24,7 @@ function TimelineBlock({ event }) {
         <span className="time-text">{event.time}</span>
       </div>
 
-      {/* TODO: 사건 클릭 시 영상확인 페이지(/video-viewer)로 이동 */}
-      <EventCard event={event} />
+      <EventCard event={event} onClick={handleClick} />
     </div>
   )
 }

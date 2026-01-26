@@ -7,6 +7,15 @@ export const getToday = () => {
 }
 
 /**
+ * N일 전 날짜 (YYYY-MM-DD)
+ */
+export const getDaysAgo = (days) => {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  return date.toISOString().split('T')[0]
+}
+
+/**
  * 날짜를 표시용 포맷으로 변환 (YYYY.MM.DD)
  */
 export const formatDateDisplay = (date = new Date()) => {
