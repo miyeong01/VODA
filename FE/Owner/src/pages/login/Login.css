@@ -140,6 +140,7 @@
 
 .login-page .password-wrapper {
   position: relative;
+  width: 100%;
 }
 
 .login-page .toggle-password {
