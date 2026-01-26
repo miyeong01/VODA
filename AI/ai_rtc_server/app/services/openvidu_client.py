@@ -20,7 +20,8 @@ import ssl
 from typing import Callable, Optional, Any
 from urllib.parse import urlparse
 import websockets
-from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate
+from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc.sdp import candidate_from_sdp
 from aiortc.contrib.media import MediaRelay
 
 from app.core.config import settings
@@ -145,9 +146,16 @@ class OpenViduClient:
             self.connection_id = result.get("id")
             print(f"[OpenViduClient] 연결 ID: {self.connection_id}")
 
+            # 디버그: 전체 응답 구조 출력
+            print(f"[OpenViduClient] joinRoom 응답 키: {result.keys()}")
+
             # 기존 참가자 및 스트림 정보 처리
             participants = result.get("value", [])
+            print(f"[OpenViduClient] 참가자 수: {len(participants)}")
+
             for participant in participants:
+                # 디버그: 참가자 정보 출력
+                print(f"[OpenViduClient] 참가자 정보: {participant}")
                 await self._handle_participant(participant)
 
             return True
@@ -369,33 +377,67 @@ class OpenViduClient:
 
         # 해당 endpoint의 PeerConnection 찾기
         pc = None
+        matched_stream = None
         for stream_id, peer_conn in self.peer_connections.items():
-            if endpoint in stream_id or stream_id in endpoint:
+            if endpoint and (endpoint in stream_id or stream_id in endpoint):
                 pc = peer_conn
+                matched_stream = stream_id
                 break
 
+        if not pc:
+            # endpoint가 없으면 첫 번째 PeerConnection 사용
+            if self.peer_connections:
+                matched_stream, pc = next(iter(self.peer_connections.items()))
+
         if pc:
-            candidate = RTCIceCandidate(
-                candidate=candidate_str,
-                sdpMid=sdp_mid,
-                sdpMLineIndex=sdp_mline_index
-            )
-            await pc.addIceCandidate(candidate)
+            try:
+                # aiortc 방식: SDP 문자열에서 candidate 파싱
+                sdp_line = candidate_str
+                if not sdp_line.startswith("candidate:"):
+                    if "candidate:" in sdp_line:
+                        sdp_line = "candidate:" + sdp_line.split("candidate:", 1)[1]
+
+                candidate = candidate_from_sdp(sdp_line)
+                candidate.sdpMid = sdp_mid
+                candidate.sdpMLineIndex = sdp_mline_index
+
+                await pc.addIceCandidate(candidate)
+                print(f"[ICE] Candidate 추가 성공: {sdp_line[:50]}...")
+            except Exception as e:
+                print(f"[ICE] Candidate 파싱 실패: {e}, 원본: {candidate_str[:50]}...")
 
     async def _process_video_track(self, track, stream_id: str):
         """비디오 트랙에서 프레임 처리"""
-        print(f"[OpenViduClient] 비디오 프레임 처리 시작: {stream_id}")
+        print()
+        print("=" * 70)
+        print(f"🎥 비디오 트랙 연결됨!")
+        print("=" * 70)
+        print(f"  세션 ID   : {self.session_id}")
+        print(f"  스트림 ID : {stream_id}")
+        print("=" * 70)
+        print()
 
         frame_count = 0
+        first_frame_logged = False
+
         try:
             while True:
                 frame = await track.recv()
                 frame_count += 1
 
-                # 30프레임마다 로그
-                if frame_count % 30 == 0:
-                    print(f"[OpenViduClient] 프레임 수신 ({stream_id}): "
-                          f"{frame_count}번째, {frame.width}x{frame.height}")
+                # 첫 프레임 상세 정보
+                if not first_frame_logged:
+                    print()
+                    print("-" * 70)
+                    print("📊 프레임 상세 정보 (첫 프레임 기준)")
+                    print("-" * 70)
+                    print(f"  해상도       : {frame.width} x {frame.height} pixels")
+                    print(f"  픽셀 포맷    : {frame.format.name if hasattr(frame.format, 'name') else frame.format}")
+                    print(f"  타임베이스   : {frame.time_base if hasattr(frame, 'time_base') else 'N/A'}")
+                    print(f"  PTS          : {frame.pts if hasattr(frame, 'pts') else 'N/A'}")
+                    print("-" * 70)
+                    print()
+                    first_frame_logged = True
 
                 # 콜백 호출
                 if self.on_frame_callback:
@@ -407,7 +449,9 @@ class OpenViduClient:
                     )
 
         except Exception as e:
+            print()
             print(f"[OpenViduClient] 프레임 처리 종료 ({stream_id}): {e}")
+            print(f"  총 수신 프레임: {frame_count}")
 
     async def disconnect(self):
         """세션 연결 종료"""

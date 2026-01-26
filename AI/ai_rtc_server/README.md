@@ -147,14 +147,46 @@ AlertService → 백엔드 POST /events
 
 ## API 엔드포인트
 
+### 헬스 체크
+
 | Method | Path | 설명 |
 |--------|------|------|
 | `GET` | `/` | 헬스 체크 |
 | `GET` | `/health` | 상세 헬스 체크 (설정 포함) |
+
+### OpenVidu 세션 관리
+
+| Method | Path | 설명 |
+|--------|------|------|
 | `POST` | `/openvidu/join-session` | 세션 참가 |
 | `POST` | `/openvidu/leave-session/{session_id}` | 세션 종료 |
 | `GET` | `/openvidu/active-sessions` | 활성 세션 목록 |
 | `GET` | `/openvidu/session/{session_id}/streams` | 세션 스트림 목록 |
+
+### Spring 백엔드 호환 API (AiServerService에서 호출)
+
+| Method | Path | 설명 |
+|--------|------|------|
+| `POST` | `/analysis/start` | 분석 시작 (세션 연결) |
+| `POST` | `/analysis/stop/{session_id}` | 분석 종료 |
+| `GET` | `/analysis/status` | 분석 상태 조회 |
+| `POST` | `/kiosk/analyze` | 상품 인식 (KIOSK 카메라) |
+| `GET` | `/kiosk/status/{session_id}` | KIOSK 상태 조회 |
+| `POST` | `/video/record` | 영상 녹화 시작/종료 (MAIN_HALL) |
+| `GET` | `/video/status/{session_id}` | 녹화 상태 조회 |
+| `GET` | `/video/list` | 활성 녹화 목록 |
+
+### 디버그/테스트 API
+
+| Method | Path | 설명 |
+|--------|------|------|
+| `GET` | `/debug/stats` | 모든 세션 프레임 통계 |
+| `GET` | `/debug/stats/{session_id}` | 특정 세션 통계 |
+| `GET` | `/debug/last-frame/{session_id}` | 최근 수신 프레임 정보 |
+| `POST` | `/debug/capture/{session_id}` | 현재 프레임 캡처 |
+| `GET` | `/debug/monitor/{session_id}` | 실시간 모니터링 (터미널 로그) |
+| `GET` | `/debug/connection-test` | 연결 상태 테스트 |
+| `GET` | `/debug/help` | 디버그 API 도움말 |
 
 ---
 
@@ -201,6 +233,212 @@ docker-compose up -d
 
 ---
 
+## 영상 수신 테스트 방법
+
+### 전제 조건
+
+1. Spring 백엔드 서버 실행 중 (토큰 발급용)
+2. OpenVidu 서버 실행 중
+
+### 테스트 순서
+
+```bash
+# 터미널 1: AI 서버 실행
+cd AI/ai_rtc_server
+pip install -r requirements.txt
+python main.py
+
+# 서버 시작 시 다음과 같은 안내가 출력됩니다:
+# ======================================================================
+#   VODA AI RTC Server 시작
+# ======================================================================
+#   OpenVidu URL  : https://www.voidaa.shop
+#   Backend URL   : http://43.203.240.171:8080
+# ======================================================================
+#
+# 📹 영상 수신 테스트 방법:
+# ----------------------------------------------------------------------
+#   1. FE에서 http://localhost:3000/dev/publisher 접속
+#   2. 세션 ID 확인 (기본값: store_105)
+#   3. '카메라 시작' → '송출 시작' 클릭
+#   4. 아래 명령으로 AI 서버에 연결 요청:
+#
+#      curl -X POST http://localhost:8000/analysis/start \
+#        -H "Content-Type: application/json" \
+#        -d '{"sessionId": "store_105", "cameras": ["KIOSK"]}'
+#
+#   5. 이 터미널에서 프레임 수신 로그 확인
+# ----------------------------------------------------------------------
+```
+
+```bash
+# 터미널 2: FE 키오스크 실행
+cd FE/Kiosk
+npm install
+npm run dev
+```
+
+```
+# 브라우저에서
+1. http://localhost:3000/dev/publisher 접속
+2. 세션 ID 확인 (기본값: store_105)
+3. '카메라 시작' 클릭
+4. '송출 시작' 클릭
+```
+
+```bash
+# 터미널 3: AI 서버에 분석 시작 요청
+curl -X POST http://localhost:8000/analysis/start \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId": "store_105", "cameras": ["KIOSK"]}'
+```
+
+### 터미널 1 출력 예시 (영상 수신 성공 시)
+
+```
+======================================================================
+🎥 비디오 트랙 연결됨!
+======================================================================
+  세션 ID   : store_105
+  스트림 ID : str_xxx
+======================================================================
+
+----------------------------------------------------------------------
+📊 프레임 상세 정보 (첫 프레임 기준)
+----------------------------------------------------------------------
+  해상도       : 640 x 480 pixels
+  픽셀 포맷    : yuv420p
+  타임베이스   : 1/90000
+  PTS          : 12345
+----------------------------------------------------------------------
+
+======================================================================
+🎬 첫 프레임 수신!
+======================================================================
+  세션 ID    : store_105
+  해상도     : 640 x 480 pixels
+  포맷       : bgr24 (numpy: uint8, 3ch)
+  수신 시각  : 14:30:25.123
+======================================================================
+
+프레임 수신 중... (30프레임마다 상태 출력)
+
+[14:30:26] Frame #   30 | FPS:  29.8 | Size: 640x480 | Total: 30 | Time: 1.0s
+[14:30:27] Frame #   60 | FPS:  30.1 | Size: 640x480 | Total: 60 | Time: 2.0s
+[14:30:28] Frame #   90 | FPS:  29.9 | Size: 640x480 | Total: 90 | Time: 3.0s
+...
+```
+
+### API로 상태 확인
+
+```bash
+# 수신 상태 확인
+curl http://localhost:8000/debug/status/store_105
+
+# 응답:
+{
+  "sessionId": "store_105",
+  "totalFrames": 450,
+  "currentFps": 29.8,
+  "elapsedSeconds": 15.2,
+  "resolution": "640x480",
+  "format": "bgr24 (numpy: uint8, 3ch)",
+  "isReceiving": true
+}
+```
+
+### Swagger UI
+
+브라우저에서 `http://localhost:8000/docs` 접속
+
+---
+
+## 영상 데이터 흐름
+
+### 영상이 어떻게 들어오는가?
+
+```
+FE Publisher (브라우저)
+    │
+    │ WebRTC (openvidu-browser)
+    ▼
+OpenVidu 서버 (미디어 서버)
+    │
+    │ WebRTC (aiortc)
+    ▼
+AI RTC Server (Python)
+    │
+    └── app/services/openvidu_client.py
+        │
+        ├── 1. WebSocket 연결 (JSON-RPC 시그널링)
+        │       wss://openvidu-server/openvidu
+        │
+        ├── 2. joinRoom → 세션 참가
+        │
+        ├── 3. receiveVideoFrom → 스트림 구독
+        │
+        └── 4. RTCPeerConnection.on("track")
+                │
+                └── track.recv() → VideoFrame 객체
+                        │
+                        ├── frame.to_ndarray("bgr24")
+                        │   → numpy 배열 (height, width, 3)
+                        │   → dtype: uint8
+                        │   → OpenCV 호환 BGR 형식
+                        │
+                        └── 콜백 호출
+                            ├── debug_router: 터미널 출력
+                            ├── analysis_router: 프레임 저장
+                            └── frame_sampler: AI 분석
+```
+
+### 프레임 데이터 형식
+
+```python
+# 1. VideoFrame 객체 (aiortc에서 제공)
+frame = await track.recv()
+
+# 프레임 메타데이터
+print(f"해상도: {frame.width}x{frame.height}")  # 640x480
+print(f"포맷: {frame.format.name}")              # yuv420p
+print(f"PTS: {frame.pts}")                       # 타임스탬프
+
+# 2. numpy 배열로 변환
+img = frame.to_ndarray(format="bgr24")
+
+# 배열 정보
+print(f"shape: {img.shape}")    # (480, 640, 3)
+print(f"dtype: {img.dtype}")    # uint8
+print(f"size: {img.nbytes}")    # 921600 bytes (640*480*3)
+
+# 3. OpenCV에서 직접 사용 가능
+import cv2
+cv2.imshow("Frame", img)
+cv2.imwrite("frame.jpg", img)
+```
+
+### FE Publisher 설정 (참고)
+
+```javascript
+// FE/Kiosk/src/features/video-publish/lib/openviduPublisher.js
+const publisher = await OV.initPublisherAsync(undefined, {
+    audioSource: false,      // 오디오 없음
+    videoSource: videoSource,
+    publishAudio: false,
+    publishVideo: true,
+    resolution: '640x480',   // 해상도
+    frameRate: 30,           // 프레임레이트
+    mirror: false,
+});
+```
+
+따라서 AI 서버에서 수신하는 영상:
+- **해상도**: 640x480
+- **FPS**: 30fps
+- **포맷**: YUV420P → BGR24 (numpy array)
+
+---
+
 ## AI 담당자 작업 가이드
 
 AI 탐지 로직은 `app/services/detector.py` 파일을 생성하여 구현합니다.
@@ -236,3 +474,132 @@ AI 탐지 로직은 `app/services/detector.py` 파일을 생성하여 구현합�
 - **OpenCV** - 프레임 전처리
 - **httpx** - 비동기 HTTP 클라이언트
 - **Pydantic** - 데이터 검증 및 설정 관리
+
+---
+
+## Spring 백엔드 연동
+
+### Spring에서 AI 서버 호출
+
+```java
+// AiServerService.java
+
+// 1. 분석 시작
+public void startAnalysis(Store store, List<Camera> cameras) {
+    String apiUrl = aiServerUrl + "/analysis/start";
+
+    AiAnalysisStartRequest requestDto = AiAnalysisStartRequest.builder()
+        .sessionId(store.getSessionId())
+        .cameras(cameras.stream()
+            .map(camera -> camera.getRole().name())
+            .collect(Collectors.toList()))
+        .build();
+
+    restTemplate.postForObject(apiUrl, requestEntity, String.class);
+}
+
+// 2. 상품 인식
+public AiProductAnalysisResponse analyzeProducts(String sessionId) {
+    String apiUrl = aiServerUrl + "/kiosk/analyze";
+
+    AiProductAnalysisRequest requestDto = AiProductAnalysisRequest.builder()
+        .sessionId(sessionId)
+        .cameraRole("KIOSK")
+        .build();
+
+    return restTemplate.postForObject(apiUrl, requestEntity, AiProductAnalysisResponse.class);
+}
+
+// 3. 영상 녹화 시작
+public void startVideoRecording(String sessionId) {
+    String apiUrl = aiServerUrl + "/video/record";
+
+    AiVideoRecordRequest requestDto = AiVideoRecordRequest.builder()
+        .sessionId(sessionId)
+        .cameraRole("MAIN_HALL")
+        .action("start")
+        .build();
+
+    restTemplate.postForObject(apiUrl, requestEntity, String.class);
+}
+
+// 4. 영상 녹화 종료
+public String stopVideoRecording(String sessionId) {
+    String apiUrl = aiServerUrl + "/video/record";
+
+    AiVideoRecordRequest requestDto = AiVideoRecordRequest.builder()
+        .sessionId(sessionId)
+        .cameraRole("MAIN_HALL")
+        .action("stop")
+        .build();
+
+    AiVideoRecordResponse response = restTemplate.postForObject(
+        apiUrl, requestEntity, AiVideoRecordResponse.class);
+    return response.getClipUrl();
+}
+```
+
+### API 요청/응답 형식
+
+```json
+// POST /analysis/start
+// 요청
+{
+    "sessionId": "ses_ABC123",
+    "cameras": ["KIOSK", "MAIN_HALL"]
+}
+// 응답
+{
+    "status": "success",
+    "message": "세션 ses_ABC123 분석이 시작되었습니다",
+    "sessionId": "ses_ABC123",
+    "connectedCameras": ["KIOSK", "MAIN_HALL"]
+}
+
+// POST /kiosk/analyze
+// 요청
+{
+    "sessionId": "ses_ABC123",
+    "cameraRole": "KIOSK"
+}
+// 응답
+{
+    "sessionId": "ses_ABC123",
+    "items": [
+        {"barcode": "8801234567890", "name": "상품A", "count": 2, "confidence": 0.95},
+        {"barcode": "8809876543210", "name": "상품B", "count": 1, "confidence": 0.88}
+    ],
+    "message": "2개 상품 탐지됨",
+    "capturedAt": "2024-01-15T10:30:00"
+}
+
+// POST /video/record (start)
+// 요청
+{
+    "sessionId": "ses_ABC123",
+    "cameraRole": "MAIN_HALL",
+    "action": "start"
+}
+// 응답
+{
+    "status": "success",
+    "message": "세션 ses_ABC123 녹화가 시작되었습니다",
+    "sessionId": "ses_ABC123"
+}
+
+// POST /video/record (stop)
+// 요청
+{
+    "sessionId": "ses_ABC123",
+    "cameraRole": "MAIN_HALL",
+    "action": "stop"
+}
+// 응답
+{
+    "status": "success",
+    "message": "세션 ses_ABC123 녹화가 종료되었습니다",
+    "sessionId": "ses_ABC123",
+    "clipUrl": "/recordings/ses_ABC123_20240115_103000_abc123.mp4",
+    "duration": 120.5
+}
+```

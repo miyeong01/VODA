@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import rtc_router, openvidu_router
+from app.api import rtc_router, openvidu_router, analysis_router, kiosk_router, video_router, debug_router
 from app.core.config import settings
 from app.services.frame_sampler import get_sampler
 
@@ -27,24 +27,33 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """서버 시작/종료 시 실행되는 코드"""
     # 시작 시
-    logger.info("=" * 50)
-    logger.info("VODA AI RTC Server 시작")
-    logger.info(f"OpenVidu URL: {settings.openvidu_url}")
-    logger.info(f"Backend URL: {settings.backend_url}")
-    logger.info(f"프레임 샘플링: {settings.sample_every_n_frames}프레임마다")
-    logger.info("=" * 50)
+    print("\n")
+    print("=" * 70)
+    print("  VODA AI RTC Server 시작")
+    print("=" * 70)
+    print(f"  OpenVidu URL  : {settings.openvidu_url}")
+    print(f"  Backend URL   : {settings.backend_url}")
+    print(f"  프레임 샘플링 : {settings.sample_every_n_frames}프레임마다")
+    print("=" * 70)
+    print()
+    print("📹 영상 수신 테스트 방법:")
+    print("-" * 70)
+    print("  1. FE에서 http://localhost:3000/dev/publisher 접속")
+    print("  2. 세션 ID 확인 (기본값: store_105)")
+    print("  3. '카메라 시작' → '송출 시작' 클릭")
+    print("  4. 아래 명령으로 AI 서버에 연결 요청:")
+    print()
+    print('     curl -X POST http://localhost:8000/analysis/start \\')
+    print('       -H "Content-Type: application/json" \\')
+    print('       -d \'{"sessionId": "store_105", "cameras": ["KIOSK"]}\'')
+    print()
+    print("  5. 이 터미널에서 프레임 수신 로그 확인")
+    print("-" * 70)
+    print()
 
     # 프레임 샘플러 초기화
     sampler = get_sampler()
     logger.info(f"FrameSampler 초기화 완료: {sampler.get_stats()}")
-
-    # AI 탐지기 등록 (AI 담당자가 구현하면 여기서 로드)
-    # try:
-    #     from app.services.detector import init_detector
-    #     init_detector()
-    #     logger.info("AI 탐지기 초기화 완료")
-    # except ImportError:
-    #     logger.warning("AI 탐지기 미구현 (detector.py 없음)")
 
     yield
 
@@ -77,6 +86,14 @@ app.add_middleware(
 # 라우터 등록
 app.include_router(rtc_router.router, prefix="/rtc", tags=["WebRTC"])
 app.include_router(openvidu_router.router, prefix="/openvidu", tags=["OpenVidu"])
+
+# Spring 백엔드 호환 API (AiServerService에서 호출)
+app.include_router(analysis_router.router, prefix="/analysis", tags=["Analysis"])
+app.include_router(kiosk_router.router, prefix="/kiosk", tags=["Kiosk"])
+app.include_router(video_router.router, prefix="/video", tags=["Video"])
+
+# 디버그/테스트 API
+app.include_router(debug_router.router, prefix="/debug", tags=["Debug"])
 
 
 @app.get("/", tags=["Health"])
