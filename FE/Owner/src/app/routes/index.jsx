@@ -32,6 +32,7 @@ export function AppRoutes() {
         element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <SignUp />}
       />
 
+<<<<<<< HEAD
       {/* 4. 인증이 필요한 페이지들 */}
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/timeline" element={<ProtectedRoute><TimelinePage /></ProtectedRoute>} />
@@ -40,6 +41,16 @@ export function AppRoutes() {
       <Route path="/settings/general" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/settings/camera" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/video-viewer/:eventId" element={<ProtectedRoute><VideoViewerPage /></ProtectedRoute>} />
+=======
+      {/* 4. 사이드바가 있는 일반 페이지들 (조건 없이 접속 가능) */}
+      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/timeline" element={<TimelinePage />} />
+      <Route path="/records" element={<RecordsPage />} />
+      <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
+      <Route path="/settings/general" element={<SettingsPage />} />
+      <Route path="/settings/camera" element={<SettingsPage />} />
+      <Route path="/video-viewer/:eventId" element={<VideoViewerPage />} />
+>>>>>>> e72cef95 (FEAT[#52] 설정 사이드바 수정)
 
       {/* 5. 잘못된 경로는 홈으로 이동 */}
       <Route path="*" element={<Navigate to="/" replace />} />
