@@ -39,8 +39,8 @@ function Sidebar() {
     }
   }, [connect, disconnect])
 
-  // Push-to-Talk 핸들러
-  const handlePushToTalkStart = async () => {
+  // Toggle 방식 핸들러
+  const handleToggleCall = async () => {
     try {
       // 연결이 안되어있으면 먼저 연결
       if (connectionState === 'idle' || connectionState === 'failed') {
@@ -48,17 +48,14 @@ function Sidebar() {
         await connect('kiosk-session-1', 'OWNER')
       }
 
-      await startTalking()
+      // 현재 발행 중이면 중지, 아니면 시작
+      if (isPushing) {
+        await stopTalking()
+      } else {
+        await startTalking()
+      }
     } catch (error) {
-      console.error('[Sidebar] 말하기 시작 실패:', error)
-    }
-  }
-
-  const handlePushToTalkEnd = async () => {
-    try {
-      await stopTalking()
-    } catch (error) {
-      console.error('[Sidebar] 말하기 중지 실패:', error)
+      console.error('[Sidebar] 통화 토글 실패:', error)
     }
   }
 
@@ -125,16 +122,12 @@ function Sidebar() {
       <div className="sidebar-footer">
         <button
           className={`customer-call-btn ${isPushing ? 'pushing' : ''} ${connectionState === 'connecting' ? 'connecting' : ''}`}
-          onMouseDown={handlePushToTalkStart}
-          onMouseUp={handlePushToTalkEnd}
-          onMouseLeave={handlePushToTalkEnd}
-          onTouchStart={handlePushToTalkStart}
-          onTouchEnd={handlePushToTalkEnd}
+          onClick={handleToggleCall}
           disabled={connectionState === 'connecting'}
         >
-          <i className={`fa-solid fa-microphone ${isPushing ? 'fa-beat' : ''}`}></i>
+          <i className={`fa-solid ${isPushing ? 'fa-stop' : 'fa-microphone'} ${isPushing ? 'fa-beat' : ''}`}></i>
           <span>
-            {connectionState === 'connecting' ? '연결 중...' : isPushing ? '말하는 중...' : '고객 호출'}
+            {connectionState === 'connecting' ? '연결 중...' : isPushing ? '중단' : '고객 호출'}
           </span>
         </button>
 
