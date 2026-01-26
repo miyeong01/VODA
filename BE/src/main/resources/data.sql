@@ -18,20 +18,20 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 VALUES (1, 1, '매장 정면 CCTV', 'KIOSK', false, NOW(), NOW())
     ON CONFLICT (camera_id) DO NOTHING;
 
--- 4. Video (영상) 생성
-INSERT INTO videos (video_id, video_url, thumbnail_url, duration, start_date_time, camera_id, is_deleted, created_at, updated_at)
+-- 4. Video (영상) 생성: thumbnail_url 컬럼 삭제
+INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, is_deleted, created_at, updated_at)
 VALUES
-    (1, 'https://voda-s3.ssafy.io/videos/cctv_sample_old.mp4', 'https://voda-s3.ssafy.io/thumbs/old.jpg', 600, NOW() - INTERVAL '5 days', 1, false, NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'),
-    (2, 'https://voda-s3.ssafy.io/videos/cctv_sample_recent.mp4', 'https://voda-s3.ssafy.io/thumbs/recent.jpg', 600, NOW() - INTERVAL '3 hours', 1, false, NOW() - INTERVAL '3 hours', NOW() - INTERVAL '3 hours')
+    (1, 'https://voda-s3.ssafy.io/videos/cctv_sample_old.mp4', 600, NOW() - INTERVAL '5 days', 1, false, NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days'),
+    (2, 'https://voda-s3.ssafy.io/videos/cctv_sample_recent.mp4', 600, NOW() - INTERVAL '3 hours', 1, false, NOW() - INTERVAL '3 hours', NOW() - INTERVAL '3 hours')
     ON CONFLICT (video_id) DO NOTHING;
 
--- 5. Event (사건) 생성
-INSERT INTO events (event_id, store_id, video_id, category, ai_message, ai_score, start_date_time, end_date_time, clip_url, is_deleted, created_at, updated_at)
+-- 5. Event (사건) 생성: thumbnail_url 컬럼 추가
+INSERT INTO events (event_id, store_id, video_id, category, ai_message, ai_score, start_date_time, end_date_time, clip_url, thumbnail_url, is_deleted, created_at, updated_at)
 VALUES
-    (1, 1, NULL, 'THEFT', '젤리 코너 진입 -> 상의 주머니에 은닉 -> 계산대 패스 -> 출구 이동', 88, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days' + INTERVAL '40 seconds', 'https://voda-s3.ssafy.io/clips/clip_2.mp4', false, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
-    (2, 1, NULL, 'MISMATCH', '스캔: 포카칩(1개) vs 중량 센서: 250g(2개 중량) 감지', 75, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days' + INTERVAL '20 seconds', 'https://voda-s3.ssafy.io/clips/clip_3.mp4', false, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
-    (3, 1, NULL, 'LONGTERM', '음료 냉장고 앞 30분 이상 체류 (구매 행동 없음)', 55, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day' + INTERVAL '1800 seconds', 'https://voda-s3.ssafy.io/clips/clip_4.mp4', false, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'),
-    (4, 1, 2, 'THEFT', '초콜릿 매대 접근 -> 가방 개방 및 은닉 시도 -> 사각지대 이동', 92, NOW() - INTERVAL '3 hours' + INTERVAL '400 seconds', NOW() - INTERVAL '3 hours' + INTERVAL '440 seconds', 'https://voda-s3.ssafy.io/clips/clip_5.mp4', false, NOW() - INTERVAL '3 hours', NOW() - INTERVAL '3 hours')
+    (1, 1, NULL, 'THEFT', '젤리 코너 진입 -> 상의 주머니에 은닉 -> 계산대 패스 -> 출구 이동', 88, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days' + INTERVAL '40 seconds', 'https://voda-s3.ssafy.io/clips/clip_2.mp4', 'https://voda-s3.ssafy.io/thumbs/event_theft_1.jpg', false, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'),
+    (2, 1, NULL, 'MISMATCH', '스캔: 포카칩(1개) vs 중량 센서: 250g(2개 중량) 감지', 75, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days' + INTERVAL '20 seconds', 'https://voda-s3.ssafy.io/clips/clip_3.mp4', 'https://voda-s3.ssafy.io/thumbs/event_mismatch_1.jpg', false, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'),
+    (3, 1, NULL, 'LONGTERM', '음료 냉장고 앞 30분 이상 체류 (구매 행동 없음)', 55, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day' + INTERVAL '1800 seconds', 'https://voda-s3.ssafy.io/clips/clip_4.mp4', 'https://voda-s3.ssafy.io/thumbs/event_longterm_1.jpg', false, NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day'),
+    (4, 1, 2, 'THEFT', '초콜릿 매대 접근 -> 가방 개방 및 은닉 시도 -> 사각지대 이동', 92, NOW() - INTERVAL '3 hours' + INTERVAL '400 seconds', NOW() - INTERVAL '3 hours' + INTERVAL '440 seconds', 'https://voda-s3.ssafy.io/clips/clip_5.mp4', 'https://voda-s3.ssafy.io/thumbs/recent.jpg', false, NOW() - INTERVAL '3 hours', NOW() - INTERVAL '3 hours')
     ON CONFLICT (event_id) DO NOTHING;
 
 -- 6. Alarm (알림) 생성

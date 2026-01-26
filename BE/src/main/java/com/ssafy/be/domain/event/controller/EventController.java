@@ -1,7 +1,6 @@
 package com.ssafy.be.domain.event.controller;
 
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
-import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
@@ -11,7 +10,6 @@ import com.ssafy.be.global.common.template.ResTemplate;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -43,10 +41,9 @@ public class EventController {
   @GetMapping("/stores/{storeId}/stats")
   public ResTemplate<EventStatsResponse> getEventStats(
       @AuthenticationPrincipal Long userId,
-      @PathVariable Long storeId,
-      @Valid @ModelAttribute EventStatsRequest request
+      @PathVariable Long storeId
   ) {
-    EventStatsResponse response = eventService.getEventStats(userId, storeId, request);
+    EventStatsResponse response = eventService.getEventStats(userId, storeId);
 
     return ResTemplate.success(
         HttpStatus.OK,
