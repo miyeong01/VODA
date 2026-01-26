@@ -30,7 +30,7 @@ public class VideoService {
   public Long saveVideoFromAi(AiVideoEndRequest request) {
     // 1. Camera 조회
     CameraRole role = CameraRole.valueOf(request.getCameraRole());
-    Camera camera = cameraRepository.findByStore_SessionUuidAndRole(request.getSessionId(), role)
+    Camera camera = cameraRepository.findByStore_SessionIdAndRole(request.getSessionId(), role)
         .orElseThrow(() -> new CameraNotFoundException(
             "세션 ID와 역할에 해당하는 카메라를 찾을 수 없습니다: sessionId=" + request.getSessionId() + ", role=" + role));
 

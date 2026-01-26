@@ -9,7 +9,11 @@ spring:
     url: jdbc:postgresql://${DB_HOSTNAME}:${DB_PORT:5432}/${POSTGRES_DB}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  sql:
+    init:
+      mode: always
   jpa:
+    defer-datasource-initialization: true
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
       ddl-auto: ${DDL_AUTO:none}
