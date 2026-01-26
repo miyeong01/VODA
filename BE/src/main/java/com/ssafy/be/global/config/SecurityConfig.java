@@ -75,7 +75,7 @@ public class SecurityConfig {
         "https://ov.vodaa.shop",
         "https://owner.vodaa.shop",
         "https://kiosk.vodaa.shop"));
-    configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+    configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     configuration.setAllowedHeaders(Arrays.asList("*"));
     configuration.setAllowCredentials(true);
     configuration.setMaxAge(3600L);
