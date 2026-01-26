@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/cameras") // [변경] 기본 경로 설정
+@RequestMapping("/cameras")
 @RequiredArgsConstructor
 public class CameraController {
 
@@ -35,6 +35,9 @@ public class CameraController {
     );
   }
 
+  /**
+   * 내 점포의 카메라 목록 조회
+   */
   @GetMapping("/stores/{storeId}")
   public ResTemplate<List<CameraListResponse>> getCameras(
       @AuthenticationPrincipal Long userId,
@@ -49,6 +52,9 @@ public class CameraController {
     );
   }
 
+  /**
+   * 카메라 이름 수정
+   */
   @PatchMapping("/{cameraId}")
   public ResTemplate<Map<String, Long>> updateCameraName(
       @AuthenticationPrincipal Long userId,
