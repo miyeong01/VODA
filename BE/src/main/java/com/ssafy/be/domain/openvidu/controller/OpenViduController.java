@@ -1,14 +1,13 @@
 package com.ssafy.be.domain.openvidu.controller;
 
 import com.ssafy.be.domain.openvidu.service.OpenViduService;
-import com.ssafy.be.global.common.ResTemplate;
 import com.ssafy.be.domain.openvidu.dto.ConnectionResponse;
 
+import com.ssafy.be.global.common.template.ResTemplate;
 import io.openvidu.java.client.OpenViduHttpException;
 import io.openvidu.java.client.OpenViduJavaClientException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
