@@ -17,7 +17,6 @@ import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +71,11 @@ public class VideoService {
               .map(e -> e.getCategory().name())
               .distinct()
               .toList();
-          return VideoResponse.of(v, categories);
+
+          // 대표 썸네일 추출: 연결된 이벤트 중 첫 번째의 썸네일 사용
+          String repThumbnail = v.getEvents().isEmpty() ? null : v.getEvents().get(0).getThumbnailUrl();
+
+          return VideoResponse.of(v, categories, repThumbnail);
         })
         .toList();
 
@@ -127,7 +130,6 @@ public class VideoService {
     // 3. Video 저장
     Video video = Video.builder()
         .videoUrl(request.getVideoUrl())
-        .thumbnailUrl(request.getThumbnailUrl())
         .startDateTime(request.getStartDateTime())
         .duration(request.getDuration())
         .camera(camera)

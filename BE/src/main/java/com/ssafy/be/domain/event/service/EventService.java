@@ -157,6 +157,7 @@ public class EventService {
         .aiScore(request.getAiScore())
         .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
+        .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
         .build();
 
@@ -186,6 +187,7 @@ public class EventService {
         .aiScore(request.getAiScore())
         .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
         .startDateTime(request.getStartDateTime())
+        .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
         .build();
 
@@ -210,6 +212,11 @@ public class EventService {
         .orElseThrow(EventNotFoundException::new);
 
     event.updateEndInfo(request.getClipUrl(), request.getEndDateTime());
+
+    if (request.getThumbnailUrl() != null) {
+      event.updateThumbnail(request.getThumbnailUrl());
+    }
+
     log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
   }
 

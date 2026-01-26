@@ -13,4 +13,5 @@ public class AiEventEndRequest {
   private Long eventId;
   private String clipUrl;
   private LocalDateTime endDateTime;
+  private String thumbnailUrl;
 }

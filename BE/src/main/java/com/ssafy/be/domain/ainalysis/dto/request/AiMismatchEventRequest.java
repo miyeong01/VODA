@@ -12,8 +12,8 @@ public class AiMismatchEventRequest extends AiEventBaseRequest {
   private List<DetectionItemDto> items;
 
   public AiMismatchEventRequest(String sessionId, String cameraRole, Integer aiScore,
-      LocalDateTime startDateTime, List<DetectionItemDto> items) {
-    super(sessionId, cameraRole, aiScore, startDateTime);
+      LocalDateTime startDateTime, String thumbnailUrl, List<DetectionItemDto> items) {
+    super(sessionId, cameraRole, aiScore, startDateTime, thumbnailUrl);
     this.items = items;
   }
 }
