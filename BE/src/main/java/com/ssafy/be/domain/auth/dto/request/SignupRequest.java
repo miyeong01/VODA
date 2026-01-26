@@ -1,6 +1,5 @@
 package com.ssafy.be.domain.auth.dto.request;
 
-import com.ssafy.be.domain.user.entity.User;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -31,17 +30,4 @@ public class SignupRequest {
 
   @AssertTrue(message = "개인정보 처리방침에 동의해야 합니다.")
   private boolean personalInfoAgree;
-
-  // DTO -> Entity 변환
-  // 비밀번호는 암호화되어서 들어와야 하므로 매개변수로 받음
-  public User toEntity(String encodedPassword) {
-    return User.builder()
-        .email(this.email)
-        .password(encodedPassword)
-        .name(this.name)
-        .phoneNumber(this.phoneNumber)
-        .serviceAgree(this.serviceAgree)
-        .personalInfoAgree(this.personalInfoAgree)
-        .build();
-  }
 }

@@ -1,8 +1,8 @@
 import './EventCard.css'
 
-function EventCard({ event, showDate = false }) {
+function EventCard({ event, showDate = false, onClick }) {
   return (
-    <div className="event-card">
+    <div className="event-card" onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
       <div className="event-card-thumbnail">
         {event.thumbnail ? (
           <img src={event.thumbnail} alt="썸네일" />

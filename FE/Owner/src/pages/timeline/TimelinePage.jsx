@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect } from 'react'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { TimelineBlock } from '@/widgets/timeline-block'
@@ -12,20 +12,26 @@ import {
   mapStatsToFilters,
   typeToApiType,
 } from '@/features/event'
+import { useSelectedStore } from '@/features/store'
 import './TimelinePage.css'
 
 function TimelinePage() {
-  // TODO: 실제 storeId는 로그인한 점주의 선택된 점포에서 가져와야 함
-  const storeId = 1
+  // 선택된 점포 ID
+  const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter } = useEventFilterStore()
+  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useEventFilterStore()
+
+  // Timeline 진입 시 날짜를 오늘로 초기화
+  useEffect(() => {
+    resetToToday()
+  }, [resetToToday])
 
   // 오늘 날짜 포맷 (표시용)
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
 
   // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(storeId, {
+  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
     startDate,
     endDate,
   })
@@ -37,7 +43,7 @@ function TimelinePage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(storeId, {
+  } = useEventList(selectedStoreId, {
     type: typeToApiType[activeFilter],
     startDate,
     endDate,
