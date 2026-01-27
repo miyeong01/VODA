@@ -71,7 +71,6 @@ function RecordsPage() {
         { id: 'all', label: '전체', count: 0 },
         { id: 'theft', label: '절도 의심', count: 0 },
         { id: 'mismatch', label: '미결제 의심', count: 0 },
-        { id: 'longstay', label: '장기체류', count: 0 },
         { id: 'normal', label: '일반', count: 0 },
       ]
     }
@@ -83,11 +82,18 @@ function RecordsPage() {
     return result
   }, [statsData])
 
-  // 영상 기록 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
+  // 영상 기록 리스트 (모든 페이지 합치기 + UI 형식으로 변환, 장기체류만 있는 영상 제외)
   const records = useMemo(() => {
     if (!recordsData) return []
     return recordsData.pages.flatMap((page) =>
-      (page.videos || []).map(mapRecordToUI)
+      (page.videos || [])
+        .filter((video) => {
+          // categories가 LONGTERM만 있는 경우 제외
+          const cats = video.categories || []
+          if (cats.length === 1 && cats[0] === 'LONGTERM') return false
+          return true
+        })
+        .map(mapRecordToUI)
     )
   }, [recordsData])
 
