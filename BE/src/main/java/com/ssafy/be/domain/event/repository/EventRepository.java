@@ -19,11 +19,14 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       "WHERE e.store.storeId = :storeId " +
       "AND (:category IS NULL OR e.category = :category) " +
       "AND (:lastEventId IS NULL OR e.eventId < :lastEventId) " +
+      "AND e.startDateTime BETWEEN :start AND :end " +
       "ORDER BY e.eventId DESC")
   Slice<Event> findEventsWithFilters(
       @Param("storeId") Long storeId,
       @Param("category") EventCategory category,
       @Param("lastEventId") Long lastEventId,
+      @Param("start") LocalDateTime start,
+      @Param("end") LocalDateTime end,
       Pageable pageable
   );
 

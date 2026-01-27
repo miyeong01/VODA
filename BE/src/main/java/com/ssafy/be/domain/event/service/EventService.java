@@ -25,6 +25,9 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +53,10 @@ public class EventService {
   private final AlarmService alarmService;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
+    LocalDate today = LocalDate.now();
+    LocalDateTime startOfDay = today.atStartOfDay();
+    LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+
     EventCategory category = request.getType();
 
     // Pageable 생성
@@ -57,7 +64,12 @@ public class EventService {
 
     // 1. Slice로 데이터 조회
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
-        storeId, category, request.getLastEventId(), pageRequest
+        storeId,
+        category,
+        request.getLastEventId(),
+        startOfDay,
+        endOfDay,
+        pageRequest
     );
 
     // 2. DTO 변환 및 Slice 메서드 활용
