@@ -1,0 +1,29 @@
+# 로컬 개발 및 테스트용 docker-compose
+version: '3.8'
+
+services:
+  ai-server:
+    build:
+      context: .
+      dockerfile: fastapi/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - CHROME_HEADLESS=true
+      - AI_VIEWER_URL=http://localhost:8000/static/index.html
+      - OPENVIDU_URL=${OPENVIDU_URL:-https://43.203.240.171}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET}
+      - BACKEND_URL=${BACKEND_URL:-http://43.203.240.171:8080}
+    volumes:
+      - ./fastapi:/app
+    restart: unless-stopped
+    # GPU 사용 시 (RunPod에서)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
