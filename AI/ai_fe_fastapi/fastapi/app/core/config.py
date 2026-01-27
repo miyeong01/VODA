@@ -1,0 +1,34 @@
+"""
+환경 변수 관리 모듈
+"""
+from pydantic_settings import BaseSettings
+from functools import lru_cache
+
+
+class Settings(BaseSettings):
+    """서버 설정"""
+    # Server
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+
+    # AI Viewer Frontend URL
+    AI_VIEWER_URL: str = "http://localhost:3002/ai-viewer"
+
+    # OpenVidu
+    OPENVIDU_URL: str = "https://www.voidaa.shop"
+    OPENVIDU_SECRET: str = ""
+
+    # Backend
+    BACKEND_URL: str = "http://43.203.240.171:8080"
+
+    # Chrome
+    CHROME_HEADLESS: bool = True
+
+    class Config:
+        env_file = ".env"
+        env_file_encoding = "utf-8"
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings()
