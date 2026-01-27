@@ -8,5 +8,5 @@ import lombok.Getter;
 @Builder
 public class EventListResponse {
   private boolean hasNext;
-  private List<EventDetailResponse> events;
+  private List<EventSummaryResponse> events;
 }

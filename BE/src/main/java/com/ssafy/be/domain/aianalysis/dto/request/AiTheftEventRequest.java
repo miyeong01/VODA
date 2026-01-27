@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.request;
+package com.ssafy.be.domain.aianalysis.dto.request;
 
 import java.time.LocalDateTime;
 import lombok.Getter;

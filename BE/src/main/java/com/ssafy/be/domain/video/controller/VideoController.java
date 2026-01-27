@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.video.controller;
 
 import com.ssafy.be.domain.video.dto.request.VideoListRequest;
+import com.ssafy.be.domain.video.dto.response.VideoDetailResponse;
 import com.ssafy.be.domain.video.dto.response.VideoListResponse;
 import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.service.VideoService;
@@ -52,7 +53,24 @@ public class VideoController {
 
     return ResTemplate.success(
         HttpStatus.OK,
-        "영상 기록 유형별 통계 조회가 완료되었습니다.", // [cite: 33]
+        "영상 기록 유형별 통계 조회가 완료되었습니다.",
+        response
+    );
+  }
+
+  /**
+   * 영상 기록 상세 조회 API
+   */
+  @GetMapping("/{videoId}")
+  public ResTemplate<VideoDetailResponse> getVideoDetail(
+      @AuthenticationPrincipal Long userId,
+      @PathVariable Long videoId
+  ) {
+    VideoDetailResponse response = videoService.getVideoDetail(userId, videoId);
+
+    return ResTemplate.success(
+        HttpStatus.OK,
+        "영상 기록 상세 조회가 완료되었습니다.",
         response
     );
   }

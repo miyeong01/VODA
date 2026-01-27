@@ -1,6 +1,6 @@
-package com.ssafy.be.domain.ainalysis.service;
+package com.ssafy.be.domain.aianalysis.service;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiAnalysisStartRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiAnalysisStartRequest;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisRequest;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;

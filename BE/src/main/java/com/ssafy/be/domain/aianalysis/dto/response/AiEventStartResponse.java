@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.response;
+package com.ssafy.be.domain.aianalysis.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
