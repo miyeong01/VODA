@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
           target: API_TARGET,
           changeOrigin: true,
           // 핵심: 호출 경로에서 /api(또는 설정값)를 제거하고 백엔드에 전달
-          rewrite: (path) => path.replace(new RegExp(`^${API_URL}`), ''),
+          rewrite: (path) => path.replaceAll(API_URL, '')
         },
 
         // [웹소켓 프록시]

@@ -4,7 +4,8 @@ import axios from 'axios';
 // Docker 환경: 둘 다 빈 문자열이면 상대 경로로 요청 (Nginx 프록시)
 const apiTarget = import.meta.env.VITE_API_TARGET;
 const apiUrl = import.meta.env.VITE_API_URL || '';
-const BASE_URL = apiTarget ? apiTarget + apiUrl : apiUrl;
+// const BASE_URL = apiTarget ? apiTarget + apiUrl : apiUrl;
+const BASE_URL = apiTarget;
 
 export const api = axios.create({
   baseURL: BASE_URL,
