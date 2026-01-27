@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.ainalysis.controller;
 
 import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEndRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.response.AiEventStartResponse;
@@ -56,17 +57,32 @@ public class AiCallbackController {
     ));
   }
 
-  @PostMapping("/events/end")
-  public ResponseEntity<ResTemplate<Void>> endEvent(
+  @PostMapping("/events/theft/end")
+  public ResponseEntity<ResTemplate<Void>> endTheftEvent(
       @RequestBody AiEventEndRequest request
   ) {
-    log.info("AI 이벤트 종료 콜백 수신: eventId={}", request.getEventId());
+    log.info("절도 이벤트 종료 콜백 수신: eventId={}", request.getEventId());
 
-    eventService.updateEventEnd(request);
+    eventService.updateTheftEventEnd(request);
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
-        "이벤트 종료 처리가 완료되었습니다.",
+        "절도 이벤트 종료 처리가 완료되었습니다.",
+        null
+    ));
+  }
+
+  @PostMapping("/events/mismatch/end")
+  public ResponseEntity<ResTemplate<Void>> endMismatchEvent(
+      @RequestBody AiMismatchEndRequest request
+  ) {
+    log.info("불일치 이벤트 종료 콜백 수신: eventId={}", request.getEventId());
+
+    eventService.updateMismatchEventEnd(request);
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        "불일치 이벤트 종료 처리가 완료되었습니다.",
         null
     ));
   }

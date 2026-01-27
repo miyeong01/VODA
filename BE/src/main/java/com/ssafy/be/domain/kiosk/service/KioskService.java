@@ -57,9 +57,8 @@ public class KioskService {
 
   /**
    * 상품 분석 시작
-   * 1. AI 서버로 사진 촬영 및 상품 인식 요청
-   * 2. AI 서버로 영상 녹화 시작 요청
-   * 3. 분석 결과를 AnalysisSession에 저장
+   * 1. AI 서버로 사진 촬영 및 상품 인식 요청 (KIOSK, MAIN_HALL 녹화 시작 포함)
+   * 2. 분석 결과를 AnalysisSession에 저장
    */
   @Transactional
   public AnalysisStartResponse startAnalysis(Long storeId) {
@@ -69,16 +68,13 @@ public class KioskService {
 
     String sessionId = store.getSessionId();
 
-    // 2. AI 서버에 상품 분석 요청
+    // 2. AI 서버에 상품 분석 및 영상 녹화 시작 요청
     AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
 
-    // 3. AI 서버에 영상 녹화 시작 요청
-    aiAnalysisService.startVideoRecording(sessionId);
-
-    // 4. 분석 결과를 JSON으로 변환
+    // 3. 분석 결과를 JSON으로 변환
     String aiDetectedItemsJson = convertToJson(aiResponse.getItems());
 
-    // 5. AnalysisSession 생성 및 저장
+    // 4. AnalysisSession 생성 및 저장
     String analysisSessionId = UUID.randomUUID().toString();
     AnalysisSession session = AnalysisSession.create(analysisSessionId, store, aiDetectedItemsJson);
     analysisSessionRepository.save(session);
@@ -86,7 +82,7 @@ public class KioskService {
     log.info("상품 분석 세션 생성: sessionId={}, storeId={}, itemCount={}",
         analysisSessionId, storeId, aiResponse.getItems().size());
 
-    // 6. 응답 생성
+    // 5. 응답 생성
     List<DetectedItemDto> detectedItems = aiResponse.getItems().stream()
         .map(item -> new DetectedItemDto(item.getName(), item.getCount()))
         .collect(Collectors.toList());
@@ -142,7 +138,7 @@ public class KioskService {
    * 결제확인 - Event, AiDetectionItem 테이블 저장 + 알림 전송
    * 1. 세션에서 불일치 결과 조회
    * 2. 불일치 존재 시 Event/AiDetectionItem 저장
-   * 3. 영상 녹화 종료
+   * 3. 영상 녹화 종료 명령 전송 (clipUrl은 FastAPI 콜백으로 수신)
    * 4. Kiosk/Owner에게 알림 전송
    */
   @Transactional
@@ -159,24 +155,24 @@ public class KioskService {
     Store store = session.getStore();
     String sessionId = store.getSessionId();
 
-    // 3. 영상 녹화 종료 및 clipUrl 수신
-    String clipUrl = aiAnalysisService.stopVideoRecording(sessionId);
-
-    // 4. 불일치 결과 파싱
+    // 3. 불일치 결과 파싱
     List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());
 
     Long eventId = null;
     boolean hasMismatch = !mismatchItems.isEmpty();
     String message;
 
-    // 5. 불일치 존재 시 이벤트 생성 + 알림 전송
+    // 4. 불일치 존재 시 이벤트 생성 + 알림 전송
     if (hasMismatch) {
-      eventId = createMismatchEventWithNotification(store, mismatchItems, clipUrl);
+      eventId = createMismatchEventWithNotification(store, mismatchItems);
       message = "상품 불일치가 감지되어 이벤트가 생성되었습니다.";
       log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
     } else {
       message = "결제가 정상적으로 완료되었습니다.";
     }
+
+    // 5. 영상 녹화 종료 명령 전송 (clipUrl은 /ai/events/mismatch/end 콜백으로 수신)
+    aiAnalysisService.stopVideoRecording(sessionId);
 
     // 6. 세션 완료 처리
     session.complete();
@@ -236,11 +232,13 @@ public class KioskService {
 
   /**
    * MISMATCH 이벤트 생성 + 알림 전송
+   * clipUrl은 이벤트 생성 시점에는 없으며, FastAPI가 S3 업로드 완료 후
+   * /ai/events/mismatch/end 콜백으로 전달합니다.
    */
-  private Long createMismatchEventWithNotification(Store store, List<PaymentResponse.MismatchItemDto> mismatchItems, String clipUrl) {
+  private Long createMismatchEventWithNotification(Store store, List<PaymentResponse.MismatchItemDto> mismatchItems) {
     String aiMessage = generateMismatchMessage(mismatchItems);
 
-    // 1. Event 생성
+    // 1. Event 생성 (clipUrl은 콜백에서 업데이트)
     Event event = Event.builder()
         .category(EventCategory.MISMATCH)
         .aiScore(calculateMismatchScore(mismatchItems))
@@ -248,11 +246,6 @@ public class KioskService {
         .startDateTime(LocalDateTime.now())
         .store(store)
         .build();
-
-    // clipUrl 설정
-    if (clipUrl != null) {
-      event.updateEndInfo(clipUrl, LocalDateTime.now());
-    }
 
     eventRepository.save(event);
 

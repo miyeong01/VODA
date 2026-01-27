@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+// OpenVidu API는 /api prefix 없이 직접 /sessions로 요청
+const API_BASE_URL = import.meta.env.VITE_API_TARGET || 'http://localhost:8080';
 
 /**
  * OpenVidu 토큰 발급 API
