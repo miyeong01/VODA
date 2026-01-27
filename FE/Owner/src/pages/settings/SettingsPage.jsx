@@ -7,6 +7,7 @@ import {
   ToggleSwitch,
   TimeSelector,
   CameraNameEditModal,
+  CameraRegistrationModal,
 } from '@/features/settings';
 import {
   StoreRegistrationModal,
@@ -17,7 +18,7 @@ import {
 } from '@/features/store';
 import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
-import { updateCameraName } from '@/features/camera/api/cameraApi';
+import { updateCameraName, createCamera } from '@/features/camera/api/cameraApi';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -109,6 +110,9 @@ function SettingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCameraId, setEditingCameraId] = useState(null);
 
+  // 카메라 등록 모달
+  const [isCameraRegisterModalOpen, setIsCameraRegisterModalOpen] = useState(false);
+
   // 점포 등록 모달
   const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
 
@@ -195,6 +199,29 @@ function SettingsPage() {
     // 점포 등록 성공 시 설정 새로고침 (myStores 포함)
     console.log('점포 등록 성공:', data);
     refetchSettings();
+  };
+
+  // 카메라 등록 핸들러
+  const handleCreateCamera = async (cameraData) => {
+    if (!selectedStoreId) {
+      alert('점포를 선택해주세요.');
+      return;
+    }
+
+    try {
+      const result = await createCamera({
+        storeId: selectedStoreId,
+        ...cameraData,
+      });
+
+      alert(result.message || '카메라가 등록되었습니다.');
+      await refetchCameras();
+      setIsCameraRegisterModalOpen(false);
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 등록에 실패했습니다.';
+      alert(errorMsg);
+      console.error('카메라 등록 실패:', error);
+    }
   };
 
   // 현재 선택된 카메라
@@ -324,19 +351,25 @@ function SettingsPage() {
                   <div className="camera-tab-list">
                     {isCamerasLoading ? (
                       <span className="no-camera-message">로딩 중...</span>
-                    ) : cameras?.length > 0 ? (
-                      cameras.map((camera) => (
-                        <CameraTab
-                          key={camera.cameraId}
-                          label={camera.customName}
-                          isActive={activeCameraId === camera.cameraId}
-                          onClick={() => setActiveCameraId(camera.cameraId)}
-                          showEditButton={true}
-                          onEditClick={() => handleEditCameraName(camera.cameraId)}
-                        />
-                      ))
                     ) : (
-                      <span className="no-camera-message">등록된 카메라가 없습니다.</span>
+                      <>
+                        {cameras?.map((camera) => (
+                          <CameraTab
+                            key={camera.cameraId}
+                            label={camera.customName}
+                            isActive={activeCameraId === camera.cameraId}
+                            onClick={() => setActiveCameraId(camera.cameraId)}
+                            showEditButton={true}
+                            onEditClick={() => handleEditCameraName(camera.cameraId)}
+                          />
+                        ))}
+                        <button
+                          className="camera-add-btn"
+                          onClick={() => setIsCameraRegisterModalOpen(true)}
+                        >
+                          +
+                        </button>
+                      </>
                     )}
                   </div>
                   <div className="camera-preview">
@@ -362,6 +395,13 @@ function SettingsPage() {
                     cameras?.find((camera) => camera.cameraId === editingCameraId)?.customName || ''
                   }
                   onSave={handleSaveCameraName}
+                />
+
+                {/* 카메라 등록 모달 */}
+                <CameraRegistrationModal
+                  isOpen={isCameraRegisterModalOpen}
+                  onClose={() => setIsCameraRegisterModalOpen(false)}
+                  onSave={handleCreateCamera}
                 />
               </div>
             )}

@@ -1,0 +1,141 @@
+.camera-register-modal {
+  background: #fff;
+  border-radius: 16px;
+  width: 90%;
+  max-width: 400px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1),
+    0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  animation: modalSlideIn 0.2s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.camera-register-modal .modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px 12px;
+}
+
+.camera-register-modal .modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111;
+  margin: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.camera-register-modal .modal-close-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+  color: #666;
+}
+
+.camera-register-modal .modal-close-btn:hover {
+  background-color: #f5f5f5;
+  color: #111;
+}
+
+.camera-register-modal .modal-body {
+  padding: 0 24px 16px;
+}
+
+.camera-register-modal .input-group {
+  margin-bottom: 16px;
+}
+
+.camera-register-modal .input-group:last-child {
+  margin-bottom: 0;
+}
+
+.camera-register-modal .input-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 6px;
+}
+
+.camera-register-modal .camera-input,
+.camera-register-modal .camera-select {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #111;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.camera-register-modal .camera-input:focus,
+.camera-register-modal .camera-select:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.camera-register-modal .camera-input::placeholder {
+  color: #999;
+}
+
+.camera-register-modal .modal-footer {
+  display: flex;
+  gap: 12px;
+  padding: 12px 24px;
+}
+
+.camera-register-modal .btn-cancel,
+.camera-register-modal .btn-save {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.camera-register-modal .btn-cancel {
+  background-color: #f5f5f5;
+  color: #666;
+}
+
+.camera-register-modal .btn-cancel:hover {
+  background-color: #e5e5e5;
+  color: #333;
+}
+
+.camera-register-modal .btn-save {
+  background-color: #6366f1;
+  color: #fff;
+}
+
+.camera-register-modal .btn-save:hover {
+  background-color: #4f46e5;
+}
+
+.camera-register-modal .btn-save:disabled {
+  background-color: #d1d5db;
+  color: #9ca3af;
+  cursor: not-allowed;
+}

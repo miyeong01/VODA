@@ -20,8 +20,23 @@ export const getCameraList = async (storeId) => {
  */
 export const updateCameraName = async (cameraId, customName) => {
   const response = await api.patch(`/cameras/${cameraId}`, {
-    customName: customName 
+    customName: customName
   });
-  
+
+  return response.data;
+};
+
+/**
+ * 카메라 등록 API
+ * POST /cameras
+ * @param {Object} cameraData - 카메라 등록 데이터
+ * @param {number} cameraData.storeId - 점포 ID (필수)
+ * @param {string} cameraData.role - 카메라 역할 ENUM(KIOSK, MAIN_HALL) (필수)
+ * @param {string} cameraData.customName - 카메라 이름 (필수)
+ * @param {string} [cameraData.url] - 스트리밍 URL (선택)
+ * @returns {Promise} 등록 결과 (cameraId 등)
+ */
+export const createCamera = async (cameraData) => {
+  const response = await api.post('/cameras', cameraData);
   return response.data;
 };
