@@ -41,6 +41,13 @@ export const useAuthStore = create(
         set({
           accessToken,
         }),
+
+      // 토큰 갱신 (access + refresh)
+      updateTokens: (accessToken, refreshToken) =>
+        set({
+          accessToken,
+          refreshToken,
+        }),
     }),
     {
       name: 'auth-storage',
