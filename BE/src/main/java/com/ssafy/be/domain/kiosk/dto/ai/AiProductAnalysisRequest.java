@@ -4,11 +4,13 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.util.List;
+
 @Getter
 @Builder
 @AllArgsConstructor
 public class AiProductAnalysisRequest {
 
   private String sessionId;
-  private String cameraRole;
+  private List<String> cameraRoles;
 }
