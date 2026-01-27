@@ -1,6 +1,6 @@
 package com.ssafy.be.domain.event.dto.request;
 
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import lombok.Getter;
@@ -11,7 +11,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 public class EventListRequest {
-  private EventCategory type;   // THEFT, MISMATCH, LONGTERM
+  private EventType type;   // THEFT, MISMATCH, LONGTERM
 
   private Long lastEventId;     // 마지막으로 조회된 ID (커서)
 

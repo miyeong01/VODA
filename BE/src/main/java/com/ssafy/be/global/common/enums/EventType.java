@@ -1,13 +1,16 @@
 package com.ssafy.be.global.common.enums;
 
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonCreator;
 
-@Getter
-@RequiredArgsConstructor
 public enum EventType {
-	THEFT("절도"),
-	MISMATCH("불일치");
+    THEFT, MISMATCH, LONGTERM;
 
-	private final String description;
+  // FE가 ALL을 보내면 null로 인식
+  @JsonCreator
+  public static EventType from(String value) {
+    if (value == null || value.equalsIgnoreCase("ALL") || value.isEmpty()) {
+      return null;
+    }
+    return EventType.valueOf(value.toUpperCase());
+  }
 }
