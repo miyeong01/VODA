@@ -13,6 +13,7 @@ import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
+import com.ssafy.be.domain.event.dto.response.EventSummaryResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
@@ -56,9 +57,19 @@ public class EventService {
   private final AlarmService alarmService;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
-    LocalDate today = LocalDate.now();
-    LocalDateTime startOfDay = today.atStartOfDay();
-    LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(StoreNotFoundException::new);
+
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    LocalDate targetDate = (request.getSearchDate() != null)
+        ? request.getSearchDate()
+        : LocalDate.now();
+
+    LocalDateTime startOfDay = targetDate.atStartOfDay();
+    LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
 
     EventType category = request.getType();
 
@@ -76,12 +87,12 @@ public class EventService {
     );
 
     // 2. DTO 변환 및 Slice 메서드 활용
-    List<EventDetailResponse> eventDtos = eventSlice.getContent().stream()
-        .map(EventDetailResponse::of)
+    List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
+        .map(EventSummaryResponse::of)
         .collect(Collectors.toList());
 
     return EventListResponse.builder()
-        .hasNext(eventSlice.hasNext()) // Slice가 제공하는 hasNext() 사용
+        .hasNext(eventSlice.hasNext())
         .events(eventDtos)
         .build();
   }
