@@ -10,7 +10,7 @@ const useCallRequestStore = create((set) => ({
   requestId: null,       // 요청 ID
 
   // 액션
-  startRequest: (requestId) => {
+  startRequest: (requestId = null) => {
     set({ requestStatus: 'requesting', requestId });
     console.log('[CallRequest] 통화 요청 시작:', requestId);
   },

@@ -2,17 +2,44 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCallRequestStore } from '@/features/voice-call-request';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
+import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
+import { requestCall } from '@/features/voice-call-request/api/callRequest';
 import styles from './CallButton.module.css';
 
 export function CallButton({ disabled = false }) {
   const navigate = useNavigate();
-  const { requestStatus, startRequest, resetRequest } = useCallRequestStore();
+  const { requestStatus, startRequest, acceptRequest, rejectRequest, timeoutRequest, resetRequest } = useCallRequestStore();
   const { connect, disconnect } = useBidirectionalCall();
-  const [requestId, setRequestId] = useState(null);
+  const [callId, setCallId] = useState(null);
+  const [sessionId, setSessionId] = useState(null);
+
+  // WebSocket 알림 핸들러
+  const handleCallAccepted = (notification) => {
+    console.log('[CallButton] 통화 수락됨:', notification);
+    setSessionId(notification.sessionId || notification.callId);
+    acceptRequest();
+  };
+
+  const handleCallRejected = (notification) => {
+    console.log('[CallButton] 통화 거절됨:', notification);
+    if (notification.reason === 'TIMEOUT') {
+      timeoutRequest();
+    } else {
+      rejectRequest();
+    }
+  };
+
+  const handleCallEnded = (notification) => {
+    console.log('[CallButton] 통화 종료됨:', notification);
+    resetRequest();
+  };
+
+  // WebSocket 연결
+  useKioskWebSocket(handleCallAccepted, handleCallRejected, handleCallEnded);
 
   // 통화 수락됨 -> 양방향 연결
   useEffect(() => {
-    if (requestStatus === 'accepted') {
+    if (requestStatus === 'accepted' && sessionId) {
       handleStartCall();
     } else if (requestStatus === 'rejected' || requestStatus === 'timeout') {
       // 거절/타임아웃 -> 3초 후 초기화
@@ -21,31 +48,40 @@ export function CallButton({ disabled = false }) {
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [requestStatus]);
+  }, [requestStatus, sessionId]);
 
-  const handleClick = () => {
+  const handleClick = async () => {
     if (disabled || requestStatus === 'requesting') return;
 
-    // 통화 요청 시작
-    const newRequestId = `call-${Date.now()}`;
-    setRequestId(newRequestId);
-    startRequest(newRequestId);
+    try {
+      // 통화 요청 상태로 변경
+      startRequest();
 
-    // TODO: WebSocket으로 Owner에게 통화 요청 전송
-    // socket.send(JSON.stringify({ type: 'CALL_REQUEST', requestId: newRequestId }));
+      // 서버로 통화 요청 전송
+      const storeId = import.meta.env.VITE_STORE_ID || '1';
+      const kioskId = import.meta.env.VITE_KIOSK_ID || 'KIOSK_001';
 
-    // 임시: 로컬 이벤트로 Owner에게 알림 (테스트용)
-    window.dispatchEvent(new CustomEvent('kiosk-call-request', {
-      detail: { requestId: newRequestId }
-    }));
+      const response = await requestCall({
+        storeId: parseInt(storeId),
+        kioskId,
+        reason: '고객 지원 요청',
+      });
 
-    console.log('[CallButton] 통화 요청:', newRequestId);
+      setCallId(response.callId);
+      setSessionId(response.sessionId);
+
+      console.log('[CallButton] 통화 요청 전송:', response);
+    } catch (error) {
+      console.error('[CallButton] 통화 요청 실패:', error);
+      resetRequest();
+      alert('통화 요청에 실패했습니다. 다시 시도해주세요.');
+    }
   };
 
   const handleStartCall = async () => {
     try {
       // 양방향 음성 통신 시작
-      await connect('bidirectional-session-1', 'KIOSK');
+      await connect(sessionId, 'KIOSK');
 
       // 통화 화면으로 이동
       navigate('/communication');

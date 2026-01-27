@@ -31,31 +31,29 @@ export const useWebSocket = (onCallRequest, onCallStatus) => {
     client.onConnect = () => {
       console.log('[WebSocket] 연결 성공');
 
-      // 통화 요청 알림 구독
-      client.subscribe('/topic/call-request', (message) => {
-        try {
-          const callRequest = JSON.parse(message.body);
-          console.log('[WebSocket] 통화 요청 수신:', callRequest);
+      // TODO: storeId를 환경변수나 인증 정보에서 가져오기
+      const storeId = import.meta.env.VITE_STORE_ID || '1'; // 임시로 1 사용
 
-          if (onCallRequest) {
-            onCallRequest(callRequest);
+      // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
+      client.subscribe(`/sub/owner/${storeId}`, (message) => {
+        try {
+          const notification = JSON.parse(message.body);
+          console.log('[WebSocket] Owner 알림 수신:', notification);
+
+          // 알림 타입에 따라 분기 처리
+          if (notification.type === 'CALL_REQUEST') {
+            if (onCallRequest) {
+              onCallRequest(notification);
+            }
+          } else if (notification.type === 'CALL_ACCEPTED' ||
+                     notification.type === 'CALL_REJECTED' ||
+                     notification.type === 'CALL_ENDED') {
+            if (onCallStatus) {
+              onCallStatus(notification);
+            }
           }
         } catch (error) {
-          console.error('[WebSocket] 통화 요청 파싱 실패:', error);
-        }
-      });
-
-      // 통화 상태 변경 구독
-      client.subscribe('/topic/call-status', (message) => {
-        try {
-          const status = JSON.parse(message.body);
-          console.log('[WebSocket] 통화 상태 변경:', status);
-
-          if (onCallStatus) {
-            onCallStatus(status);
-          }
-        } catch (error) {
-          console.error('[WebSocket] 상태 파싱 실패:', error);
+          console.error('[WebSocket] 알림 파싱 실패:', error);
         }
       });
     };
