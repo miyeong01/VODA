@@ -7,14 +7,13 @@ import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
 import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
-import com.ssafy.be.domain.event.dto.request.EventStatsRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.domain.event.entity.EventCategory;
+import com.ssafy.be.global.common.enums.EventCategory;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
@@ -26,7 +25,9 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +53,10 @@ public class EventService {
   private final AlarmService alarmService;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
-    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
+    LocalDate today = LocalDate.now();
+    LocalDateTime startOfDay = today.atStartOfDay();
+    LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+
     EventCategory category = request.getType();
 
     // Pageable 생성
@@ -61,7 +64,12 @@ public class EventService {
 
     // 1. Slice로 데이터 조회
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
-        storeId, category, start, end, request.getLastEventId(), pageRequest
+        storeId,
+        category,
+        request.getLastEventId(),
+        startOfDay,
+        endOfDay,
+        pageRequest
     );
 
     // 2. DTO 변환 및 Slice 메서드 활용
@@ -75,29 +83,25 @@ public class EventService {
         .build();
   }
 
-  public EventStatsResponse getEventStats(Long userId, Long storeId, EventStatsRequest request) {
+  public EventStatsResponse getEventStats(Long userId, Long storeId) {
     // 1. 권한 체크 (본인 점포인지)
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
     if (!store.getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();
     }
 
-    // 2. 시간 범위 설정 (기본값: 전체 기간 또는 요청된 기간)
-    LocalDateTime start = request.getStartDate() != null ? request.getStartDate().atStartOfDay() : LocalDateTime.of(2000, 1, 1, 0, 0);
-    LocalDateTime end = request.getEndDate() != null ? request.getEndDate().atTime(23, 59, 59) : LocalDateTime.now();
+    // 2. DB에서 카테고리별 Count 조회
+    List<Object[]> results = eventRepository.findStatsByStore(storeId);
 
-    // 3. DB에서 카테고리별 Count 조회
-    List<Object[]> results = eventRepository.findStatsByStore(storeId, start, end);
-
-    // 4. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
+    // 3. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
     Map<EventCategory, Long> statsMap = results.stream()
         .collect(Collectors.toMap(
             result -> (EventCategory) result[0],
             result -> (Long) result[1]
         ));
 
-    // 5. 모든 카테고리에 대해 데이터 생성 (0건인 항목 포함)
+    // 4. 모든 카테고리에 대해 데이터 생성 (0건인 항목 포함)
     List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventCategory.values())
         .map(category -> new EventStatsResponse.CategoryStat(
             category.name(),
@@ -105,7 +109,7 @@ public class EventService {
         ))
         .collect(Collectors.toList());
 
-    // 6. 전체 개수 계산 및 반환
+    // 5. 전체 개수 계산 및 반환
     int totalCount = stats.stream().mapToInt(s -> s.getCount().intValue()).sum();
 
     return EventStatsResponse.builder()
@@ -117,7 +121,7 @@ public class EventService {
   // 1. 사건 상세 조회
   public EventDetailResponse getEventDetail(Long userId, Long eventId) {
     Event event = eventRepository.findEventWithVideoAndStore(eventId)
-        .orElseThrow(() -> new EventNotFoundException()); // 404
+        .orElseThrow(EventNotFoundException::new); // 404
 
     // 본인 점포의 사건인지 권한 확인
     if (!event.getStore().getUser().getUserId().equals(userId)) {
@@ -130,7 +134,7 @@ public class EventService {
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
     // 1. 사건 존재 확인
     Event event = eventRepository.findEventWithVideoAndStore(eventId)
-        .orElseThrow(() -> new EventNotFoundException());
+        .orElseThrow(EventNotFoundException::new);
 
     // 2. 권한 확인
     if (!event.getStore().getUser().getUserId().equals(userId)) {
@@ -165,6 +169,7 @@ public class EventService {
         .aiScore(request.getAiScore())
         .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
+        .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
         .build();
 
@@ -194,6 +199,7 @@ public class EventService {
         .aiScore(request.getAiScore())
         .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
         .startDateTime(request.getStartDateTime())
+        .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
         .build();
 
@@ -215,9 +221,14 @@ public class EventService {
   @Transactional
   public void updateEventEnd(AiEventEndRequest request) {
     Event event = eventRepository.findById(request.getEventId())
-        .orElseThrow(() -> new EventNotFoundException());
+        .orElseThrow(EventNotFoundException::new);
 
     event.updateEndInfo(request.getClipUrl(), request.getEndDateTime());
+
+    if (request.getThumbnailUrl() != null) {
+      event.updateThumbnail(request.getThumbnailUrl());
+    }
+
     log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
   }
 

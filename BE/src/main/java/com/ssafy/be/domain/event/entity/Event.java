@@ -3,20 +3,25 @@ package com.ssafy.be.domain.event.entity;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.entity.BaseEntity;
+import com.ssafy.be.global.common.enums.EventCategory;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "events")
 @Getter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SQLDelete(sql = "UPDATE events SET is_deleted = true WHERE event_id = ?")
 @SQLRestriction("is_deleted = false")
@@ -45,30 +50,21 @@ public class Event extends BaseEntity {
   @Column(length = 1023)
   private String clipUrl;
 
+  @Column(length = 1023)
+  private String thumbnailUrl;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
 
+  @Setter
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "video_id")
   private Video video;
 
+  @Builder.Default
   @OneToMany(mappedBy = "event", cascade = CascadeType.ALL)
   private List<AiDetectionItem> aiDetectionItems = new ArrayList<>();
-
-  @Builder
-  private Event(EventCategory category, String aiMessage, int aiScore,
-      LocalDateTime startDateTime, LocalDateTime endDateTime,
-      String clipUrl, Store store, Video video) {
-    this.category = category;
-    this.aiMessage = aiMessage;
-    this.aiScore = aiScore;
-    this.startDateTime = startDateTime;
-    this.endDateTime = endDateTime;
-    this.clipUrl = clipUrl;
-    this.store = store;
-    this.video = video;
-  }
 
   public void updateClipUrl(String clipUrl) {
     this.clipUrl = clipUrl;
@@ -79,11 +75,11 @@ public class Event extends BaseEntity {
     this.endDateTime = endDateTime;
   }
 
-  public void setVideo(Video video) {
-    this.video = video;
-  }
-
   public void addAiDetectionItem(AiDetectionItem item) {
     this.aiDetectionItems.add(item);
+  }
+
+  public void updateThumbnail(String thumbnailUrl) {
+    this.thumbnailUrl = thumbnailUrl;
   }
 }

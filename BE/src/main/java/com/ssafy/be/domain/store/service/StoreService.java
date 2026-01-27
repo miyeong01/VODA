@@ -22,6 +22,7 @@ import com.ssafy.be.global.common.enums.CameraRole;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,10 @@ public class StoreService {
   private final CameraRepository cameraRepository;
   private final UserRepository userRepository;
   private final AiAnalysisService aiAnalysisService;
+  private final VoiceService voiceService;
+
+  @Value("${storage.cloudfront-url}")
+  private String cloudFrontUrl;
 
   public List<StoreSummaryResponse> getMyStores(Long userId) {
     // 1. 점주가 소유한 점포 리스트 조회
@@ -52,7 +57,7 @@ public class StoreService {
   public StoreSettingDetailResponse getStoreSettingDetail(Long userId, Long storeId) {
     // 1. 상세 조회를 요청한 점포 정보 가져오기
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
 
     // 2. 권한 확인 (본인의 점포인지 검증)
     if (!store.getUser().getUserId().equals(userId)) {
@@ -67,11 +72,11 @@ public class StoreService {
         .name(store.getName())
         .location(store.getLocation())
         .greetingMsg(store.getGreetingMsg())
-        .greetingVoiceUrl(store.getGreetingVoiceUrl())
+        .greetingVoiceUrl(makeFullUrl(store.getGreetingVoiceUrl()))
         .suspiciousMsg(store.getSuspiciousMsg())
-        .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
+        .suspiciousVoiceUrl(makeFullUrl(store.getSuspiciousVoiceUrl()))
         .longTermStayMsg(store.getLongTermStayMsg())
-        .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
+        .longTermStayVoiceUrl(makeFullUrl(store.getLongTermStayVoiceUrl()))
         .enableRealtimeAlarm(store.isEnableRealtimeAlarm())
         .enableCustomerCall(store.isEnableCustomerCall())
         .callStartTime(store.getCallStartTime())
@@ -101,12 +106,15 @@ public class StoreService {
     // 메시지 수정 시 voiceUrl은 null 처리
     if (request.getGreetingMsg() != null) {
       store.updateGreetingVoice(request.getGreetingMsg(), null);
+      voiceService.createAndUploadVoice(storeId, request.getGreetingMsg(), "greeting");
     }
     if (request.getSuspiciousMsg() != null) {
       store.updateSuspiciousVoice(request.getSuspiciousMsg(), null);
+      voiceService.createAndUploadVoice(storeId, request.getSuspiciousMsg(), "suspicious");
     }
     if (request.getLongTermStayMsg() != null) {
       store.updateLongTermStayVoice(request.getLongTermStayMsg(), null);
+      voiceService.createAndUploadVoice(storeId, request.getLongTermStayMsg(), "long_term");
     }
 
     if (request.getEnableRealtimeAlarm() != null) {
@@ -126,7 +134,7 @@ public class StoreService {
   public StoreCreateResponse createStore(Long userId, StoreCreateRequest request) {
     // 1. 점주(User) 조회
     User user = userRepository.findById(userId)
-        .orElseThrow(() -> new UserNotFoundException());
+        .orElseThrow(UserNotFoundException::new);
 
     // 2. 엔티티 생성 및 데이터 매핑
     Store store = Store.builder()
@@ -156,7 +164,7 @@ public class StoreService {
   public StoreDeleteResponse deleteStore(Long userId, Long storeId) {
     // 1. 점포 존재 여부 확인
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
 
     // 2. 권한 검증 (본인의 점포인지 확인)
     if (!store.getUser().getUserId().equals(userId)) {
@@ -170,15 +178,12 @@ public class StoreService {
   }
 
   @Transactional(readOnly = true)
-  public StoreVoiceStatusResponse getVoiceStatus(Long storeId) {
+  public StoreVoiceStatusResponse getVoiceStatus(Long userId, Long storeId) {
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
 
-    // 모든 URL이 null이 아니어야 완료된 것으로 간주
-    if (store.getGreetingVoiceUrl() == null ||
-        store.getSuspiciousVoiceUrl() == null ||
-        store.getLongTermStayVoiceUrl() == null) {
-      return null; // 아직 생성 중
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
     }
 
     return StoreVoiceStatusResponse.builder()
@@ -186,5 +191,16 @@ public class StoreService {
         .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
         .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
         .build();
+  }
+
+  private String makeFullUrl(String objectKey) {
+    if (objectKey == null || objectKey.isBlank()) {
+      return null;
+    }
+    // 혹시라도 이미 https로 시작하면 그대로 둠
+    if (objectKey.startsWith("https")) {
+      return objectKey;
+    }
+    return cloudFrontUrl + "/" + objectKey;
   }
 }

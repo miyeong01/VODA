@@ -16,6 +16,7 @@ public class EventDetailResponse {
   private LocalDateTime startDateTime;
   private LocalDateTime endDateTime;
   private String clipUrl;
+  private String thumbnailUrl;
   private Long videoId;
   private String videoUrl;
   private LocalDateTime videoStartDateTime;
@@ -32,6 +33,7 @@ public class EventDetailResponse {
         .startDateTime(e.getStartDateTime())
         .endDateTime(e.getEndDateTime())
         .clipUrl(e.getClipUrl())
+        .thumbnailUrl(e.getThumbnailUrl())
         .videoId(v != null ? v.getVideoId() : null)
         .videoUrl(v != null ? v.getVideoUrl() : null)
         .videoStartDateTime(v != null ? v.getStartDateTime() : null)

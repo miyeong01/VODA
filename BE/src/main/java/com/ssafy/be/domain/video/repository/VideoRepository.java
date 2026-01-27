@@ -1,11 +1,15 @@
 package com.ssafy.be.domain.video.repository;
 
 import com.ssafy.be.domain.video.entity.Video;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface VideoRepository extends JpaRepository<Video, Long> {
 
@@ -13,10 +17,35 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     Optional<Video> findByVideoUrl(String videoUrl);
 
     // 점주용 영상 목록 조회
-    // Video -> Camera -> Store 타고 들어가서 storeId로 검색 + 날짜 범위
-    List<Video> findByCamera_Store_StoreIdAndStartDateTimeBetween(
-            Long storeId,
-            LocalDateTime start,
-            LocalDateTime end
+    @Query("SELECT DISTINCT v FROM Video v " +
+        "LEFT JOIN v.events e " +
+        "JOIN FETCH v.camera c " +
+        "WHERE c.store.storeId = :storeId " +
+        "AND v.startDateTime >= :start AND v.startDateTime <= :end " +
+        "AND (:lastVideoId IS NULL OR v.videoId < :lastVideoId) " +
+        "AND (:type = 'ALL' " +
+        "     OR (:type = 'NORMAL' AND e.eventId IS NULL) " +
+        "     OR (e.category = :category)) " +
+        "ORDER BY v.videoId DESC")
+    Slice<Video> findVideosWithSlice(
+        @Param("storeId") Long storeId,
+        @Param("type") String type,
+        @Param("category") String category, // Enum.name()으로 전달
+        @Param("start") LocalDateTime start,
+        @Param("end") LocalDateTime end,
+        @Param("lastVideoId") Long lastVideoId,
+        Pageable pageable
     );
+
+    @Query(value = "SELECT " +
+        "  COUNT(DISTINCT v.video_id) AS all_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'THEFT' THEN v.video_id END) AS theft_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'MISMATCH' THEN v.video_id END) AS mismatch_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.category = 'LONGTERM' THEN v.video_id END) AS longterm_count, " +
+        "  COUNT(DISTINCT CASE WHEN e.event_id IS NULL THEN v.video_id END) AS normal_count " +
+        "FROM videos v " +
+        "LEFT JOIN events e ON v.video_id = e.video_id " +
+        "JOIN cameras c ON v.camera_id = c.camera_id " +
+        "WHERE c.store_id = :storeId", nativeQuery = true)
+    List<Object[]> findStatsByStore(@Param("storeId") Long storeId);
 }

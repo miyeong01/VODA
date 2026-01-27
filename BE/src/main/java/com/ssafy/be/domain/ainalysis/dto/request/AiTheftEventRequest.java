@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class AiTheftEventRequest extends AiEventBaseRequest {
 
-  public AiTheftEventRequest(String sessionId, String cameraRole, Integer aiScore, LocalDateTime startDateTime) {
-    super(sessionId, cameraRole, aiScore, startDateTime);
+  public AiTheftEventRequest(String sessionId, String cameraRole, Integer aiScore, LocalDateTime startDateTime, String thumbnailUrl) {
+    super(sessionId, cameraRole, aiScore, startDateTime, thumbnailUrl);
   }
 }

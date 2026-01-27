@@ -14,4 +14,5 @@ public abstract class AiEventBaseRequest {
   private String cameraRole;
   private Integer aiScore;
   private LocalDateTime startDateTime;
+  private String thumbnailUrl;
 }

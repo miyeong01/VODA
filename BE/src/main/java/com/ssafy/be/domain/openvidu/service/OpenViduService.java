@@ -12,11 +12,15 @@ public class OpenViduService {
 
     private final OpenVidu openVidu;
 
-    public String initializeSessionAndGetToken(String sessionId) throws OpenViduJavaClientException, OpenViduHttpException {
+    public String initializeSessionAndGetToken(String sessionId, String cameraRole) throws OpenViduJavaClientException, OpenViduHttpException {
         Session session = findOrCreateSession(sessionId);
+
+        String serverData = "{\"cameraRole\":\"" + cameraRole + "\"}";
+
         ConnectionProperties connectionProperties = new ConnectionProperties.Builder()
                 .type(ConnectionType.WEBRTC)
                 .role(OpenViduRole.PUBLISHER)
+                .data(serverData)
                 .build();
         Connection connection = session.createConnection(connectionProperties);
         return connection.getToken();
