@@ -11,10 +11,12 @@ import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.video.dto.request.VideoListRequest;
+import com.ssafy.be.domain.video.dto.response.VideoDetailResponse;
 import com.ssafy.be.domain.video.dto.response.VideoListResponse;
 import com.ssafy.be.domain.video.dto.response.VideoResponse;
 import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.entity.Video;
+import com.ssafy.be.domain.video.exception.VideoNotFoundException;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
 import java.time.LocalDateTime;
@@ -71,11 +73,7 @@ public class VideoService {
               .map(e -> e.getCategory().name())
               .distinct()
               .toList();
-
-          // 대표 썸네일 추출: 연결된 이벤트 중 첫 번째의 썸네일 사용
-          String repThumbnail = v.getEvents().isEmpty() ? null : v.getEvents().get(0).getThumbnailUrl();
-
-          return VideoResponse.of(v, categories, repThumbnail);
+          return VideoResponse.of(v, categories);
         })
         .toList();
 
@@ -111,6 +109,18 @@ public class VideoService {
     );
 
     return VideoStatsResponse.of(allCount, stats);
+  }
+
+  public VideoDetailResponse getVideoDetail(Long userId, Long videoId) {
+    Video video = videoRepository.findVideoWithEvents(videoId)
+        .orElseThrow(VideoNotFoundException::new);
+
+    Long ownerId = video.getCamera().getStore().getUser().getUserId();
+    if (!ownerId.equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    return VideoDetailResponse.of(video);
   }
 
   @Transactional
