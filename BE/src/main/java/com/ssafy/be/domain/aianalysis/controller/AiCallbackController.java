@@ -1,11 +1,11 @@
-package com.ssafy.be.domain.ainalysis.controller;
+package com.ssafy.be.domain.aianalysis.controller;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEndRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.response.AiEventStartResponse;
-import com.ssafy.be.domain.ainalysis.dto.request.AiVideoEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.response.AiEventStartResponse;
+import com.ssafy.be.domain.aianalysis.dto.request.AiVideoEndRequest;
 import com.ssafy.be.domain.event.service.EventService;
 import com.ssafy.be.domain.video.service.VideoService;
 import com.ssafy.be.global.common.template.ResTemplate;

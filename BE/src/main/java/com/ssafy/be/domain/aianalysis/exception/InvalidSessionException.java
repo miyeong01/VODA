@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.exception;
+package com.ssafy.be.domain.aianalysis.exception;
 
 import com.ssafy.be.global.error.exception.NotFoundGroupException;
 

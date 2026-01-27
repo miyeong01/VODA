@@ -1,11 +1,13 @@
 package com.ssafy.be.domain.event.service;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEndRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
-import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.DetectionItemDto;
+import com.ssafy.be.domain.aianalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
@@ -119,7 +121,6 @@ public class EventService {
         .build();
   }
 
-  // 1. 사건 상세 조회
   public EventDetailResponse getEventDetail(Long userId, Long eventId) {
     Event event = eventRepository.findEventWithVideoAndStore(eventId)
         .orElseThrow(EventNotFoundException::new); // 404
@@ -134,7 +135,7 @@ public class EventService {
 
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
     // 1. 사건 존재 확인
-    Event event = eventRepository.findEventWithVideoAndStore(eventId)
+    Event event = eventRepository.findEventWithMismatchItems(eventId)
         .orElseThrow(EventNotFoundException::new);
 
     // 2. 권한 확인

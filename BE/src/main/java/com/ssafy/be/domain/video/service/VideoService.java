@@ -1,6 +1,6 @@
 package com.ssafy.be.domain.video.service;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiVideoEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiVideoEndRequest;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.exception.CameraNotFoundException;
 import com.ssafy.be.domain.camera.repository.CameraRepository;

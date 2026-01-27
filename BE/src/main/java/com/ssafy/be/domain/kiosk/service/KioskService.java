@@ -3,7 +3,7 @@ package com.ssafy.be.domain.kiosk.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
+import com.ssafy.be.domain.aianalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
