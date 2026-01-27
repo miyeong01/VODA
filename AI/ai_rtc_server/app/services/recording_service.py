@@ -19,26 +19,50 @@ class SmartRecorderService:
         self.PRE_EVENT_PADDING = 5.0  # 이벤트 발생 5초 전부터
         self.POST_EVENT_PADDING = 2.0 # 이벤트 종료 2초 후까지
 
-    def process_frame(self, frame, is_detected: bool):
-        """
-        Main Loop에서 호출하는 유일한 함수
-        """
+        # 1. [YOLO용] 고객 입장 관리 매니저
+        # 특징: 사람이 잠깐 가려져도 끊기면 안 됨 -> patience를 길게(예: 10초=300프레임)
+        self.session_manager = EventStateManager(confirm_frames=5, patience_frames=300)
+
+        # 2. [TSM용] 절도 감지 매니저
+        # 특징: 행동은 순식간임 -> patience를 짧게(예: 2초=60프레임)
+        self.theft_manager = EventStateManager(confirm_frames=3, patience_frames=60)
+
+
+    def process_frame(self, frame, yolo_detected: bool, tsm_detected: bool):
         current_time = time.time()
         
-        # 1. 무조건 버퍼에 넣는다 (블랙박스)
+        # 1. 무조건 버퍼 저장 (블랙박스 역할)
         self.buffer.put(frame, current_time)
 
-        # 2. 상태 업데이트 및 시그널 확인
-        signal = self.state_manager.update(is_detected, current_time)
-
-        # 3. 시그널 처리
-        if signal == 'end':
-            # 이벤트가 끝났으므로 저장 작업 시작 (비동기)
-            # 저장 구간: (시작 - 5초) ~ (끝)
-            start_ts = self.state_manager.start_time - self.PRE_EVENT_PADDING
-            end_ts = self.state_manager.end_time
+        # ====================================================
+        # [Case A] YOLO 로직: 고객 입장/퇴장 관리 (전체 녹화 개념)
+        # ====================================================
+        session_signal = self.session_manager.update(yolo_detected, current_time)
+        
+        if session_signal == 'start':
+            print("👋 고객 입장! (메인 녹화 시작 로직 연결 가능)")
+            # self.start_full_recording() # 전체 녹화 파일 생성
             
-            self._trigger_save_thread(start_ts, end_ts)
+        elif session_signal == 'end':
+            print("👋 고객 퇴장! (메인 녹화 종료)")
+            # self.stop_full_recording() # 전체 녹화 파일 닫기
+
+
+        # ====================================================
+        # [Case B] TSM 로직: 절도 클립 저장 (이벤트 덤프)
+        # ====================================================
+        # 여기서는 is_detected 자리에 'tsm_detected'가 들어갑니다.
+        theft_signal = self.theft_manager.update(tsm_detected, current_time)
+
+        if theft_signal == 'end':
+            # 절도 상황이 종료되었다고 판단되면 버퍼에서 잘라서 저장
+            print("🚨 절도 상황 종료 -> 클립 생성 중...")
+            
+            # TSM 매니저가 기억하는 시작/끝 시간을 가져옴
+            start_ts = self.theft_manager.start_time - 5.0 # 5초 전부터
+            end_ts = self.theft_manager.end_time
+            
+            self._trigger_save_thread(start_ts, end_ts, event_type="theft")
 
     def _trigger_save_thread(self, start_ts, end_ts):
         """저장 스레드 실행"""

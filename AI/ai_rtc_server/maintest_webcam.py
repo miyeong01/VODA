@@ -6,7 +6,7 @@ import asyncio
 from collections import deque
 
 # [중요] 프로젝트 루트 경로 설정 (app 모듈을 찾기 위함)
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # 우리가 만든 서비스 모듈 임포트
 from app.services.ai_service import TheftDetectionService
@@ -17,13 +17,16 @@ async def main():
     # ⚙️ [설정] 환경에 맞게 경로를 수정하세요
     # ====================================================
     # 1. 입력 소스 (0: 웹캠, 또는 'video.mp4' 파일 경로)
-    VIDEO_SOURCE = r"C:\path\to\your\test_video.mp4" 
+    VIDEO_SOURCE = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Test\video\C_3_12_1_BU_SMC_08-07_13-30-11_CB_RGB_DF2_M1.mp4"
     # VIDEO_SOURCE = 0 
 
     # 2. AI 모델 경로 (실제 파일이 있는 경로로 수정 필수!)
-    YOLO_PATH = "yolov8n.pt"  
-    TSM_CONFIG = "configs/tsm_config.py"         # 예: configs/recognition/tsm/tsm_...py
-    TSM_CHECKPOINT = "checkpoints/tsm_epoch_50.pth" # 예: checkpoints/tsm_...pth
+    ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    print(ROOT_PATH)
+    YOLO_PATH = os.path.join(ROOT_PATH, "ai_model_test", "models", "pretrained", "yolov8n.pt")
+    TSM_CONFIG = os.path.join(ROOT_PATH, "ai_model_test", "config", "tsm_resnet50_crop_video.py")         # 예: configs/recognition/tsm/tsm_...py
+    TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth") # 예: checkpoints/tsm_...pth
     
     # ====================================================
 
