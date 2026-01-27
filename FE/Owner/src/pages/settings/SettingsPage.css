@@ -186,3 +186,20 @@
 .camera-preview {
   max-width: 500px;
 }
+
+.btn-delete-camera {
+  margin-top: 12px;
+  padding: 10px 20px;
+  background-color: #ef4444;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-delete-camera:hover {
+  background-color: #dc2626;
+}

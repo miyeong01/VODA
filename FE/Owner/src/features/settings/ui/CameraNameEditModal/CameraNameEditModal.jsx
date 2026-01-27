@@ -10,12 +10,16 @@ function CameraNameEditModal({ isOpen, onClose, currentName, onSave }) {
     }
   }, [isOpen, currentName]);
 
-  const handleSave = () => {
-    if (cameraName.trim()) {
-      onSave?.(cameraName.trim());
+  const handleSave = async () => {
+  if (cameraName.trim()) {
+    try {
+      await onSave?.(cameraName.trim());
       onClose();
+    } catch (error) {
+      console.error(error);
     }
-  };
+  }
+};
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
