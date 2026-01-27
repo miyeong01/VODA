@@ -17,13 +17,11 @@ async def main():
     # ⚙️ [설정] 환경에 맞게 경로를 수정하세요
     # ====================================================
     # 1. 입력 소스 (0: 웹캠, 또는 'video.mp4' 파일 경로)
-    VIDEO_SOURCE = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Test\video\C_3_12_1_BU_SMC_08-07_13-30-11_CB_RGB_DF2_M1.mp4"
-    # VIDEO_SOURCE = 0 
+    VIDEO_SOURCE = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_02.구매행동_02.선택_2\C_2_2_48_BU_DYB_10-23_14-52-22_CB_RGB_DF1_F3_F3.mp4"
+    VIDEO_SOURCE = 0 
 
     # 2. AI 모델 경로 (실제 파일이 있는 경로로 수정 필수!)
     ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-    print(ROOT_PATH)
     YOLO_PATH = os.path.join(ROOT_PATH, "ai_model_test", "models", "pretrained", "yolov8n.pt")
     TSM_CONFIG = os.path.join(ROOT_PATH, "ai_model_test", "config", "tsm_resnet50_crop_video.py")         # 예: configs/recognition/tsm/tsm_...py
     TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth") # 예: checkpoints/tsm_...pth
@@ -105,7 +103,7 @@ async def main():
                     current_confidence = result['confidence']
                     
                     # 절도 판단 (Confidence 0.7 이상일 때만 True로 간주하는 등 튜닝 가능)
-                    if current_action_label == 'Theft' and current_confidence > 0.7:
+                    if current_action_label == 'Theft' and current_confidence > 0.6:
                         is_theft_detected = True
                     else:
                         is_theft_detected = False

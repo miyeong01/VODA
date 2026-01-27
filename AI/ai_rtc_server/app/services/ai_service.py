@@ -122,33 +122,30 @@ class TheftDetectionService:
                 crop = frame
 
             # [중요] OpenCV(BGR) -> RGB 변환
-            crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-            
-            # Resize (224x224)
-            crop_resized = cv2.resize(crop, (224, 224))
-            
+            # crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+            crop_resized = cv2.resize(crop, (224, 224))     # Resize (224x224)
             cropped_imgs.append(crop_resized)
 
-        # --- 2. 텐서 변환 (Normalize 제거됨!) ---
+        # --- 2. 텐서 변환 및 수동 정규화 (이게 빠져서 문제가 된 것입니다!) ---
         try:
-            # v1.x에서는 Normalize를 여기서 하지 않습니다.
-            # 모델 내부의 data_preprocessor가 GPU에서 수행합니다.
-            
-            # List[H, W, C] -> Numpy Array [T, H, W, C]
-            imgs_np = np.array(cropped_imgs) # (8, 224, 224, 3)
-            
-            # Transpose: (T, H, W, C) -> (C, T, H, W) 형태로 변환해야 함
-            # TSM 모델이 기대하는 일반적인 입력 차원입니다.
-            # (Config의 'FormatShape' 부분 역할)
-            imgs_np = imgs_np.transpose(0, 3, 1, 2)     # [8, 3, 224, 224] (T, C, H, W) 로 변경
-            
-            # Tensor 변환 & GPU 이동 & 배치 차원 추가
-            # [1, 8, 3, 224, 224] (Batch, Time, Channel, Height, Width)
+            # (1) Numpy 변환 [Time, Height, Width, Channel]
+            imgs_np = np.array(cropped_imgs, dtype=np.float32)
+
+            # (2) [핵심] 정규화 (Normalization)
+            # 입력값을 0~255에서 -2~2 범위로 압축합니다.
+            mean = np.array([123.675, 116.28, 103.53], dtype=np.float32)
+            std = np.array([58.395, 57.12, 57.375], dtype=np.float32)
+            imgs_np = (imgs_np - mean) / std
+
+            # 0:Time(8), 3:Channel(3), 1:Height(224), 2:Width(224)  (Time, Channel, Height, Width)
+            imgs_np = imgs_np.transpose(0, 3, 1, 2)
+
+            # (4) 텐서 변환 및 배치 추가
             imgs_tensor = torch.from_numpy(imgs_np).float().unsqueeze(0).to(self.device)
 
         except Exception as e:
-            print(f"❌ 텐서 변환 에러: {e}")
-            return {'label': 'Error'}
+            print(f"❌ 전처리 에러: {e}")
+            return {'status': 'error', 'label': 'Error'}
         
         # 3. 메타데이터 생성 (v1.x 필수)
         # 모델이 추론 시 이미지 크기 정보를 필요로 하므로 더미 데이터를 만들어줍니다.
@@ -162,9 +159,9 @@ class TheftDetectionService:
                 # MMAction2 v1.x 호출 규격: (inputs, data_samples, mode='predict')
                 result = self.tsm_model(imgs_tensor, data_samples, mode='predict')
 
-            # 결과 추출 (v1.x는 ActionDataSample 리스트 반환)
+            # 결과 추출
             scores = result[0].pred_score
-            probs = torch.nn.functional.softmax(scores, dim=0).cpu().numpy()
+            probs = scores.cpu().numpy()
             
             # --- 결과 포맷팅 ---
             # 학습할 때 사용한 클래스 순서와 일치해야 합니다. (예: 0:Normal, 1:Theft)
