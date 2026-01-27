@@ -64,10 +64,7 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
-    LocalDate targetDate = (request.getSearchDate() != null)
-        ? request.getSearchDate()
-        : LocalDate.now();
-
+    LocalDate targetDate = request.getSearchDate();
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
 
