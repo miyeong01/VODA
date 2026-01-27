@@ -1,26 +1,10 @@
-import { useParams } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { VideoPlayer } from '@/widgets/video-player';
 import { useEventDetail } from '@/features/event';
 import { formatDateDisplay } from '@/shared/lib';
 import './VideoViewerPage.css';
-
-// API category → 프론트 type 매핑
-const categoryToType = {
-  THEFT: 'theft',
-  LONGTERM: 'longstay',
-  NORMAL: 'normal',
-  MISMATCH: 'mismatch',
-};
-
-// 이벤트 타입별 라벨
-const categoryToLabel = {
-  THEFT: '절도 의심',
-  LONGTERM: '장기체류',
-  NORMAL: '일반',
-  MISMATCH: '미결제 의심',
-};
 
 // 이벤트 타입별 색상
 const getEventColor = (type) => {
@@ -36,21 +20,18 @@ const getEventColor = (type) => {
   }
 };
 
-// 지속시간 포맷 (초 → "N분" 또는 "N시간 M분")
-const formatDuration = (startOffset, endOffset) => {
-  if (startOffset == null || endOffset == null) return '';
-  const seconds = endOffset - startOffset;
-  if (seconds < 60) return `${seconds}초`;
-  const totalMinutes = Math.floor(seconds / 60);
-  if (totalMinutes < 60) return `${totalMinutes}분`;
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
-  return mins > 0 ? `${hours}시간 ${mins}분` : `${hours}시간`;
-};
-
 function VideoViewerPage() {
   const { eventId } = useParams();
-  const { data: eventData, isLoading, isError } = useEventDetail(eventId);
+  const location = useLocation();
+
+  // 타임라인에서 전달받은 event 데이터 (state로 전달)
+  const stateEvent = location.state?.event;
+
+  // state가 없을 때만 API 호출
+  const { data: apiEventData, isLoading, isError } = useEventDetail(eventId);
+
+  // state 데이터 우선 사용, 없으면 API 데이터
+  const eventData = stateEvent || apiEventData;
 
   const handleDownload = () => {
     if (eventData?.videoUrl) {
@@ -58,7 +39,8 @@ function VideoViewerPage() {
     }
   };
 
-  if (isLoading) {
+  // state가 없고 API 로딩 중일 때
+  if (!stateEvent && isLoading) {
     return (
       <div className="video-viewer-page">
         <Header />
@@ -70,7 +52,8 @@ function VideoViewerPage() {
     );
   }
 
-  if (isError || !eventData) {
+  // state도 없고 API도 실패했을 때
+  if (!stateEvent && (isError || !apiEventData)) {
     return (
       <div className="video-viewer-page">
         <Header />
@@ -82,16 +65,21 @@ function VideoViewerPage() {
     );
   }
 
-  const eventType = categoryToType[eventData.category] || 'normal';
-  const eventLabel = categoryToLabel[eventData.category] || eventData.category;
-  const duration = formatDuration(eventData.startOffset, eventData.endOffset);
-  const timestamp = formatDateDisplay(eventData.createdAt);
+  // state에서 온 데이터는 이미 변환됨, API 데이터는 변환 필요
+  const eventType = stateEvent ? stateEvent.type : (eventData.category === 'THEFT' ? 'theft' : eventData.category === 'LONGTERM' ? 'longstay' : eventData.category === 'MISMATCH' ? 'mismatch' : 'normal');
+  const eventLabel = stateEvent ? stateEvent.title : (eventData.category === 'THEFT' ? '절도 의심' : eventData.category === 'LONGTERM' ? '장기체류' : eventData.category === 'MISMATCH' ? '미결제 의심' : '일반');
+  const duration = stateEvent ? stateEvent.duration : '';
+  const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventData.createdAt);
+  const aiScore = stateEvent ? stateEvent.score : eventData.aiScore;
+  const aiMessage = stateEvent ? stateEvent.aiMessage : eventData.aiMessage;
 
-  // 사건 구간 마커 (startOffset ~ endOffset)
-  const timePoints = [
-    { time: eventData.startOffset, label: '사건 시작', type: eventType },
-    { time: eventData.endOffset, label: '사건 종료', type: eventType },
-  ];
+  // 사건 구간 마커 - state에서는 offset 정보가 없으므로 빈 배열
+  const timePoints = apiEventData ? [
+    { time: apiEventData.startOffset, label: '사건 시작', type: eventType },
+    { time: apiEventData.endOffset, label: '사건 종료', type: eventType },
+  ] : [];
+
+  const initialTime = apiEventData?.startOffset || 0;
 
   return (
     <div className="video-viewer-page">
@@ -113,12 +101,12 @@ function VideoViewerPage() {
               <span className="event-timestamp">{timestamp}</span>
             </div>
             <div className="event-score">
-              <span>AI 점수: {eventData.aiScore}</span>
+              <span>AI 점수: {aiScore}</span>
             </div>
           </div>
 
           <div className="event-summary">
-            <p>{eventData.aiMessage}</p>
+            <p>{aiMessage}</p>
           </div>
         </div>
 
@@ -128,7 +116,7 @@ function VideoViewerPage() {
             <VideoPlayer
               src={eventData.videoUrl}
               timePoints={timePoints}
-              initialTime={eventData.startOffset}
+              initialTime={initialTime}
             />
 
             {/* 다운로드 버튼 */}

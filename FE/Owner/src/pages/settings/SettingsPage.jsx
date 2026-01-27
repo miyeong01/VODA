@@ -8,6 +8,7 @@ import {
   ToggleSwitch,
   TimeSelector,
   CameraNameEditModal,
+  CameraRegistrationModal,
 } from '@/features/settings';
 import {
   StoreRegistrationModal,
@@ -16,21 +17,10 @@ import {
   useDeleteStore,
   useSelectedStore,
 } from '@/features/store';
+import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
-import { useVideoStream } from '@/features/video-stream';
+import { updateCameraName, createCamera, deleteCamera } from '@/features/camera/api/cameraApi';
 import './SettingsPage.css';
-
-function VideoElement({ streamManager }) {
-  const videoRef = useRef(null);
-
-  useEffect(() => {
-    if (streamManager && videoRef.current) {
-      streamManager.addVideoElement(videoRef.current);
-    }
-  }, [streamManager]);
-
-  return <video ref={videoRef} autoPlay playsInline muted />;
-}
 
 function SettingsPage() {
   const location = useLocation();
@@ -108,22 +98,25 @@ function SettingsPage() {
     }
   }, [storeSettingsData]);
 
-  // WebRTC 영상 스트리밍
-  const { subscribers, isConnected } = useVideoStream('store_105');
+  // 카메라 목록 조회 API
+  const { data: cameras, isLoading: isCamerasLoading, refetch: refetchCameras } = useGetCameraList(selectedStoreId);
 
-  // 카메라 탭 선택 (streamId 기반)
-  const [activeStreamId, setActiveStreamId] = useState(null);
+  // 카메라 탭 선택 (cameraId 기반)
+  const [activeCameraId, setActiveCameraId] = useState(null);
 
-  // 첫 번째 스트림이 들어오면 자동 선택
+  // 첫 번째 카메라 자동 선택
   useEffect(() => {
-    if (subscribers.length > 0 && !activeStreamId) {
-      setActiveStreamId(subscribers[0].streamManager.stream.streamId);
+    if (cameras?.length > 0 && !activeCameraId) {
+      setActiveCameraId(cameras[0].cameraId);
     }
-  }, [subscribers, activeStreamId]);
+  }, [cameras, activeCameraId]);
 
   // 카메라 이름 변경 모달
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingStreamId, setEditingStreamId] = useState(null);
+  const [editingCameraId, setEditingCameraId] = useState(null);
+
+  // 카메라 등록 모달
+  const [isCameraRegisterModalOpen, setIsCameraRegisterModalOpen] = useState(false);
 
   // 점포 등록 모달
   const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
@@ -186,15 +179,23 @@ function SettingsPage() {
     );
   };
 
-  const handleEditCameraName = (streamId) => {
-    setEditingStreamId(streamId);
+  const handleEditCameraName = (cameraId) => {
+    setEditingCameraId(cameraId);
     setIsModalOpen(true);
   };
 
-  const handleSaveCameraName = (newName) => {
-    // TODO: API 연동 - 서버에 카메라 이름 저장
-    console.log('카메라 이름 변경:', { streamId: editingStreamId, newName });
-    setIsModalOpen(false);
+  const handleSaveCameraName = async (newName) => {
+    try {
+      const result = await updateCameraName(editingCameraId, newName);
+
+      alert(result.message || '카메라 이름이 수정되었습니다.');
+
+      await refetchCameras();
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 이름 수정에 실패했습니다.';
+      alert(errorMsg);
+      throw error;
+    }
   };
 
   const handleStoreRegistrationSuccess = (data) => {
@@ -203,10 +204,58 @@ function SettingsPage() {
     refetchSettings();
   };
 
-  // 현재 선택된 스트림
-  const activeSubscriber = subscribers.find(
-    (sub) => sub.streamManager.stream.streamId === activeStreamId
-  );
+  // 카메라 등록 핸들러
+  const handleCreateCamera = async (cameraData) => {
+    if (!selectedStoreId) {
+      alert('점포를 선택해주세요.');
+      return;
+    }
+
+    try {
+      const result = await createCamera({
+        storeId: selectedStoreId,
+        ...cameraData,
+      });
+
+      alert(result.message || '카메라가 등록되었습니다.');
+      await refetchCameras();
+      setIsCameraRegisterModalOpen(false);
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 등록에 실패했습니다.';
+      alert(errorMsg);
+      console.error('카메라 등록 실패:', error);
+    }
+  };
+
+  // 카메라 삭제 핸들러
+  const handleDeleteCamera = async (cameraId) => {
+    if (!window.confirm('정말 삭제하시겠습니까?')) {
+      return;
+    }
+
+    try {
+      const result = await deleteCamera(cameraId);
+      alert(result.message || '카메라가 삭제되었습니다.');
+
+      const { data: updatedCameras } = await refetchCameras();
+
+      // 삭제된 카메라가 현재 선택된 카메라인 경우 첫 번째 카메라 자동 선택
+      if (activeCameraId === cameraId) {
+        if (updatedCameras?.length > 0) {
+          setActiveCameraId(updatedCameras[0].cameraId);
+        } else {
+          setActiveCameraId(null);
+        }
+      }
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 삭제에 실패했습니다.';
+      alert(errorMsg);
+      console.error('카메라 삭제 실패:', error);
+    }
+  };
+
+  // 현재 선택된 카메라
+  const activeCamera = cameras?.find((camera) => camera.cameraId === activeCameraId);
 
   return (
     <div className="settings-page">
@@ -330,34 +379,47 @@ function SettingsPage() {
                 {/* 카메라 관리 섹션 */}
                 <section className="settings-section">
                   <div className="camera-tab-list">
-                    {subscribers.map((sub) => (
-                      <CameraTab
-                        key={sub.streamManager.stream.streamId}
-                        label={sub.name}
-                        isActive={activeStreamId === sub.streamManager.stream.streamId}
-                        onClick={() => setActiveStreamId(sub.streamManager.stream.streamId)}
-                        showEditButton={true}
-                        onEditClick={() => handleEditCameraName(sub.streamManager.stream.streamId)}
-                      />
-                    ))}
-                    {subscribers.length === 0 && (
-                      <span className="no-camera-message">
-                        {isConnected ? '카메라 대기 중...' : '연결 중...'}
-                      </span>
+                    {isCamerasLoading ? (
+                      <span className="no-camera-message">로딩 중...</span>
+                    ) : (
+                      <>
+                        {cameras?.map((camera) => (
+                          <CameraTab
+                            key={camera.cameraId}
+                            label={camera.customName}
+                            isActive={activeCameraId === camera.cameraId}
+                            onClick={() => setActiveCameraId(camera.cameraId)}
+                            showEditButton={true}
+                            onEditClick={() => handleEditCameraName(camera.cameraId)}
+                          />
+                        ))}
+                        <button
+                          className="camera-add-btn"
+                          onClick={() => setIsCameraRegisterModalOpen(true)}
+                        >
+                          +
+                        </button>
+                      </>
                     )}
                   </div>
                   <div className="camera-preview">
-                    {activeSubscriber ? (
-                      <CameraCard
-                        name={activeSubscriber.name}
-                        status={isConnected ? '정상 작동 중' : '연결 중'}
-                        isOnline={isConnected}
-                      >
-                        <VideoElement streamManager={activeSubscriber.streamManager} />
-                      </CameraCard>
+                    {activeCamera ? (
+                      <>
+                        <CameraCard
+                          name={activeCamera.customName}
+                          status={activeCamera.roleDescription}
+                          isOnline={true}
+                        />
+                        <button
+                          className="btn-delete-camera"
+                          onClick={() => handleDeleteCamera(activeCamera.cameraId)}
+                        >
+                          카메라 삭제
+                        </button>
+                      </>
                     ) : (
                       <div className="no-camera-preview">
-                        {isConnected ? '카메라를 선택해주세요' : '연결 중...'}
+                        카메라를 선택해주세요
                       </div>
                     )}
                   </div>
@@ -368,11 +430,16 @@ function SettingsPage() {
                   isOpen={isModalOpen}
                   onClose={() => setIsModalOpen(false)}
                   currentName={
-                    subscribers.find(
-                      (sub) => sub.streamManager.stream.streamId === editingStreamId
-                    )?.name || ''
+                    cameras?.find((camera) => camera.cameraId === editingCameraId)?.customName || ''
                   }
                   onSave={handleSaveCameraName}
+                />
+
+                {/* 카메라 등록 모달 */}
+                <CameraRegistrationModal
+                  isOpen={isCameraRegisterModalOpen}
+                  onClose={() => setIsCameraRegisterModalOpen(false)}
+                  onSave={handleCreateCamera}
                 />
               </div>
             )}

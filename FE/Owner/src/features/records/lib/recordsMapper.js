@@ -5,7 +5,6 @@ import { formatTime, formatDateDisplay } from '@/shared/lib'
  */
 const categoryToType = {
   THEFT: 'theft',
-  LONGTERM: 'longstay',
   NORMAL: 'normal',
   MISMATCH: 'mismatch',
 }
@@ -17,7 +16,6 @@ const categoryToType = {
 export const typeToApiType = {
   all: 'ALL',
   theft: 'THEFT',
-  longstay: 'LONGTERM',
   normal: 'NORMAL',
   mismatch: 'MISMATCH',
 }
@@ -27,7 +25,6 @@ export const typeToApiType = {
  */
 const categoryToLabel = {
   THEFT: '절도 의심',
-  LONGTERM: '장기체류',
   NORMAL: '일반',
   MISMATCH: '미결제 의심',
 }
@@ -65,12 +62,12 @@ const formatTimeRange = (startDateTime, endDateTime) => {
 
 /**
  * categories 배열 → 대표 타입 결정
- * 우선순위: THEFT > MISMATCH > LONGTERM > NORMAL
+ * 우선순위: THEFT > MISMATCH > NORMAL
  */
 const getPrimaryCategory = (categories) => {
   if (!categories || categories.length === 0) return 'NORMAL'
 
-  const priority = ['THEFT', 'MISMATCH', 'LONGTERM', 'NORMAL']
+  const priority = ['THEFT', 'MISMATCH', 'NORMAL']
   for (const cat of priority) {
     if (categories.includes(cat)) return cat
   }
@@ -78,11 +75,13 @@ const getPrimaryCategory = (categories) => {
 }
 
 /**
- * categories 배열 → 한글 라벨 리스트
+ * categories 배열 → 한글 라벨 리스트 (LONGTERM 제외)
  */
 const categoriesToLabels = (categories) => {
   if (!categories || categories.length === 0) return ['일반']
-  return categories.map(cat => categoryToLabel[cat] || cat)
+  const filtered = categories.filter(cat => cat !== 'LONGTERM')
+  if (filtered.length === 0) return ['일반']
+  return filtered.map(cat => categoryToLabel[cat] || cat)
 }
 
 /**
@@ -90,7 +89,9 @@ const categoriesToLabels = (categories) => {
  * 영상 기록 응답: { videoId, startDateTime, endDateTime, duration, categories, videoUrl }
  */
 export const mapRecordToUI = (video) => {
-  const primaryCategory = getPrimaryCategory(video.categories)
+  // LONGTERM 제외한 카테고리
+  const filteredCategories = (video.categories || []).filter(cat => cat !== 'LONGTERM')
+  const primaryCategory = getPrimaryCategory(filteredCategories)
 
   return {
     id: video.videoId,
@@ -100,8 +101,8 @@ export const mapRecordToUI = (video) => {
     timeRange: formatTimeRange(video.startDateTime, video.endDateTime),
     type: categoryToType[primaryCategory] || 'normal',
     title: categoryToLabel[primaryCategory] || '일반',
-    categories: video.categories || [],
-    categoryLabels: categoriesToLabels(video.categories),
+    categories: filteredCategories,
+    categoryLabels: categoriesToLabels(filteredCategories),
     duration: formatDuration(video.duration),
     durationSeconds: video.duration,
     videoUrl: video.videoUrl,
@@ -114,12 +115,17 @@ export const mapRecordToUI = (video) => {
  * API 통계 → 필터 버튼용 변환 (NORMAL 포함)
  */
 export const mapRecordsStatsToFilters = (stats, totalCount) => {
+  // LONGTERM 카운트 제외
+  const longtermStat = stats.find((s) => s.category === 'LONGTERM')
+  const longtermCount = longtermStat ? longtermStat.count : 0
+  const adjustedTotal = totalCount - longtermCount
+
   const filters = [
-    { id: 'all', label: '전체', count: totalCount },
+    { id: 'all', label: '전체', count: adjustedTotal },
   ]
 
-  // UI 순서: 절도 의심, 미결제 의심, 장기체류, 일반
-  const order = ['THEFT', 'MISMATCH', 'LONGTERM', 'NORMAL']
+  // UI 순서: 절도 의심, 미결제 의심, 일반 (LONGTERM 제외)
+  const order = ['THEFT', 'MISMATCH', 'NORMAL']
 
   order.forEach((category) => {
     const stat = stats.find((s) => s.category === category)
