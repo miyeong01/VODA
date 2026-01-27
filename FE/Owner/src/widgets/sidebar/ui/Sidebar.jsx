@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import './Sidebar.css'
 import profileImg from '@/assets/profile.png'
@@ -7,6 +7,7 @@ import { useAudioPublish, useCallStore } from '../../../features/voice-call'
 
 function Sidebar() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { mutate: logoutMutate } = useLogout()
   const { user, clearAuth } = useAuthStore()
 
@@ -18,8 +19,18 @@ function Sidebar() {
     { path: '/dashboard', icon: 'fa-solid fa-house', label: '대시보드' },
     { path: '/timeline', icon: 'fa-regular fa-chart-bar', label: '사건 타임라인' },
     { path: '/records', icon: 'fa-regular fa-bell', label: '사건 기록' },
-    { path: '/settings', icon: 'fa-solid fa-gear', label: '설정' },
+    {
+      path: '/settings',
+      icon: 'fa-solid fa-gear',
+      label: '설정',
+      subItems: [
+        { path: '/settings/general', label: '일반' },
+        { path: '/settings/camera', label: '카메라' },
+      ]
+    },
   ]
+
+  const isSettingsActive = location.pathname.startsWith('/settings')
 
   // OpenVidu 연결 (컴포넌트 마운트 시)
   useEffect(() => {
@@ -106,16 +117,43 @@ function Sidebar() {
 
       <nav className="sidebar-nav">
         {menuItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              `sidebar-nav-item ${isActive ? 'active' : ''}`
-            }
-          >
-            <i className={item.icon}></i>
-            <span>{item.label}</span>
-          </NavLink>
+          item.subItems ? (
+            <div key={item.path} className="sidebar-nav-group">
+              <NavLink
+                to={item.subItems[0].path}
+                className={`sidebar-nav-item ${isSettingsActive ? 'active' : ''}`}
+              >
+                <i className={item.icon}></i>
+                <span>{item.label}</span>
+              </NavLink>
+              {isSettingsActive && (
+                <div className="sidebar-sub-nav">
+                  {item.subItems.map((subItem) => (
+                    <NavLink
+                      key={subItem.path}
+                      to={subItem.path}
+                      className={({ isActive }) =>
+                        `sidebar-sub-nav-item ${isActive ? 'active' : ''}`
+                      }
+                    >
+                      <span>{subItem.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) =>
+                `sidebar-nav-item ${isActive ? 'active' : ''}`
+              }
+            >
+              <i className={item.icon}></i>
+              <span>{item.label}</span>
+            </NavLink>
+          )
         ))}
       </nav>
 

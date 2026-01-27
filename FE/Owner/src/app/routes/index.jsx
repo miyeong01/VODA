@@ -32,55 +32,46 @@ export function AppRoutes() {
         element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <SignUp />}
       />
 
+<<<<<<< HEAD
+<<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> a91d6105 (REFATOR[#52] setting 라우터 추가)
+=======
+>>>>>>> develop
       {/* 4. 인증이 필요한 페이지들 */}
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/timeline" element={<ProtectedRoute><TimelinePage /></ProtectedRoute>} />
       <Route path="/records" element={<ProtectedRoute><RecordsPage /></ProtectedRoute>} />
+<<<<<<< HEAD
+<<<<<<< HEAD
+      <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
+      <Route path="/settings/general" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/settings/camera" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/video-viewer/:eventId" element={<ProtectedRoute><VideoViewerPage /></ProtectedRoute>} />
+=======
+      {/* 4. 사이드바가 있는 일반 페이지들 (조건 없이 접속 가능) */}
+      <Route path="/dashboard" element={<DashboardPage />} />
+      <Route path="/timeline" element={<TimelinePage />} />
+      <Route path="/records" element={<RecordsPage />} />
+      <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
+      <Route path="/settings/general" element={<SettingsPage />} />
+      <Route path="/settings/camera" element={<SettingsPage />} />
+      <Route path="/video-viewer/:eventId" element={<VideoViewerPage />} />
+>>>>>>> e72cef95 (FEAT[#52] 설정 사이드바 수정)
+=======
+      <Route path="/settings" element={<Navigate to="/settings/general" replace />} />
+      <Route path="/settings/general" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/settings/camera" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/video-viewer/:eventId" element={<ProtectedRoute><VideoViewerPage /></ProtectedRoute>} />
+>>>>>>> a91d6105 (REFATOR[#52] setting 라우터 추가)
+=======
       <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/video-viewer/:eventId" element={<ProtectedRoute><VideoViewerPage /></ProtectedRoute>} />
+>>>>>>> develop
 
       {/* 5. 잘못된 경로는 홈으로 이동 */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
-  // return (
-  //   <Routes>
-  //     {/* 1. 첫 접속(/) 처리 */}
-  //     <Route 
-  //       path="/" 
-  //       element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />} 
-  //     />
-
-  //     {/* 2. 로그인 & 회원가입: 이미 로그인했다면 대시보드로 리다이렉트 */}
-  //     <Route 
-  //       path="/login" 
-  //       element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <Login />} 
-  //     />
-  //     <Route
-  //       path="/signup"
-  //       element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <SignUp />}
-  //     />
-
-  //     {/* 3. 인증이 필요한 모든 경로에 체크 로직 적용 */}
-  //     <Route 
-  //       path="/dashboard" 
-  //       element={isLoggedIn ? <DashboardPage /> : <Navigate to="/login" replace />} 
-  //     />
-  //     <Route 
-  //       path="/timeline" 
-  //       element={isLoggedIn ? <TimelinePage /> : <Navigate to="/login" replace />} 
-  //     />
-  //     <Route 
-  //       path="/records" 
-  //       element={isLoggedIn ? <RecordsPage /> : <Navigate to="/login" replace />} 
-  //     />
-  //     <Route 
-  // path="/settings" 
-  //       element={isLoggedIn ? <SettingsPage /> : <Navigate to="/login" replace />} 
-  //     />
-
-  //     {/* 4. 그 외 잘못된 경로는 모두 홈으로 */}
-  //     <Route path="*" element={<Navigate to="/" replace />} />
-  //   </Routes>
-  // );
 }

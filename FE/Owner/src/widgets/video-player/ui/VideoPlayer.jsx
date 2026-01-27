@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useVideoControls } from '../hooks/useVideoControls';
 import { usePictureInPicture } from '../hooks/usePictureInPicture';
 import ProgressBar from './ProgressBar';
@@ -14,6 +14,14 @@ import './VideoPlayer.css';
  */
 function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
   const videoRef = useRef(null);
+
+  // src 변경 시 비디오 다시 로드
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video && src) {
+      video.load();
+    }
+  }, [src]);
 
   // 비디오 제어
   const {

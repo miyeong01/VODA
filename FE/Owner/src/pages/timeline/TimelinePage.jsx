@@ -5,13 +5,13 @@ import { TimelineBlock } from '@/widgets/timeline-block'
 import { FilterButtons } from '@/shared/ui'
 import { formatDateDisplay } from '@/shared/lib'
 import {
-  useEventStats,
-  useEventList,
-  useEventFilterStore,
-  mapEventToUI,
-  mapStatsToFilters,
+  useTimelineStats,
+  useTimelineList,
+  useTimelineFilterStore,
+  mapTimelineEventToUI,
+  mapTimelineStatsToFilters,
   typeToApiType,
-} from '@/features/event'
+} from '@/features/timeline'
 import { useSelectedStore } from '@/features/store'
 import './TimelinePage.css'
 
@@ -20,36 +20,31 @@ function TimelinePage() {
   const { selectedStoreId } = useSelectedStore()
 
   // Zustand store
-  const { activeFilter, startDate, endDate, setActiveFilter, resetToToday } = useEventFilterStore()
+  const { activeFilter, setActiveFilter, resetFilter } = useTimelineFilterStore()
 
-  // Timeline 진입 시 날짜를 오늘로 초기화
+  // Timeline 진입 시 필터 초기화
   useEffect(() => {
-    resetToToday()
-  }, [resetToToday])
+    resetFilter()
+  }, [resetFilter])
 
   // 오늘 날짜 포맷 (표시용)
   const todayDisplay = useMemo(() => formatDateDisplay(), [])
 
-  // API: 통계 조회 (필터 버튼 count용)
-  const { data: statsData, isLoading: statsLoading } = useEventStats(selectedStoreId, {
-    startDate,
-    endDate,
-  })
+  // API: 통계 조회 (필터 버튼 count용) - 날짜 파라미터 없음
+  const { data: statsData, isLoading: statsLoading } = useTimelineStats(selectedStoreId)
 
-  // API: 이벤트 리스트 조회
+  // API: 타임라인 리스트 조회 - 날짜 파라미터 없음
   const {
     data: eventsData,
     isLoading: eventsLoading,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useEventList(selectedStoreId, {
+  } = useTimelineList(selectedStoreId, {
     type: typeToApiType[activeFilter],
-    startDate,
-    endDate,
   })
 
-  // 필터 버튼 데이터
+  // 필터 버튼 데이터 (타임라인에서는 '일반' 제외)
   const filters = useMemo(() => {
     if (!statsData) {
       return [
@@ -57,17 +52,16 @@ function TimelinePage() {
         { id: 'theft', label: '절도 의심', count: 0 },
         { id: 'mismatch', label: '미결제 의심', count: 0 },
         { id: 'longstay', label: '장기체류', count: 0 },
-        { id: 'normal', label: '일반', count: 0 },
       ]
     }
-    return mapStatsToFilters(statsData.stats, statsData.totalCount)
+    return mapTimelineStatsToFilters(statsData.stats, statsData.totalCount)
   }, [statsData])
 
   // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
   const events = useMemo(() => {
     if (!eventsData) return []
     return eventsData.pages.flatMap((page) =>
-      page.events.map(mapEventToUI)
+      page.events.map(mapTimelineEventToUI)
     )
   }, [eventsData])
 
