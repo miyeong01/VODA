@@ -1,0 +1,63 @@
+.record-card {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 35px 32px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 0.2s ease;
+  width: 100%;
+}
+
+.record-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.record-card-date {
+  font-size: 14px;
+  color: #374151;
+  min-width: 100px;
+}
+
+.record-card-time {
+  font-size: 14px;
+  color: #6b7280;
+  min-width: 120px;
+}
+
+.record-card-type {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.record-card-type--theft {
+  color: #DC2626;
+}
+
+.record-card-type--mismatch {
+  color: #F59E0B;
+}
+
+.record-card-type--longstay {
+  color: #8B5CF6;
+}
+
+.record-card-type--normal {
+  color: #111;
+}
+
+.record-card-duration {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #6b7280;
+  min-width: 80px;
+  justify-content: flex-end;
+}
+
+.record-card-duration i {
+  font-size: 13px;
+}

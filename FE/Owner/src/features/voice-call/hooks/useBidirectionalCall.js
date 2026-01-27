@@ -1,0 +1,147 @@
+import { useRef, useCallback } from 'react';
+import { useOpenViduToken } from '../api/useOpenViduToken';
+import OpenViduBidirectional from '../lib/openviduBidirectional';
+import useCallStore from '../model/useCallStore';
+
+/**
+ * Owner ↔ Kiosk 양방향 음성 통화 훅
+ */
+export const useBidirectionalCall = () => {
+  const bidirectionalRef = useRef(null);
+  const { mutateAsync: getToken } = useOpenViduToken();
+
+  const {
+    startCall,
+    endCall,
+    setPublisher,
+    setSubscriber,
+    setSession,
+    setConnectionState,
+    isMuted,
+    setMuted,
+  } = useCallStore();
+
+  /**
+   * 양방향 통화 연결
+   */
+  const connect = useCallback(async ({ sessionId, role = 'OWNER', eventId = null, callType = 'customer-request', cameraId = null }) => {
+    try {
+      if (bidirectionalRef.current?.isConnected()) {
+        console.log('[useBidirectionalCall] 이미 연결됨');
+        return;
+      }
+
+      setConnectionState('connecting');
+
+      // 1. OpenVidu 토큰 발급
+      const token = await getToken({ sessionId, role });
+
+      // 2. OpenVidu 클라이언트 생성
+      if (!bidirectionalRef.current) {
+        bidirectionalRef.current = new OpenViduBidirectional();
+      }
+
+      // 3. 세션 연결
+      await bidirectionalRef.current.connect({
+        sessionId,
+        token,
+        onConnected: () => {
+          setConnectionState('connected');
+          setPublisher(bidirectionalRef.current.publisher);
+          setSession(bidirectionalRef.current.session);
+
+          // 통화 시작 상태 업데이트
+          startCall({ eventId, callType, cameraId });
+
+          console.log('[useBidirectionalCall] 양방향 통화 연결 성공');
+        },
+        onStreamCreated: (subscriber) => {
+          setSubscriber(subscriber);
+          console.log('[useBidirectionalCall] 원격 스트림 수신');
+        },
+        onError: (error) => {
+          setConnectionState('failed');
+          console.error('[useBidirectionalCall] 연결 실패:', error);
+        },
+      });
+
+      return true;
+    } catch (error) {
+      setConnectionState('failed');
+      console.error('[useBidirectionalCall] 연결 에러:', error);
+      throw error;
+    }
+  }, [getToken, setConnectionState, setPublisher, setSubscriber, setSession, startCall]);
+
+  /**
+   * 마이크 음소거 토글
+   */
+  const toggleMute = useCallback(() => {
+    if (bidirectionalRef.current?.isConnected()) {
+      const newMuted = !isMuted;
+      bidirectionalRef.current.setMuted(newMuted);
+      setMuted(newMuted);
+      console.log('[useBidirectionalCall] 마이크:', newMuted ? '음소거' : '활성');
+    }
+  }, [isMuted, setMuted]);
+
+  /**
+   * 마이크 음소거 상태 직접 설정
+   */
+  const setMutedState = useCallback((muted) => {
+    if (bidirectionalRef.current?.isConnected()) {
+      bidirectionalRef.current.setMuted(muted);
+      setMuted(muted);
+    }
+  }, [setMuted]);
+
+  /**
+   * 원격 오디오 음소거 토글 (스피커)
+   */
+  const toggleRemoteMute = useCallback(() => {
+    if (bidirectionalRef.current?.isConnected()) {
+      const currentMuted = bidirectionalRef.current.audioElement?.muted || false;
+      bidirectionalRef.current.setRemoteMuted(!currentMuted);
+    }
+  }, []);
+
+  /**
+   * 볼륨 조절
+   */
+  const setVolume = useCallback((volume) => {
+    if (bidirectionalRef.current?.isConnected()) {
+      bidirectionalRef.current.setVolume(volume);
+    }
+  }, []);
+
+  /**
+   * 통화 종료
+   */
+  const disconnect = useCallback(async () => {
+    try {
+      if (bidirectionalRef.current) {
+        await bidirectionalRef.current.disconnect();
+        bidirectionalRef.current = null;
+      }
+
+      setConnectionState('idle');
+      setPublisher(null);
+      setSubscriber(null);
+      setSession(null);
+      endCall();
+
+      console.log('[useBidirectionalCall] 통화 종료');
+    } catch (error) {
+      console.error('[useBidirectionalCall] 통화 종료 실패:', error);
+    }
+  }, [setConnectionState, setPublisher, setSubscriber, setSession, endCall]);
+
+  return {
+    connect,
+    disconnect,
+    toggleMute,
+    setMuted: setMutedState,
+    toggleRemoteMute,
+    setVolume,
+  };
+};

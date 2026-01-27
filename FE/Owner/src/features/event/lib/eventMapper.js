@@ -45,23 +45,54 @@ const formatDuration = (seconds) => {
 }
 
 /**
+ * 시작-종료 시간 범위 포맷
+ */
+const formatTimeRange = (startDateTime, endDateTime) => {
+  if (!startDateTime) return ''
+
+  const formatHHMM = (dateStr) => {
+    const date = new Date(dateStr)
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${hours}:${minutes}`
+  }
+
+  const startStr = formatHHMM(startDateTime)
+  const endStr = endDateTime ? formatHHMM(endDateTime) : ''
+
+  return endStr ? `${startStr} - ${endStr}` : startStr
+}
+
+/**
+ * 이벤트 지속시간 계산 (startDateTime ~ endDateTime)
+ */
+const calculateEventDuration = (startDateTime, endDateTime) => {
+  if (!startDateTime || !endDateTime) return ''
+  const start = new Date(startDateTime)
+  const end = new Date(endDateTime)
+  const diffSeconds = Math.floor((end - start) / 1000)
+  return formatDuration(diffSeconds)
+}
+
+/**
  * API 이벤트 → UI 이벤트 변환
  */
 export const mapEventToUI = (event) => ({
   id: event.eventId,
-  time: formatTime(event.createdAt),
-  date: formatDateDisplay(event.createdAt),
+  time: formatTime(event.startDateTime),
+  date: formatDateDisplay(event.startDateTime),
+  timeRange: formatTimeRange(event.startDateTime, event.endDateTime),
   type: categoryToType[event.category] || 'normal',
   title: categoryToLabel[event.category] || event.category,
   score: event.aiScore,
   aiMessage: event.aiMessage,
-  duration: formatDuration(event.duration),
-  thumbnail: event.thumbnailUrl,
+  duration: calculateEventDuration(event.startDateTime, event.endDateTime),
+  thumbnail: event.clipUrl,
   videoId: event.videoId,
   videoUrl: event.videoUrl,
   videoStartDateTime: event.videoStartDateTime,
-  startOffset: event.startOffset,
-  endOffset: event.endOffset,
+  startDateTime: event.startDateTime,
+  endDateTime: event.endDateTime,
 })
 
 /**

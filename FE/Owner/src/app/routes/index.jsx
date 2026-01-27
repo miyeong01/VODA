@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardPage } from '@/pages/dashboard';
 import { TimelinePage } from '@/pages/timeline';
 import { RecordsPage } from '@/pages/records';
+import { RecordDetailPage } from '@/pages/record-detail';
 import { SettingsPage } from '@/pages/settings';
 import { Login } from '@/pages/login';
 import { SignUp } from '@/pages/signup';
@@ -36,7 +37,10 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/timeline" element={<ProtectedRoute><TimelinePage /></ProtectedRoute>} />
       <Route path="/records" element={<ProtectedRoute><RecordsPage /></ProtectedRoute>} />
-      <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/records/:videoId" element={<ProtectedRoute><RecordDetailPage /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute><Navigate to="/settings/general" replace /></ProtectedRoute>} />
+      <Route path="/settings/general" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+      <Route path="/settings/camera" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="/video-viewer/:eventId" element={<ProtectedRoute><VideoViewerPage /></ProtectedRoute>} />
 
       {/* 5. 잘못된 경로는 홈으로 이동 */}

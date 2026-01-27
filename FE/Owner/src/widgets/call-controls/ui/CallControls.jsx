@@ -1,18 +1,25 @@
-import { useState } from 'react';
 import './CallControls.css';
+import useCallStore from '@/features/voice-call/model/useCallStore';
+import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
 
 function CallControls({ eventId, onEndCall, onVideoClick }) {
-  const [isMuted, setIsMuted] = useState(false);
+  // 전역 상태에서 마이크 음소거 상태 가져오기
+  const isMuted = useCallStore((state) => state.isMuted);
+
+  // 양방향 통화 훅
+  const { toggleMute, disconnect } = useBidirectionalCall();
 
   const handleMuteToggle = () => {
-    setIsMuted((prev) => !prev);
-    // TODO: 실제 마이크 on/off 로직 추가
-    console.log('마이크 상태:', isMuted ? '켜짐' : '꺼짐');
+    toggleMute();
   };
 
-  const handleEndCall = () => {
-    onEndCall?.();
-    console.log('통화 종료');
+  const handleEndCall = async () => {
+    try {
+      await disconnect();
+      onEndCall?.();
+    } catch (error) {
+      console.error('[CallControls] 통화 종료 실패:', error);
+    }
   };
 
   const handleVideoClick = () => {
