@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@stomp/stompjs": "^7.2.1",
     "@tanstack/react-query": "^5.90.19",
     "@tanstack/react-query-devtools": "^5.91.2",
     "axios": "^1.13.2",
@@ -19,6 +20,7 @@
     "react-datepicker": "^9.1.0",
     "react-dom": "^19.2.3",
     "react-router-dom": "^7.12.0",
+    "sockjs-client": "^1.6.1",
     "zustand": "^5.0.10"
   },
   "devDependencies": {
