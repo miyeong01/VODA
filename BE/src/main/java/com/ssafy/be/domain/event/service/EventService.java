@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.event.service;
 
 import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEndRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
@@ -207,7 +208,7 @@ public class EventService {
   }
 
   @Transactional
-  public void updateEventEnd(AiEventEndRequest request) {
+  public void updateTheftEventEnd(AiEventEndRequest request) {
     Event event = eventRepository.findById(request.getEventId())
         .orElseThrow(EventNotFoundException::new);
 
@@ -217,7 +218,22 @@ public class EventService {
       event.updateThumbnail(request.getThumbnailUrl());
     }
 
-    log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+    log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+  }
+
+  @Transactional
+  public void updateMismatchEventEnd(AiMismatchEndRequest request) {
+    Event event = eventRepository.findById(request.getEventId())
+        .orElseThrow(EventNotFoundException::new);
+
+    event.updateMismatchEndInfo(request.getHallClipUrl(), request.getKioskClipUrl(), request.getEndDateTime());
+
+    if (request.getThumbnailUrl() != null) {
+      event.updateThumbnail(request.getThumbnailUrl());
+    }
+
+    log.info("불일치 이벤트 종료 처리 완료: eventId={}, hallClipUrl={}, kioskClipUrl={}",
+        event.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
   }
 
   private void saveDetectionItems(Event event, List<DetectionItemDto> items) {
