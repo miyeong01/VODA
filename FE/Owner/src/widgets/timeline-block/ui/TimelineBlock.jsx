@@ -12,7 +12,7 @@ function TimelineBlock({ event }) {
   }
 
   const handleClick = () => {
-    navigate(`/video-viewer/${event.id}`)
+    navigate(`/video-viewer/${event.id}`, { state: { event } })
   }
 
   return (

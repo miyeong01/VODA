@@ -5,7 +5,6 @@ import { formatTime, formatDateDisplay } from '@/shared/lib'
  */
 const categoryToType = {
   THEFT: 'theft',
-  LONGTERM: 'longstay',
   NORMAL: 'normal',
   MISMATCH: 'mismatch',
 }
@@ -16,7 +15,6 @@ const categoryToType = {
 export const typeToApiType = {
   all: 'ALL',
   theft: 'THEFT',
-  longstay: 'LONGTERM',
   normal: 'NORMAL',
   mismatch: 'MISMATCH',
 }
@@ -26,7 +24,6 @@ export const typeToApiType = {
  */
 const categoryToLabel = {
   THEFT: '절도 의심',
-  LONGTERM: '장기체류',
   NORMAL: '일반',
   MISMATCH: '미결제 의심',
 }
@@ -98,12 +95,17 @@ export const mapTimelineEventToUI = (event) => ({
  * API 통계 → 필터 버튼용 변환 (타임라인용 - '일반' 제외)
  */
 export const mapTimelineStatsToFilters = (stats, totalCount) => {
+  // LONGTERM 카운트 제외
+  const longtermStat = stats.find((s) => s.category === 'LONGTERM')
+  const longtermCount = longtermStat ? longtermStat.count : 0
+  const adjustedTotal = totalCount - longtermCount
+
   const filters = [
-    { id: 'all', label: '전체', count: totalCount },
+    { id: 'all', label: '전체', count: adjustedTotal },
   ]
 
-  // 타임라인에서는 NORMAL 제외
-  const order = ['THEFT', 'MISMATCH', 'LONGTERM']
+  // 타임라인에서는 NORMAL, LONGTERM 제외
+  const order = ['THEFT', 'MISMATCH']
 
   order.forEach((category) => {
     const stat = stats.find((s) => s.category === category)

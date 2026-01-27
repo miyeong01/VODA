@@ -51,17 +51,18 @@ function TimelinePage() {
         { id: 'all', label: '전체', count: 0 },
         { id: 'theft', label: '절도 의심', count: 0 },
         { id: 'mismatch', label: '미결제 의심', count: 0 },
-        { id: 'longstay', label: '장기체류', count: 0 },
       ]
     }
     return mapTimelineStatsToFilters(statsData.stats, statsData.totalCount)
   }, [statsData])
 
-  // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환)
+  // 이벤트 리스트 (모든 페이지 합치기 + UI 형식으로 변환, 장기체류 제외)
   const events = useMemo(() => {
     if (!eventsData) return []
     return eventsData.pages.flatMap((page) =>
-      page.events.map(mapTimelineEventToUI)
+      page.events
+        .filter((event) => event.category !== 'LONGTERM')
+        .map(mapTimelineEventToUI)
     )
   }, [eventsData])
 
