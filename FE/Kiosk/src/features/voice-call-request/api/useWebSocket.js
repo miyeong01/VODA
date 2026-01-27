@@ -12,13 +12,19 @@ export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) =
   const clientRef = useRef(null);
 
   useEffect(() => {
-    // WebSocket 서버 URL
-    const wsUrl = import.meta.env.VITE_WS_URL || '/ws';
+    // WebSocket 서버 URL - 백엔드에 직접 연결 (프록시 우회)
+    const backendUrl = import.meta.env.VITE_API_TARGET || 'https://vodaa.shop:8080';
+    const wsUrl = `${backendUrl}/ws`;
     const storeId = import.meta.env.VITE_STORE_ID || '1';
 
     // STOMP 클라이언트 생성
     const client = new Client({
-      webSocketFactory: () => new SockJS(wsUrl),
+      webSocketFactory: () => {
+        // SockJS 옵션: WebSocket과 XHR만 사용 (JSONP, EventSource 비활성화)
+        return new SockJS(wsUrl, null, {
+          transports: ['websocket', 'xhr-streaming', 'xhr-polling']
+        });
+      },
       debug: (str) => {
         if (import.meta.env.DEV) {
           console.log('[WebSocket]', str);
