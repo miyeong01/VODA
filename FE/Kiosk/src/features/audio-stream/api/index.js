@@ -1,7 +1,4 @@
-import axios from 'axios';
-
-// OpenVidu API는 /api prefix 없이 직접 /sessions로 요청
-const API_BASE_URL = import.meta.env.VITE_API_TARGET || 'http://localhost:8080';
+import { api } from '@/shared/api/client';
 
 /**
  * OpenVidu 토큰 발급 API
@@ -10,7 +7,7 @@ const API_BASE_URL = import.meta.env.VITE_API_TARGET || 'http://localhost:8080';
  * @returns {Promise<string>} OpenVidu 연결 토큰
  */
 export const fetchAudioToken = async (sessionId, role = 'KIOSK') => {
-  const response = await axios.post(`${API_BASE_URL}/sessions/${sessionId}/connections`, { role });
+  const response = await api.post(`/sessions/${sessionId}/connections`, { role });
   const data = response.data;
   return data.data?.token || data.token || data.connectionToken || data;
 };

@@ -59,6 +59,12 @@ services:
     build:
       context: ./FE/Kiosk
       dockerfile: Dockerfile
+      args:
+        VITE_API_TARGET: ${VITE_API_TARGET}
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_WS_URL: ${VITE_WS_URL}
+        VITE_STORE_ID: ${VITE_STORE_ID}
+        VITE_KIOSK_ID: ${VITE_KIOSK_ID}
     container_name: voda-fe-kiosk
     ports:
       - "3000:80"  # localhost:3000 접속 시 -> 키오스크
@@ -73,6 +79,11 @@ services:
     build:
       context: ./FE/Owner
       dockerfile: Dockerfile
+      args:
+        VITE_API_TARGET: ${VITE_API_TARGET}
+        VITE_API_URL: ${VITE_API_URL}
+        VITE_WS_URL: ${VITE_WS_URL}
+        VITE_STORE_ID: ${VITE_STORE_ID}
     container_name: voda-fe-owner
     ports:
       - "3001:80"  # localhost:3001 접속 시 -> 점주 관리자
