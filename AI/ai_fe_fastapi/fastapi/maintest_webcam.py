@@ -21,7 +21,7 @@ async def main():
     VIDEO_SOURCE = 0 
 
     # 2. AI 모델 경로 (실제 파일이 있는 경로로 수정 필수!)
-    ROOT_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     YOLO_PATH = os.path.join(ROOT_PATH, "ai_model_test", "models", "pretrained", "yolov8n.pt")
     TSM_CONFIG = os.path.join(ROOT_PATH, "ai_model_test", "config", "tsm_resnet50_crop_video.py")         # 예: configs/recognition/tsm/tsm_...py
     TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth") # 예: checkpoints/tsm_...pth
