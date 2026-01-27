@@ -7,7 +7,7 @@ import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.domain.event.entity.EventCategory;
+import com.ssafy.be.global.common.enums.EventCategory;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;

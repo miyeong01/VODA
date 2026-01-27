@@ -1,6 +1,5 @@
 package com.ssafy.be.domain.store.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.LocalTime;
 import lombok.Getter;
@@ -10,11 +9,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class StoreSettingUpdateRequest {
 
-  @NotBlank(message = "점포명은 필수입니다.")
   @Size(max = 100, message = "점포명은 100자를 넘을 수 없습니다.")
   private String name;
 
-  @NotBlank(message = "점포 위치는 필수입니다.")
   @Size(max = 255, message = "점포명은 255자를 넘을 수 없습니다.")
   private String location;
 
