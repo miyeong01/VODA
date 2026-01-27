@@ -33,32 +33,43 @@
 }
 
 .modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid #f0f0f0;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 20px 24px 12px !important;
+  box-sizing: border-box !important;
+  min-height: 64px;
 }
 
 .modal-title {
+  margin: 0 !important;
+  padding: 0 !important;
+  
   font-size: 18px;
   font-weight: 600;
   color: #111;
-  margin: 0;
+  
+  height: 32px !important;
+  display: flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
 }
 
 .modal-close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  color: #666;
-  cursor: pointer;
+  margin: 0 !important;
+  padding: 0 !important;
+  
+  width: 32px !important;
+  height: 32px !important;
+  
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  
+  border: none !important;
+  background: transparent !important;
+  cursor: pointer !important;
   border-radius: 6px;
-  transition: all 0.15s ease;
 }
 
 .modal-close-btn:hover {
@@ -67,7 +78,7 @@
 }
 
 .modal-body {
-  padding: 24px;
+  padding: 0 24px 16px;
 }
 
 .input-label {
@@ -75,7 +86,7 @@
   font-size: 14px;
   font-weight: 500;
   color: #333;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .camera-name-input {
@@ -102,7 +113,7 @@
 .modal-footer {
   display: flex;
   gap: 12px;
-  padding: 16px 24px;
+  padding: 12px 24px;
   border-top: 1px solid #f0f0f0;
 }
 
