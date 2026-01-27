@@ -13,7 +13,7 @@ const getEventColor = (category) => {
     case 'THEFT':
       return '#ef4444'
     case 'MISMATCH':
-      return '#3b82f6'
+      return '#f59e0b'
     default:
       return '#6b7280'
   }
@@ -23,13 +23,13 @@ const getEventColor = (category) => {
 const categoryToLabel = {
   THEFT: '절도 의심',
   NORMAL: '일반',
-  MISMATCH: '결제 불일치',
+  MISMATCH: '미결제 의심',
 }
 
 // API category → VideoPlayer marker type
 const categoryToType = {
   THEFT: 'theft',
-  MISMATCH: 'entry', // 파란색 (entry type이 파란색)
+  MISMATCH: 'mismatch',
   NORMAL: 'normal',
 }
 
@@ -51,24 +51,11 @@ const getTimeDiffInSeconds = (startDateTime, eventDateTime) => {
   return Math.max(0, Math.floor((event - start) / 1000))
 }
 
-// 날짜 포맷 (YYYY. M. D)
-const formatDateShort = (dateTimeStr) => {
-  if (!dateTimeStr) return ''
-  const date = new Date(dateTimeStr)
-  return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}`
-}
-
-// 시간 범위 포맷 (HH:MM - HH:MM)
-const formatEventTimeRange = (startDateTime, endDateTime) => {
-  if (!startDateTime) return ''
-  const start = new Date(startDateTime)
-  const startStr = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
-
-  if (!endDateTime) return startStr
-
-  const end = new Date(endDateTime)
-  const endStr = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`
-  return `${startStr} - ${endStr}`
+// 시간 포맷 (MM:SS)
+const formatTimeMMSS = (seconds) => {
+  const mins = Math.floor(seconds / 60)
+  const secs = Math.floor(seconds % 60)
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
 function RecordDetailPage() {
@@ -102,12 +89,6 @@ function RecordDetailPage() {
     if (!videoDetail?.events) return []
     return videoDetail.events.filter((event) => event.category !== 'LONGTERM')
   }, [videoDetail])
-
-  // 마커 범례에 표시할 카테고리 (중복 제거)
-  const legendCategories = useMemo(() => {
-    const cats = events.map((e) => e.category)
-    return [...new Set(cats)]
-  }, [events])
 
   const handleBack = () => {
     navigate('/records')
@@ -158,9 +139,14 @@ function RecordDetailPage() {
 
   // 표시용 데이터 (API 우선, 없으면 state)
   const videoUrl = videoDetail?.videoUrl || stateRecord?.videoUrl
-  const videoStartDateTime = videoDetail?.videoStartDateTime || stateRecord?.startDateTime
-  const timestamp = formatDateDisplay(videoStartDateTime)
+  const timestamp = formatDateDisplay(videoDetail?.videoStartDateTime || stateRecord?.startDateTime)
   const duration = formatDuration(videoDetail?.duration || stateRecord?.durationSeconds)
+  const timeRange = stateRecord?.timeRange || ''
+
+  // 카테고리 목록 (API events에서 추출 또는 state에서)
+  const categories = events.length > 0
+    ? [...new Set(events.map((e) => e.category))]
+    : stateRecord?.categories || []
 
   return (
     <div className="record-detail-page">
@@ -174,37 +160,47 @@ function RecordDetailPage() {
           <span>목록으로</span>
         </button>
 
-        {/* 비디오 섹션 */}
-        <div className="video-section">
-          {/* 영상 정보 헤더 */}
-          <div className="video-info-header">
-            <div className="video-meta">
-              {duration && <span className="video-duration">{duration}</span>}
-              <span className="video-timestamp">{timestamp}</span>
+        {/* 영상 정보 카드 */}
+        <div className="record-info-card">
+          <div className="record-header">
+            <div className="record-meta">
+              <span className="record-timestamp">{timestamp}</span>
+              {timeRange && <span className="record-time-range">{timeRange}</span>}
+              {duration && <span className="record-duration">{duration}</span>}
             </div>
-            {/* 마커 범례 */}
-            {legendCategories.length > 0 && (
-              <div className="marker-legend">
-                {legendCategories.includes('THEFT') && (
-                  <span className="legend-item">
-                    <span className="legend-dot" style={{ backgroundColor: '#ef4444' }} />
-                    절도
-                  </span>
-                )}
-                {legendCategories.includes('MISMATCH') && (
-                  <span className="legend-item">
-                    <span className="legend-dot" style={{ backgroundColor: '#3b82f6' }} />
-                    결제 불일치
-                  </span>
-                )}
-              </div>
-            )}
           </div>
 
-          {/* 카메라 라벨 */}
-          <div className="camera-label">Hall 카메라</div>
+          {/* 감지된 사건 유형 태그들 */}
+          {categories.length > 0 ? (
+            <div className="record-categories">
+              <span className="categories-label">감지된 사건:</span>
+              <div className="categories-tags">
+                {categories.map((category, idx) => (
+                  <span
+                    key={idx}
+                    className="category-badge"
+                    style={{ backgroundColor: getEventColor(category) }}
+                  >
+                    {categoryToLabel[category] || category}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="record-categories">
+              <span className="categories-label">사건 없음</span>
+              <span
+                className="category-badge"
+                style={{ backgroundColor: '#6b7280' }}
+              >
+                일반
+              </span>
+            </div>
+          )}
+        </div>
 
-          {/* 비디오 플레이어 */}
+        {/* 비디오 플레이어 영역 */}
+        <div className="video-section">
           <div className="video-container">
             <VideoPlayer
               src={videoUrl}
@@ -223,31 +219,31 @@ function RecordDetailPage() {
         {/* 사건 목록 섹션 */}
         {events.length > 0 && (
           <div className="events-section">
+            <h3 className="events-title">감지된 사건</h3>
             <div className="events-list">
-              {events.map((event) => (
-                <button
-                  key={event.eventId}
-                  className="event-item"
-                  onClick={() => handleEventClick(event.eventId)}
-                >
-                  <span
-                    className="event-dot"
-                    style={{ backgroundColor: getEventColor(event.category) }}
-                  />
-                  <span className="event-date">
-                    {formatDateShort(event.startDateTime)}
-                  </span>
-                  <span className="event-time-range">
-                    {formatEventTimeRange(event.startDateTime, event.endDateTime)}
-                  </span>
-                  <span className="event-label">
-                    {categoryToLabel[event.category] || event.category}
-                  </span>
-                  <span className="event-arrow">
-                    <i className="fa-solid fa-chevron-right"></i>
-                  </span>
-                </button>
-              ))}
+              {events.map((event) => {
+                const eventTime = getTimeDiffInSeconds(videoDetail.videoStartDateTime, event.startDateTime)
+                return (
+                  <button
+                    key={event.eventId}
+                    className="event-item"
+                    onClick={() => handleEventClick(event.eventId)}
+                  >
+                    <span
+                      className="event-item-badge"
+                      style={{ backgroundColor: getEventColor(event.category) }}
+                    >
+                      {categoryToLabel[event.category] || event.category}
+                    </span>
+                    <span className="event-item-time">
+                      {formatTimeMMSS(eventTime)}
+                    </span>
+                    <span className="event-item-arrow">
+                      <i className="fa-solid fa-chevron-right"></i>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}
