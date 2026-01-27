@@ -17,6 +17,7 @@ import {
 } from '@/features/store';
 import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
+import { updateCameraName } from '@/features/camera/api/cameraApi';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -92,7 +93,7 @@ function SettingsPage() {
   }, [storeSettingsData]);
 
   // 카메라 목록 조회 API
-  const { data: cameras, isLoading: isCamerasLoading } = useGetCameraList(selectedStoreId);
+  const { data: cameras, isLoading: isCamerasLoading, refetch: refetchCameras } = useGetCameraList(selectedStoreId);
 
   // 카메라 탭 선택 (cameraId 기반)
   const [activeCameraId, setActiveCameraId] = useState(null);
@@ -174,10 +175,20 @@ function SettingsPage() {
     setIsModalOpen(true);
   };
 
-  const handleSaveCameraName = (newName) => {
-    // TODO: API 연동 - 서버에 카메라 이름 저장
-    console.log('카메라 이름 변경:', { cameraId: editingCameraId, newName });
-    setIsModalOpen(false);
+  const handleSaveCameraName = async (newName) => {
+    try {
+      const result = await updateCameraName(editingCameraId, newName);
+      
+      alert(result.message || '카메라 이름이 수정되었습니다.');
+      
+      await refetchCameras(); 
+      
+      setIsModalOpen(false);
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 이름 수정에 실패했습니다.';
+      alert(errorMsg);
+      console.error('카메라 수정 실패:', error);
+    }
   };
 
   const handleStoreRegistrationSuccess = (data) => {

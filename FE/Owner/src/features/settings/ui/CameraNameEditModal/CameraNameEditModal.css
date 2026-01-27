@@ -111,22 +111,23 @@
 }
 
 .modal-footer {
-  display: flex;
-  gap: 12px;
-  padding: 12px 24px;
-  border-top: 1px solid #f0f0f0;
+  display: flex !important;
+  flex-direction: row;
+  gap: 12px !important;
+  padding: 12px 24px !important;
 }
 
 .btn-cancel,
 .btn-save {
-  flex: 1;
-  padding: 12px 20px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  flex: 1 1 0 !important; 
+  width: 0 !important; 
+  min-width: 0 !important;
+  
+  padding: 12px 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
 }
 
 .btn-cancel {

@@ -10,3 +10,18 @@ export const getCameraList = async (storeId) => {
   const response = await api.get(`/cameras/stores/${storeId}`);
   return response.data;
 };
+
+/**
+ * 카메라 이름 수정 API
+ * PATCH /cameras/{cameraId}
+ * @param {number} cameraId - 수정 대상 카메라 PK (camerald) 
+ * @param {string} customName - 변경할 카메라 이름
+ * @returns {Promise} 수정 결과 (camerald 등)
+ */
+export const updateCameraName = async (cameraId, customName) => {
+  const response = await api.patch(`/cameras/${cameraId}`, {
+    customName: customName 
+  });
+  
+  return response.data;
+};
