@@ -18,7 +18,7 @@ import {
 } from '@/features/store';
 import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
-import { updateCameraName, createCamera } from '@/features/camera/api/cameraApi';
+import { updateCameraName, createCamera, deleteCamera } from '@/features/camera/api/cameraApi';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -224,6 +224,29 @@ function SettingsPage() {
     }
   };
 
+  // 카메라 삭제 핸들러
+  const handleDeleteCamera = async (cameraId) => {
+    if (!window.confirm('정말 삭제하시겠습니까?')) {
+      return;
+    }
+
+    try {
+      const result = await deleteCamera(cameraId);
+      alert(result.message || '카메라가 삭제되었습니다.');
+
+      // 삭제된 카메라가 현재 선택된 카메라인 경우 선택 해제
+      if (activeCameraId === cameraId) {
+        setActiveCameraId(null);
+      }
+
+      await refetchCameras();
+    } catch (error) {
+      const errorMsg = error.response?.data?.message || '카메라 삭제에 실패했습니다.';
+      alert(errorMsg);
+      console.error('카메라 삭제 실패:', error);
+    }
+  };
+
   // 현재 선택된 카메라
   const activeCamera = cameras?.find((camera) => camera.cameraId === activeCameraId);
 
@@ -374,11 +397,19 @@ function SettingsPage() {
                   </div>
                   <div className="camera-preview">
                     {activeCamera ? (
-                      <CameraCard
-                        name={activeCamera.customName}
-                        status={activeCamera.roleDescription}
-                        isOnline={true}
-                      />
+                      <>
+                        <CameraCard
+                          name={activeCamera.customName}
+                          status={activeCamera.roleDescription}
+                          isOnline={true}
+                        />
+                        <button
+                          className="btn-delete-camera"
+                          onClick={() => handleDeleteCamera(activeCamera.cameraId)}
+                        >
+                          카메라 삭제
+                        </button>
+                      </>
                     ) : (
                       <div className="no-camera-preview">
                         카메라를 선택해주세요

@@ -40,3 +40,14 @@ export const createCamera = async (cameraData) => {
   const response = await api.post('/cameras', cameraData);
   return response.data;
 };
+
+/**
+ * 카메라 삭제 API
+ * DELETE /cameras/{cameraId}
+ * @param {number} cameraId - 삭제할 카메라 PK
+ * @returns {Promise} 삭제 결과 (cameraId 등)
+ */
+export const deleteCamera = async (cameraId) => {
+  const response = await api.delete(`/cameras/${cameraId}`);
+  return response.data;
+};
