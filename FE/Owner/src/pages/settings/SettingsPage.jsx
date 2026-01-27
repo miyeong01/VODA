@@ -182,16 +182,14 @@ function SettingsPage() {
   const handleSaveCameraName = async (newName) => {
     try {
       const result = await updateCameraName(editingCameraId, newName);
-      
+
       alert(result.message || '카메라 이름이 수정되었습니다.');
-      
-      await refetchCameras(); 
-      
-      setIsModalOpen(false);
+
+      await refetchCameras();
     } catch (error) {
       const errorMsg = error.response?.data?.message || '카메라 이름 수정에 실패했습니다.';
       alert(errorMsg);
-      console.error('카메라 수정 실패:', error);
+      throw error;
     }
   };
 
@@ -234,12 +232,16 @@ function SettingsPage() {
       const result = await deleteCamera(cameraId);
       alert(result.message || '카메라가 삭제되었습니다.');
 
-      // 삭제된 카메라가 현재 선택된 카메라인 경우 선택 해제
-      if (activeCameraId === cameraId) {
-        setActiveCameraId(null);
-      }
+      const { data: updatedCameras } = await refetchCameras();
 
-      await refetchCameras();
+      // 삭제된 카메라가 현재 선택된 카메라인 경우 첫 번째 카메라 자동 선택
+      if (activeCameraId === cameraId) {
+        if (updatedCameras?.length > 0) {
+          setActiveCameraId(updatedCameras[0].cameraId);
+        } else {
+          setActiveCameraId(null);
+        }
+      }
     } catch (error) {
       const errorMsg = error.response?.data?.message || '카메라 삭제에 실패했습니다.';
       alert(errorMsg);

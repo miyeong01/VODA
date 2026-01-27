@@ -7,23 +7,32 @@ import api from '@/shared/api/client';
  * @returns {Promise<Array>} 카메라 목록
  */
 export const getCameraList = async (storeId) => {
-  const response = await api.get(`/cameras/stores/${storeId}`);
-  return response.data;
+  try {
+    const response = await api.get(`/cameras/stores/${storeId}`);
+    return response.data;
+  } catch (error) {
+    console.error('카메라 목록 조회 실패:', error);
+    throw error;
+  }
 };
 
 /**
  * 카메라 이름 수정 API
  * PATCH /cameras/{cameraId}
- * @param {number} cameraId - 수정 대상 카메라 PK (camerald) 
+ * @param {number} cameraId - 수정 대상 카메라 PK (camerald)
  * @param {string} customName - 변경할 카메라 이름
  * @returns {Promise} 수정 결과 (camerald 등)
  */
 export const updateCameraName = async (cameraId, customName) => {
-  const response = await api.patch(`/cameras/${cameraId}`, {
-    customName: customName
-  });
-
-  return response.data;
+  try {
+    const response = await api.patch(`/cameras/${cameraId}`, {
+      customName: customName
+    });
+    return response.data;
+  } catch (error) {
+    console.error('카메라 이름 수정 실패:', error);
+    throw error;
+  }
 };
 
 /**
@@ -37,8 +46,13 @@ export const updateCameraName = async (cameraId, customName) => {
  * @returns {Promise} 등록 결과 (cameraId 등)
  */
 export const createCamera = async (cameraData) => {
-  const response = await api.post('/cameras', cameraData);
-  return response.data;
+  try {
+    const response = await api.post('/cameras', cameraData);
+    return response.data;
+  } catch (error) {
+    console.error('카메라 등록 실패:', error);
+    throw error;
+  }
 };
 
 /**
@@ -48,6 +62,11 @@ export const createCamera = async (cameraData) => {
  * @returns {Promise} 삭제 결과 (cameraId 등)
  */
 export const deleteCamera = async (cameraId) => {
-  const response = await api.delete(`/cameras/${cameraId}`);
-  return response.data;
+  try {
+    const response = await api.delete(`/cameras/${cameraId}`);
+    return response.data;
+  } catch (error) {
+    console.error('카메라 삭제 실패:', error);
+    throw error;
+  }
 };
