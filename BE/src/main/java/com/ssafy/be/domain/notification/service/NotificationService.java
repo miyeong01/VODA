@@ -1,5 +1,6 @@
 package com.ssafy.be.domain.notification.service;
 
+import com.ssafy.be.domain.notification.dto.CallSignal;
 import com.ssafy.be.domain.notification.dto.KioskNotification;
 import com.ssafy.be.domain.notification.dto.OwnerNotification;
 import lombok.RequiredArgsConstructor;
@@ -40,5 +41,32 @@ public class NotificationService {
     messagingTemplate.convertAndSend(destination, notification);
     log.info("Owner 알림 전송: storeId={}, type={}, alarmId={}",
         storeId, notification.getType(), notification.getAlarmId());
+  }
+
+  /**
+   * 키오스크에 통화 신호 전송 (수락/거절/종료 시)
+   */
+  public void sendToKiosk(Long storeId, CallSignal signal) {
+    String destination = KIOSK_DESTINATION + storeId;
+    messagingTemplate.convertAndSend(destination, signal);
+    log.info("📞 Call Signal -> Kiosk: storeId={}, type={}", storeId, signal.getType());
+  }
+
+  /**
+   * 점주에게 통화 신호 전송 (요청/종료 시)
+   */
+  public void sendToOwner(Long storeId, CallSignal signal) {
+    String destination = OWNER_DESTINATION + storeId;
+    messagingTemplate.convertAndSend(destination, signal);
+    log.info("Owner 알림 전송: storeId={}, type={}}", storeId, signal.getType());
+  }
+
+  /**
+   * 양쪽에게 알림 전송 (종료 시)
+   */
+  public void sendCallSignal(Long storeId, CallSignal signal) {
+    String destination = OWNER_DESTINATION + storeId;
+    messagingTemplate.convertAndSend(destination, signal);
+    log.info("통화 요청 전송: storeId={}, type={}", storeId, signal.getType());
   }
 }

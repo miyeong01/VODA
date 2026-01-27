@@ -1,28 +1,15 @@
 """
 WebSocket 프레임 수신 라우터
 
-AI Viewer에서 전송한 프레임을 수신하고 AI 모델(YOLO + TSM)로 추론합니다.
-추론 결과(scores, probs)를 터미널에 출력합니다.
+AI Viewer에서 전송한 프레임을 수신하고 처리합니다.
 """
-import os
-import sys
 import json
+import time
 import logging
+import cv2
+import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.services.frame_processor import process_frame, get_buffer_stats
-from collections import deque
-
-# ---------------------------------------------------------------------------
-# AI 모델 경로 설정
-# websocket_router.py 위치: AI/ai_fe_fastapi/fastapi/app/api/websocket_router.py
-# AI_ROOT 목표:              AI/
-# ---------------------------------------------------------------------------
-_CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-_AI_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(_CURRENT_DIR)))))
-
-YOLO_PATH = os.path.join(_AI_ROOT, "ai_model_test", "models", "pretrained", "yolov8n.pt")
-TSM_CONFIG = os.path.join(_AI_ROOT, "ai_model_test", "config", "tsm_resnet50_crop_video.py")
-TSM_CHECKPOINT = os.path.join(_AI_ROOT, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth")
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -30,84 +17,119 @@ router = APIRouter()
 # 활성 WebSocket 연결 관리
 _active_connections: dict = {}
 
-# AI 서비스 싱글톤 (lazy init - 첫 연결 시 한 번만 로딩)
-_ai_service = None
+# ============================================================
+# AI 모델 초기화 (OpenCV 내장 ML 모델)
+# ============================================================
+logger.info("[AI] OpenCV 기반 AI 모델 초기화 중...")
+
+# 1. HOG + SVM 사람 감지기 (Dalal & Triggs, CVPR 2005)
+_hog_detector = cv2.HOGDescriptor()
+_hog_detector.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+
+# 2. Haar Cascade 얼굴 감지기
+_face_cascade = cv2.CascadeClassifier(
+    cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+)
+
+logger.info("[AI] 모델 로드 완료: HOG Person Detector + Haar Face Detector")
+
+# AI 분석 상태 관리
+_ai_frame_counts: dict = {}      # session_id -> 프레임 카운터
+_prev_gray_frames: dict = {}     # session_id -> 이전 그레이 프레임 (모션 감지용)
+_AI_PROCESS_INTERVAL = 10        # 10프레임마다 AI 분석 (~1초 간격)
 
 
-def _get_ai_service():
-    """AI 서비스 싱글톤 반환 (첫 호출 시 모델 로딩)"""
-    global _ai_service
-    if _ai_service is not None:
-        return _ai_service
+def run_ai_analysis(image: np.ndarray, session_id: str) -> dict:
+    """
+    OpenCV 기반 AI 분석 파이프라인
 
-    # 디바이스 자동 감지
-    import torch
-    if torch.cuda.is_available():
-        device = 'cuda:0'
-    elif hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
-        device = 'mps'
-    else:
-        device = 'cpu'
+    1) HOG + SVM 사람 감지
+    2) Haar Cascade 얼굴 감지
+    3) 프레임 간 모션 감지 (absdiff)
 
-    print(f"\n{'='*60}")
-    print(f"[AI Model] 로딩 시작 (device: {device})")
-    print(f"  YOLO   : {YOLO_PATH}")
-    print(f"  TSM CFG: {TSM_CONFIG}")
-    print(f"  TSM CKP: {TSM_CHECKPOINT}")
-    print(f"{'='*60}")
+    Args:
+        image: OpenCV BGR 이미지 (numpy array)
+        session_id: 세션 ID
 
-    from app.services.ai_service import TheftDetectionService
-    _ai_service = TheftDetectionService(YOLO_PATH, TSM_CONFIG, TSM_CHECKPOINT, device=device)
+    Returns:
+        분석 결과 딕셔너리
+    """
+    t_start = time.time()
+    h, w = image.shape[:2]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-    print(f"[AI Model] 로딩 완료!\n")
-    return _ai_service
+    # --- 1. HOG 사람 감지 ---
+    # 속도를 위해 축소 후 감지
+    small = cv2.resize(image, (320, 240))
+    rects, weights = _hog_detector.detectMultiScale(
+        small, winStride=(8, 8), padding=(4, 4), scale=1.05
+    )
+    person_count = len(rects)
+    person_confidences = [round(float(wt), 2) for wt in weights] if len(weights) > 0 else []
+
+    # --- 2. 얼굴 감지 ---
+    faces = _face_cascade.detectMultiScale(
+        gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30)
+    )
+    face_count = len(faces)
+
+    # --- 3. 모션 감지 ---
+    motion_pct = 0.0
+    motion_level = "N/A"
+    if session_id in _prev_gray_frames:
+        diff = cv2.absdiff(_prev_gray_frames[session_id], gray)
+        _, thresh = cv2.threshold(diff, 25, 255, cv2.THRESH_BINARY)
+        motion_pct = round(np.count_nonzero(thresh) / (h * w) * 100, 1)
+        motion_level = (
+            "HIGH" if motion_pct > 10
+            else "MEDIUM" if motion_pct > 3
+            else "LOW"
+        )
+    _prev_gray_frames[session_id] = gray
+
+    elapsed_ms = round((time.time() - t_start) * 1000, 1)
+
+    return {
+        "persons": person_count,
+        "person_conf": person_confidences,
+        "faces": face_count,
+        "motion_pct": motion_pct,
+        "motion_level": motion_level,
+        "inference_ms": elapsed_ms,
+    }
 
 
 @router.websocket("/ws/frame")
 async def websocket_frame_endpoint(websocket: WebSocket):
     """
-    WebSocket 프레임 수신 + AI 추론 엔드포인트
+    Step 2: WebSocket 프레임 수신 엔드포인트
+
+    AI Viewer에서 캡처한 프레임을 실시간으로 수신합니다.
 
     Expected JSON Format:
+    ```json
     {
         "sessionId": "store-123-uuid",
         "cameraRole": "KIOSK" | "MAIN_HALL",
         "timestamp": 1706284800000,
         "image": "data:image/jpeg;base64,/9j/4AAQ..."
     }
+    ```
 
     Flow:
-    1. WebSocket 연결 수락
-    2. 프레임 수신 -> Base64 디코딩
-    3. YOLO 사람 탐지 (매 프레임)
-    4. TSM 행동 인식 (8프레임 슬라이딩 윈도우, 4프레임마다)
-    5. scores, probs 터미널 출력
+    1. WebSocket 연결 수락 (Accept)
+    2. JSON 데이터 수신
+    3. cameraRole과 image(Base64) 파싱
+    4. Base64 -> OpenCV 이미지 변환
+    5. 카메라별 처리 함수 호출
+    6. 프레임 버퍼에 저장
+    7. N프레임마다 AI 분석 실행 및 결과 출력
     """
     await websocket.accept()
     client_id = id(websocket)
     _active_connections[client_id] = websocket
+
     logger.info(f"[WebSocket] 연결 수락: client_id={client_id}")
-
-    # AI 서비스 로딩
-    try:
-        ai_service = _get_ai_service()
-        print(f"[WebSocket] client_id={client_id} - AI 서비스 준비 완료")
-    except Exception as e:
-        print(f"[Error] AI 모델 로드 실패: {e}")
-        import traceback
-        traceback.print_exc()
-        await websocket.close()
-        return
-
-    # 실시간 추론용 버퍼 (8프레임 슬라이딩 윈도우)
-    frame_buffer = deque(maxlen=8)
-    bbox_buffer = deque(maxlen=8)
-    frame_cnt = 0
-
-    # 상태 변수
-    current_action_label = "Waiting..."
-    current_confidence = 0.0
-    is_theft_detected = False
 
     try:
         while True:
@@ -115,64 +137,39 @@ async def websocket_frame_endpoint(websocket: WebSocket):
             data = await websocket.receive_text()
 
             try:
-                # JSON 파싱 + 프레임 처리 (Base64 -> OpenCV BGR numpy array)
+                # JSON 파싱
                 frame_data = json.loads(data)
+
+                # 프레임 처리 (파싱 -> 변환 -> 라우팅)
                 result = process_frame(frame_data)
 
                 if result is None:
-                    continue
+                    # 처리 실패 시 에러 응답
+                    await websocket.send_json({
+                        "status": "error",
+                        "message": "Frame processing failed"
+                    })
+                else:
+                    # === AI 분석 파이프라인 ===
+                    sid = result.session_id
+                    if sid not in _ai_frame_counts:
+                        _ai_frame_counts[sid] = 0
+                    _ai_frame_counts[sid] += 1
 
-                frame = result.image  # OpenCV BGR numpy array
+                    if _ai_frame_counts[sid] % _AI_PROCESS_INTERVAL == 0:
+                        ai = run_ai_analysis(result.image, sid)
 
-                # ---------------------------------------------------------
-                # [Step 1] YOLO 사람 탐지 (매 프레임)
-                # ---------------------------------------------------------
-                bbox = ai_service.detect_person(frame)
-                is_person_detected = (bbox is not None)
+                        log_parts = [
+                            f"session={sid}",
+                            f"사람={ai['persons']}명",
+                            f"얼굴={ai['faces']}명",
+                            f"모션={ai['motion_pct']}%({ai['motion_level']})",
+                            f"추론={ai['inference_ms']}ms",
+                        ]
+                        if ai["persons"] > 0:
+                            log_parts.append(f"신뢰도={ai['person_conf']}")
 
-                # ---------------------------------------------------------
-                # [Step 2] 버퍼 업데이트
-                # ---------------------------------------------------------
-                frame_buffer.append(frame)
-                bbox_buffer.append(bbox)
-                frame_cnt += 1
-
-                # 매 30프레임마다 YOLO 상태 출력
-                if frame_cnt % 30 == 0:
-                    print(f"[YOLO] Frame #{frame_cnt} | Person: {is_person_detected}")
-
-                # ---------------------------------------------------------
-                # [Step 3] TSM 행동 인식 (8프레임 찼을 때 && 4프레임마다)
-                # ---------------------------------------------------------
-                if len(frame_buffer) == 8 and frame_cnt % 4 == 0:
-                    tsm_result = ai_service.predict_with_crop(
-                        list(frame_buffer), list(bbox_buffer)
-                    )
-
-                    if tsm_result['status'] == 'success':
-                        current_action_label = tsm_result['label']
-                        current_confidence = tsm_result['confidence']
-                        scores_list = tsm_result.get('scores', [])
-
-                        # ================================================
-                        # 터미널에 scores, probs 출력
-                        # (ai_service.py 내부의 scores = result[0].pred_score,
-                        #  probs = scores.cpu().numpy() 값)
-                        # ================================================
-                        print(f"\n{'='*60}")
-                        print(f"[TSM] Frame #{frame_cnt}")
-                        print(f"  scores (probs) : {scores_list}")
-                        print(f"  Label          : {current_action_label}")
-                        print(f"  Confidence     : {current_confidence:.4f}")
-                        print(f"  Person Detected: {is_person_detected}")
-
-                        if current_action_label == 'Theft' and current_confidence > 0.6:
-                            is_theft_detected = True
-                            print(f"  >>> THEFT DETECTED <<<")
-                        else:
-                            is_theft_detected = False
-
-                        print(f"{'='*60}")
+                        logger.info(f"[AI 분석] {' | '.join(log_parts)}")
 
             except json.JSONDecodeError as e:
                 logger.warning(f"[WebSocket] JSON 파싱 오류: {e}")
@@ -185,27 +182,32 @@ async def websocket_frame_endpoint(websocket: WebSocket):
         logger.info(f"[WebSocket] 연결 종료: client_id={client_id}")
     except Exception as e:
         logger.error(f"[WebSocket] 예외 발생: {e}")
-        import traceback
-        traceback.print_exc()
     finally:
+        # 연결 제거
         if client_id in _active_connections:
             del _active_connections[client_id]
-        print(f"[WebSocket] client_id={client_id} 정리 완료 (총 {frame_cnt}프레임 처리)")
 
 
 @router.websocket("/ws/status")
 async def websocket_status_endpoint(websocket: WebSocket):
-    """상태 모니터링 WebSocket (테스트/디버깅 용도)"""
+    """
+    상태 모니터링 WebSocket
+
+    실시간으로 프레임 수신 상태를 스트리밍합니다.
+    (테스트/디버깅 용도)
+    """
     await websocket.accept()
 
     try:
         while True:
+            # 버퍼 상태 전송
             stats = get_buffer_stats()
             await websocket.send_json({
                 "type": "status",
                 "data": stats
             })
 
+            # 1초 대기
             import asyncio
             await asyncio.sleep(1)
 

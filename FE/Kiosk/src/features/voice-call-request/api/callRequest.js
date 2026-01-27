@@ -9,7 +9,7 @@ import { api } from '@/shared/api/client';
  * @returns {Promise<Object>} 통화 요청 응답
  */
 export const requestCall = async ({ storeId, kioskId, reason = '고객 지원 요청' }) => {
-  const response = await api.post('/api/call/request', {
+  const response = await api.post('/call/request', {
     storeId,
     kioskId,
     reason,

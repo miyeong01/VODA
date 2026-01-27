@@ -1,6 +1,7 @@
-import { api } from '@/shared/api';
+import { api } from '@/shared/api/client';
 
 export const fetchPublishToken = async (sessionId, cameraName) => {
+  console.log('fewafew')
   const response = await api.post(`/sessions/${sessionId}/connections`, {
     data: JSON.stringify({ name: cameraName }),
   });
