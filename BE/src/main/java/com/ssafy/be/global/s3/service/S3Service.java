@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -18,6 +19,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class S3Service {
@@ -36,7 +38,7 @@ public class S3Service {
    */
   public PresignedUrlResponse getPresignedUrl(S3Purpose purpose, String fileName, String contentType) {
     // 0. 파일 타입 검증
-    validateContentType(contentType);
+    validateContentType(purpose, contentType);
 
     try {
       // 1. 저장 경로 및 파일명 생성
@@ -68,8 +70,10 @@ public class S3Service {
    * @param contentType 파일 타입 (예: "audio/mpeg", "video/mp4")
    */
   public String uploadDirect(byte[] data, String fileName, S3Purpose purpose, String contentType) {
+    validateContentType(purpose, contentType);
+
     try {
-      String objectKey = String.format("%s/%s_%s", purpose.getPath(), UUID.randomUUID(), fileName);
+      String objectKey = String.format("%s/%s_%s", purpose.getSubPath(), UUID.randomUUID(), fileName);
 
       PutObjectRequest putObjectRequest = PutObjectRequest.builder()
           .bucket(bucket)
@@ -110,11 +114,23 @@ public class S3Service {
 
   /**
    * 허용된 파일 형식인지 검증
+   * S3Purpose Enum에 정의된 리스트에 없으면 예외 발생
    */
-  private void validateContentType(String contentType) {
-    if (contentType == null ||
-        (!contentType.startsWith("image/") && !contentType.equals("audio/mpeg"))) {
-      throw new S3InvalidFileTypeException("허용되지 않는 파일 형식입니다: " + contentType);
+  private void validateContentType(S3Purpose purpose, String contentType) {
+    if (contentType == null) {
+      throw new S3InvalidFileTypeException("파일 형식을 알 수 없습니다.");
+    }
+
+    // 대소문자 무시하고 리스트 포함 여부 확인
+    boolean isAllowed = purpose.getAllowedMimeTypes().stream()
+        .anyMatch(allowed -> allowed.equalsIgnoreCase(contentType));
+
+    if (!isAllowed) {
+      log.warn("파일 형식 차단됨... Purpose: {}, RequestType: {}", purpose, contentType);
+      throw new S3InvalidFileTypeException(
+          String.format("[%s] 용도에는 [%s] 형식을 업로드할 수 없습니다. 허용 목록: %s",
+              purpose.getSubPath(), contentType, purpose.getAllowedMimeTypes())
+      );
     }
   }
 }
