@@ -1,7 +1,7 @@
 package com.ssafy.be.domain.event.repository;
 
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -23,7 +23,7 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       "ORDER BY e.eventId DESC")
   Slice<Event> findEventsWithFilters(
       @Param("storeId") Long storeId,
-      @Param("category") EventCategory category,
+      @Param("category") EventType category,
       @Param("lastEventId") Long lastEventId,
       @Param("start") LocalDateTime start,
       @Param("end") LocalDateTime end,
