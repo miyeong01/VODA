@@ -1,8 +1,12 @@
 import axios from 'axios';
+import { useAuthStore } from '@/features/auth/model/useAuthStore';
+
+// BASE_URL 상수 (DRY 원칙)
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // Axios 인스턴스
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8080',
+  baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -25,58 +29,12 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-// auth-storage에서 토큰 가져오기
-const getAuthState = () => {
-  try {
-    const authStorage = localStorage.getItem('auth-storage');
-    if (authStorage) {
-      const { state } = JSON.parse(authStorage);
-      return state;
-    }
-  } catch (error) {
-    console.error('토큰 파싱 에러:', error);
-  }
-  return null;
-};
-
-// auth-storage 업데이트
-const updateAuthStorage = (accessToken, refreshToken) => {
-  try {
-    const authStorage = localStorage.getItem('auth-storage');
-    if (authStorage) {
-      const parsed = JSON.parse(authStorage);
-      parsed.state.accessToken = accessToken;
-      parsed.state.refreshToken = refreshToken;
-      localStorage.setItem('auth-storage', JSON.stringify(parsed));
-    }
-  } catch (error) {
-    console.error('토큰 저장 에러:', error);
-  }
-};
-
-// 로그아웃 처리 (토큰 삭제)
-const clearAuthStorage = () => {
-  try {
-    const authStorage = localStorage.getItem('auth-storage');
-    if (authStorage) {
-      const parsed = JSON.parse(authStorage);
-      parsed.state.accessToken = null;
-      parsed.state.refreshToken = null;
-      parsed.state.user = null;
-      parsed.state.isAuthenticated = false;
-      localStorage.setItem('auth-storage', JSON.stringify(parsed));
-    }
-  } catch (error) {
-    console.error('로그아웃 처리 에러:', error);
-  }
-};
-
 // 요청 인터셉터 (토큰 자동 주입)
 api.interceptors.request.use(
   (config) => {
-    const authState = getAuthState();
-    if (authState?.accessToken) {
-      config.headers.Authorization = `Bearer ${authState.accessToken}`;
+    const { accessToken } = useAuthStore.getState();
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
     }
     return config;
   },
@@ -115,12 +73,11 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const authState = getAuthState();
-      const refreshToken = authState?.refreshToken;
+      const { accessToken, refreshToken, clearAuth, updateTokens } = useAuthStore.getState();
 
       if (!refreshToken) {
         // Refresh Token이 없으면 로그아웃
-        clearAuthStorage();
+        clearAuth();
         window.location.href = '/login';
         return Promise.reject(error);
       }
@@ -128,20 +85,20 @@ api.interceptors.response.use(
       try {
         // 토큰 재발급 API 호출
         const response = await axios.post(
-          `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/auth/refresh`,
+          `${BASE_URL}/auth/refresh`,
           { refreshToken },
           {
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${authState.accessToken}`,
+              Authorization: `Bearer ${accessToken}`,
             },
           }
         );
 
         const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data.data;
 
-        // 새 토큰 저장
-        updateAuthStorage(newAccessToken, newRefreshToken);
+        // Store Action을 통해 새 토큰 저장
+        updateTokens(newAccessToken, newRefreshToken);
 
         // 대기 중인 요청들 처리
         processQueue(null, newAccessToken);
@@ -150,9 +107,9 @@ api.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return api(originalRequest);
       } catch (refreshError) {
-        // 토큰 재발급 실패 시 로그아웃
+        // 토큰 재발급 실패 시 Store Action을 통해 로그아웃
         processQueue(refreshError, null);
-        clearAuthStorage();
+        clearAuth();
         window.location.href = '/login';
         return Promise.reject(refreshError);
       } finally {
