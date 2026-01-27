@@ -36,12 +36,15 @@ public class User extends BaseEntity {
   @Column(nullable = false, length = 20)
   private String phoneNumber;
 
+  @Builder.Default
   @Column(nullable = false)
   private boolean serviceAgree = false;
 
+  @Builder.Default
   @Column(nullable = false)
   private boolean personalInfoAgree = false;
 
+  @Builder.Default
   @OneToMany(mappedBy = "user")
   private List<Store> stores = new ArrayList<>();
 

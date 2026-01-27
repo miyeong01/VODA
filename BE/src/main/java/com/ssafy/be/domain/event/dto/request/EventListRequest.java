@@ -1,13 +1,11 @@
 package com.ssafy.be.domain.event.dto.request;
 
-import com.ssafy.be.domain.event.entity.EventCategory;
+import com.ssafy.be.global.common.enums.EventCategory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
-import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.springframework.format.annotation.DateTimeFormat;
 
 @Getter
 @Setter

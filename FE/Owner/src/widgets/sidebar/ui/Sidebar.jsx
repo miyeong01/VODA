@@ -1,19 +1,74 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
 import './Sidebar.css'
 import profileImg from '@/assets/profile.png'
 import { useLogout, useAuthStore } from '../../../features/auth'
+import { useAudioPublish, useCallStore } from '../../../features/voice-call'
 
 function Sidebar() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { mutate: logoutMutate } = useLogout()
   const { user, clearAuth } = useAuthStore()
+
+  // 음성 통화 관련
+  const { connect, disconnect, startTalking, stopTalking } = useAudioPublish()
+  const { connectionState, isPushing } = useCallStore()
 
   const menuItems = [
     { path: '/dashboard', icon: 'fa-solid fa-house', label: '대시보드' },
     { path: '/timeline', icon: 'fa-regular fa-chart-bar', label: '사건 타임라인' },
     { path: '/records', icon: 'fa-regular fa-bell', label: '사건 기록' },
-    { path: '/settings', icon: 'fa-solid fa-gear', label: '설정' },
+    {
+      path: '/settings',
+      icon: 'fa-solid fa-gear',
+      label: '설정',
+      subItems: [
+        { path: '/settings/general', label: '일반' },
+        { path: '/settings/camera', label: '카메라' },
+      ]
+    },
   ]
+
+  const isSettingsActive = location.pathname.startsWith('/settings')
+
+  // OpenVidu 연결 (컴포넌트 마운트 시)
+  useEffect(() => {
+    const initConnection = async () => {
+      try {
+        await connect('kiosk-session-1', 'OWNER')
+        console.log('[Sidebar] OpenVidu 연결 완료')
+      } catch (error) {
+        console.error('[Sidebar] OpenVidu 연결 실패:', error)
+      }
+    }
+
+    initConnection()
+
+    return () => {
+      disconnect()
+    }
+  }, [connect, disconnect])
+
+  // Toggle 방식 핸들러
+  const handleToggleCall = async () => {
+    try {
+      // 연결이 안되어있으면 먼저 연결
+      if (connectionState === 'idle' || connectionState === 'failed') {
+        console.log('[Sidebar] 수동 연결 시작...')
+        await connect('kiosk-session-1', 'OWNER')
+      }
+
+      // 현재 발행 중이면 중지, 아니면 시작
+      if (isPushing) {
+        await stopTalking()
+      } else {
+        await startTalking()
+      }
+    } catch (error) {
+      console.error('[Sidebar] 통화 토글 실패:', error)
+    }
+  }
 
   const handleLogout = () => {
     // useAuthStore에서 user.email 가져오기
@@ -62,23 +117,56 @@ function Sidebar() {
 
       <nav className="sidebar-nav">
         {menuItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              `sidebar-nav-item ${isActive ? 'active' : ''}`
-            }
-          >
-            <i className={item.icon}></i>
-            <span>{item.label}</span>
-          </NavLink>
+          item.subItems ? (
+            <div key={item.path} className="sidebar-nav-group">
+              <NavLink
+                to={item.subItems[0].path}
+                className={`sidebar-nav-item ${isSettingsActive ? 'active' : ''}`}
+              >
+                <i className={item.icon}></i>
+                <span>{item.label}</span>
+              </NavLink>
+              {isSettingsActive && (
+                <div className="sidebar-sub-nav">
+                  {item.subItems.map((subItem) => (
+                    <NavLink
+                      key={subItem.path}
+                      to={subItem.path}
+                      className={({ isActive }) =>
+                        `sidebar-sub-nav-item ${isActive ? 'active' : ''}`
+                      }
+                    >
+                      <span>{subItem.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) =>
+                `sidebar-nav-item ${isActive ? 'active' : ''}`
+              }
+            >
+              <i className={item.icon}></i>
+              <span>{item.label}</span>
+            </NavLink>
+          )
         ))}
       </nav>
 
       <div className="sidebar-footer">
-        <button className="customer-call-btn">
-          <i className="fa-solid fa-microphone"></i>
-          <span>고객 호출</span>
+        <button
+          className={`customer-call-btn ${isPushing ? 'pushing' : ''} ${connectionState === 'connecting' ? 'connecting' : ''}`}
+          onClick={handleToggleCall}
+          disabled={connectionState === 'connecting'}
+        >
+          <i className={`fa-solid ${isPushing ? 'fa-stop' : 'fa-microphone'} ${isPushing ? 'fa-beat' : ''}`}></i>
+          <span>
+            {connectionState === 'connecting' ? '연결 중...' : isPushing ? '중단' : '고객 호출'}
+          </span>
         </button>
 
         <button className="logout-btn" onClick={handleLogout}>

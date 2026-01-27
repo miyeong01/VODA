@@ -3,6 +3,7 @@ package com.ssafy.be.domain.event.entity;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.entity.BaseEntity;
+import com.ssafy.be.global.common.enums.EventCategory;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -55,10 +57,12 @@ public class Event extends BaseEntity {
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
 
+  @Setter
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "video_id")
   private Video video;
 
+  @Builder.Default
   @OneToMany(mappedBy = "event", cascade = CascadeType.ALL)
   private List<AiDetectionItem> aiDetectionItems = new ArrayList<>();
 
@@ -69,10 +73,6 @@ public class Event extends BaseEntity {
   public void updateEndInfo(String clipUrl, LocalDateTime endDateTime) {
     this.clipUrl = clipUrl;
     this.endDateTime = endDateTime;
-  }
-
-  public void setVideo(Video video) {
-    this.video = video;
   }
 
   public void addAiDetectionItem(AiDetectionItem item) {

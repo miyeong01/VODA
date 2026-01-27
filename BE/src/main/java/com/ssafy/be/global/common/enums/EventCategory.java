@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.event.entity;
+package com.ssafy.be.global.common.enums;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 

@@ -1,0 +1,189 @@
+import { OpenVidu } from 'openvidu-browser';
+
+/**
+ * OpenVidu 양방향 음성 통화 클래스
+ * Owner ↔ Kiosk 실시간 양방향 음성 통신
+ */
+class OpenViduBidirectional {
+  constructor() {
+    this.OV = null;
+    this.session = null;
+    this.publisher = null; // 로컬 오디오 (Owner)
+    this.subscriber = null; // 원격 오디오 (Kiosk)
+    this.connectionState = 'idle';
+    this.audioElement = null; // 원격 오디오 재생용
+  }
+
+  /**
+   * OpenVidu 세션 초기화 및 양방향 연결
+   */
+  async connect({ sessionId, token, onConnected, onError, onStreamCreated }) {
+    try {
+      this.connectionState = 'connecting';
+      console.log('[OpenViduBidirectional] 연결 시작:', sessionId);
+
+      this.OV = new OpenVidu();
+      this.session = this.OV.initSession();
+
+      // 원격 스트림 수신 리스너 (Kiosk 오디오)
+      this.session.on('streamCreated', (event) => {
+        console.log('[OpenViduBidirectional] 원격 스트림 수신');
+
+        // Subscriber 생성
+        this.subscriber = this.session.subscribe(event.stream, undefined);
+
+        // 오디오 엘리먼트 생성 및 DOM 추가
+        this.audioElement = document.createElement('audio');
+        this.audioElement.srcObject = event.stream.getMediaStream();
+        this.audioElement.autoplay = true;
+        this.audioElement.volume = 1.0;
+        document.body.appendChild(this.audioElement);
+
+        console.log('[OpenViduBidirectional] 원격 오디오 재생 시작');
+
+        if (onStreamCreated) {
+          onStreamCreated(this.subscriber);
+        }
+      });
+
+      // 스트림 제거 리스너
+      this.session.on('streamDestroyed', (event) => {
+        console.log('[OpenViduBidirectional] 원격 스트림 종료');
+        this.removeAudioElement();
+      });
+
+      // 세션 연결
+      await this.session.connect(token);
+      console.log('[OpenViduBidirectional] 세션 연결 성공');
+
+      // Publisher 생성 (로컬 오디오만)
+      this.publisher = await this.OV.initPublisherAsync(undefined, {
+        audioSource: undefined,
+        videoSource: false,
+        publishAudio: true,
+        publishVideo: false,
+        insertMode: 'APPEND',
+        mirror: false,
+      });
+
+      // Publisher 발행
+      await this.session.publish(this.publisher);
+      console.log('[OpenViduBidirectional] 로컬 오디오 발행 시작');
+
+      this.connectionState = 'connected';
+
+      if (onConnected) {
+        onConnected();
+      }
+
+      return true;
+    } catch (error) {
+      this.connectionState = 'failed';
+      console.error('[OpenViduBidirectional] 연결 실패:', error);
+
+      if (onError) {
+        onError(error);
+      }
+
+      throw error;
+    }
+  }
+
+  /**
+   * 로컬 마이크 음소거/해제
+   */
+  setMuted(muted) {
+    if (this.publisher) {
+      this.publisher.publishAudio(!muted);
+      console.log('[OpenViduBidirectional] 로컬 마이크:', muted ? '음소거' : '활성');
+    }
+  }
+
+  /**
+   * 원격 오디오 음소거/해제 (스피커)
+   */
+  setRemoteMuted(muted) {
+    if (this.audioElement) {
+      this.audioElement.muted = muted;
+      console.log('[OpenViduBidirectional] 원격 오디오:', muted ? '음소거' : '활성');
+    }
+  }
+
+  /**
+   * 원격 오디오 볼륨 조절
+   */
+  setVolume(volume) {
+    if (this.audioElement) {
+      this.audioElement.volume = Math.max(0, Math.min(1, volume));
+      console.log('[OpenViduBidirectional] 볼륨:', volume);
+    }
+  }
+
+  /**
+   * 오디오 엘리먼트 제거
+   */
+  removeAudioElement() {
+    if (this.audioElement) {
+      this.audioElement.pause();
+      this.audioElement.srcObject = null;
+      if (this.audioElement.parentNode) {
+        this.audioElement.parentNode.removeChild(this.audioElement);
+      }
+      this.audioElement = null;
+    }
+  }
+
+  /**
+   * 연결 해제 및 리소스 정리
+   */
+  async disconnect() {
+    try {
+      console.log('[OpenViduBidirectional] 연결 해제 시작');
+
+      // Publisher 미디어 트랙 중지
+      if (this.publisher) {
+        const mediaStream = this.publisher.stream?.getMediaStream();
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+        }
+      }
+
+      // 오디오 엘리먼트 제거
+      this.removeAudioElement();
+
+      // 세션 연결 해제
+      if (this.session) {
+        this.session.disconnect();
+      }
+
+      // 상태 초기화
+      this.OV = null;
+      this.session = null;
+      this.publisher = null;
+      this.subscriber = null;
+      this.connectionState = 'idle';
+
+      console.log('[OpenViduBidirectional] 연결 해제 완료');
+      return true;
+    } catch (error) {
+      console.error('[OpenViduBidirectional] 연결 해제 실패:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 연결 상태 확인
+   */
+  isConnected() {
+    return this.connectionState === 'connected' && this.session !== null;
+  }
+
+  /**
+   * 연결 상태 반환
+   */
+  getConnectionState() {
+    return this.connectionState;
+  }
+}
+
+export default OpenViduBidirectional;

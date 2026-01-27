@@ -2,12 +2,7 @@ import { create } from 'zustand';
 
 /**
  * 음성 통화 상태 전역 관리 (Zustand)
- *
- * TODO: WebRTC 확장 시 추가될 상태
- * - peer: RTCPeerConnection 객체
- * - localStream: MediaStream (로컬 오디오)
- * - remoteStream: MediaStream (원격 오디오)
- * - connectionState: 'connecting' | 'connected' | 'disconnected'
+ * OpenVidu 기반 WebRTC 통신
  */
 const useCallStore = create((set, get) => ({
   // ========== 현재 상태 ==========
@@ -16,6 +11,13 @@ const useCallStore = create((set, get) => ({
   eventId: null,          // 사건 ID (있으면 비디오 버튼 표시)
   callType: null,         // 통화 유형 ('customer-request' | 'theft-detection' | 'manual')
   cameraId: null,         // 현재 보고 있는 카메라 ID
+
+  // ========== OpenVidu 상태 ==========
+  session: null,          // OpenVidu Session 객체
+  publisher: null,        // OpenVidu Publisher (로컬 오디오)
+  subscriber: null,       // OpenVidu Subscriber (원격 오디오)
+  connectionState: 'idle', // 'idle' | 'connecting' | 'connected' | 'failed'
+  isPushing: false,       // Push-to-Talk 중 여부
 
   // ========== 액션 ==========
 
@@ -115,6 +117,30 @@ const useCallStore = create((set, get) => ({
   setCamera: (cameraId) => {
     set({ cameraId });
     console.log('[Call] 카메라 변경:', cameraId);
+  },
+
+  // ========== OpenVidu 액션 ==========
+
+  setSession: (session) => {
+    set({ session });
+  },
+
+  setPublisher: (publisher) => {
+    set({ publisher });
+  },
+
+  setSubscriber: (subscriber) => {
+    set({ subscriber });
+  },
+
+  setConnectionState: (state) => {
+    set({ connectionState: state });
+    console.log('[Call] 연결 상태:', state);
+  },
+
+  setPushing: (isPushing) => {
+    set({ isPushing });
+    console.log('[Call] Push-to-Talk:', isPushing ? '활성' : '비활성');
   },
 }));
 

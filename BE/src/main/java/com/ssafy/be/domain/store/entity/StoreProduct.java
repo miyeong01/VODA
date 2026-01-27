@@ -21,6 +21,7 @@ import org.hibernate.annotations.SQLRestriction;
 @SQLRestriction("is_deleted = false")
 public class StoreProduct extends BaseEntity {
 
+  @Builder.Default
   @EmbeddedId
   private StoreProductId id = new StoreProductId();
 
