@@ -6,8 +6,9 @@ import './ProgressBar.css';
  * @param {function} onSeek - 시크 콜백 (progressPercent)
  * @param {Array} timePoints - 타임포인트 배열 [{ time: 123, label: '절도 의심', type: 'theft' }]
  * @param {number} duration - 전체 영상 길이 (초)
+ * @param {function} onMarkerClick - 마커 클릭 콜백 (timePoint)
  */
-function ProgressBar({ progress, onSeek, timePoints = [], duration }) {
+function ProgressBar({ progress, onSeek, timePoints = [], duration, onMarkerClick }) {
   const handleClick = (e) => {
     const progressBar = e.currentTarget;
     const rect = progressBar.getBoundingClientRect();
@@ -56,6 +57,10 @@ function ProgressBar({ progress, onSeek, timePoints = [], duration }) {
               backgroundColor: getMarkerColor(point.type),
             }}
             title={`${point.label} (${Math.floor(point.time)}초)`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMarkerClick?.(point);
+            }}
           />
         ))}
 

@@ -1,4 +1,5 @@
-import { useParams, useLocation } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { VideoPlayer } from '@/widgets/video-player';
@@ -13,16 +14,24 @@ const getEventColor = (type) => {
       return '#ef4444';
     case 'mismatch':
       return '#f59e0b';
-    case 'longstay':
-      return '#3b82f6';
     default:
       return '#6b7280';
   }
 };
 
+// 카메라 역할 → 한글 라벨
+const cameraLabels = {
+  HALL: '홀',
+  KIOSK: '키오스크',
+};
+
 function VideoViewerPage() {
   const { eventId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  // 카메라 탭 상태 ('all' | 'HALL' | 'KIOSK')
+  const [selectedCamera, setSelectedCamera] = useState('all');
 
   // 타임라인에서 전달받은 event 데이터 (state로 전달)
   const stateEvent = location.state?.event;
@@ -30,14 +39,36 @@ function VideoViewerPage() {
   // state가 없을 때만 API 호출
   const { data: apiEventData, isLoading, isError } = useEventDetail(eventId);
 
-  // state 데이터 우선 사용, 없으면 API 데이터
-  const eventData = stateEvent || apiEventData;
+  // 이벤트 정보는 state 우선, 없으면 API 데이터
+  const eventInfo = stateEvent || apiEventData;
 
-  const handleDownload = () => {
-    if (eventData?.videoUrl) {
-      window.open(eventData.videoUrl, '_blank');
+  // videos 배열 추출 (API 데이터 우선, 로딩 중에는 stateEvent의 thumbnail 사용)
+  const videos = useMemo(() => {
+    // API 데이터에서 videos 배열 추출 (새 API 구조)
+    if (apiEventData?.videos && apiEventData.videos.length > 0) {
+      return apiEventData.videos;
     }
-  };
+    // API 데이터의 단일 clipUrl
+    if (apiEventData?.clipUrl) {
+      return [{ cameraRole: 'HALL', clipUrl: apiEventData.clipUrl }];
+    }
+    // 로딩 중이거나 API 실패 시 stateEvent에서 thumbnail 사용
+    if (stateEvent?.thumbnail) {
+      return [{ cameraRole: 'HALL', clipUrl: stateEvent.thumbnail }];
+    }
+    if (stateEvent?.videoUrl) {
+      return [{ cameraRole: 'HALL', clipUrl: stateEvent.videoUrl }];
+    }
+    return [];
+  }, [apiEventData, stateEvent]);
+
+  // 선택된 탭에 따라 영상 필터링
+  const filteredVideos = useMemo(() => {
+    if (selectedCamera === 'all') {
+      return videos;
+    }
+    return videos.filter((v) => v.cameraRole === selectedCamera);
+  }, [videos, selectedCamera]);
 
   // state가 없고 API 로딩 중일 때
   if (!stateEvent && isLoading) {
@@ -66,20 +97,33 @@ function VideoViewerPage() {
   }
 
   // state에서 온 데이터는 이미 변환됨, API 데이터는 변환 필요
-  const eventType = stateEvent ? stateEvent.type : (eventData.category === 'THEFT' ? 'theft' : eventData.category === 'LONGTERM' ? 'longstay' : eventData.category === 'MISMATCH' ? 'mismatch' : 'normal');
-  const eventLabel = stateEvent ? stateEvent.title : (eventData.category === 'THEFT' ? '절도 의심' : eventData.category === 'LONGTERM' ? '장기체류' : eventData.category === 'MISMATCH' ? '미결제 의심' : '일반');
+  const eventType = stateEvent
+    ? stateEvent.type
+    : eventInfo.category === 'THEFT'
+      ? 'theft'
+      : eventInfo.category === 'MISMATCH'
+        ? 'mismatch'
+        : 'normal';
+
+  const eventLabel = stateEvent
+    ? stateEvent.title
+    : eventInfo.category === 'THEFT'
+      ? '절도 의심'
+      : eventInfo.category === 'MISMATCH'
+        ? '미결제 의심'
+        : '일반';
+
   const duration = stateEvent ? stateEvent.duration : '';
-  const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventData.createdAt);
-  const aiScore = stateEvent ? stateEvent.score : eventData.aiScore;
-  const aiMessage = stateEvent ? stateEvent.aiMessage : eventData.aiMessage;
+  const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventInfo.startDateTime);
+  const aiScore = stateEvent ? stateEvent.score : eventInfo.aiScore;
+  const aiMessage = stateEvent ? stateEvent.aiMessage : eventInfo.aiMessage;
 
-  // 사건 구간 마커 - state에서는 offset 정보가 없으므로 빈 배열
-  const timePoints = apiEventData ? [
-    { time: apiEventData.startOffset, label: '사건 시작', type: eventType },
-    { time: apiEventData.endOffset, label: '사건 종료', type: eventType },
-  ] : [];
-
-  const initialTime = apiEventData?.startOffset || 0;
+  // 다운로드 핸들러
+  const handleDownload = (clipUrl) => {
+    if (clipUrl) {
+      window.open(clipUrl, '_blank');
+    }
+  };
 
   return (
     <div className="video-viewer-page">
@@ -87,6 +131,12 @@ function VideoViewerPage() {
       <Sidebar />
 
       <main className="video-viewer-content">
+        {/* 목록으로 버튼 */}
+        <button className="btn-back-link" onClick={() => navigate(-1)}>
+          <i className="fa-solid fa-arrow-left"></i>
+          <span>목록으로</span>
+        </button>
+
         {/* 이벤트 정보 카드 */}
         <div className="event-info-card">
           <div className="event-header">
@@ -110,21 +160,56 @@ function VideoViewerPage() {
           </div>
         </div>
 
+        {/* 카메라 탭 - 영상이 2개 이상일 때만 표시 */}
+        {videos.length > 1 && (
+          <div className="camera-tabs">
+            <button
+              className={`camera-tab ${selectedCamera === 'all' ? 'active' : ''}`}
+              onClick={() => setSelectedCamera('all')}
+            >
+              전체
+            </button>
+            {videos.map((video) => (
+              <button
+                key={video.cameraRole}
+                className={`camera-tab ${selectedCamera === video.cameraRole ? 'active' : ''}`}
+                onClick={() => setSelectedCamera(video.cameraRole)}
+              >
+                {cameraLabels[video.cameraRole] || video.cameraRole}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* 비디오 플레이어 영역 */}
         <div className="video-section">
-          <div className="video-container single">
-            <VideoPlayer
-              src={eventData.videoUrl}
-              timePoints={timePoints}
-              initialTime={initialTime}
-            />
+          <div className={`video-stack ${filteredVideos.length === 1 ? 'single' : ''}`}>
+            {filteredVideos.map((video) => (
+              <div key={video.cameraRole} className="video-container">
+                {/* 영상 헤더 - 여러 영상일 때만 표시 */}
+                {videos.length > 1 && (
+                  <div className="video-header">
+                    <div className="video-info">
+                      <span className="video-title">
+                        {cameraLabels[video.cameraRole] || video.cameraRole}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
-            {/* 다운로드 버튼 */}
-            <div className="video-actions">
-              <button className="btn-download" onClick={handleDownload}>
-                영상 다운로드
-              </button>
-            </div>
+                <VideoPlayer src={video.clipUrl} />
+
+                {/* 다운로드 버튼 */}
+                <div className="video-actions">
+                  <button
+                    className="btn-download"
+                    onClick={() => handleDownload(video.clipUrl)}
+                  >
+                    영상 다운로드
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </main>
