@@ -3,14 +3,15 @@ package com.ssafy.be.domain.store.entity;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalTime;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalTime;
-import org.springframework.cglib.core.Local;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Builder
 @Entity
@@ -18,11 +19,16 @@ import org.springframework.cglib.core.Local;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
+@SQLDelete(sql = "UPDATE stores SET is_deleted = true WHERE store_id = ?")
+@SQLRestriction("is_deleted = false")
 public class Store extends BaseEntity {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long storeId;
+
+  @Column(nullable = false, unique = true, length = 36)
+  private String sessionId;
 
   @Column(nullable = false, length = 50)
   private String name;
@@ -59,13 +65,16 @@ public class Store extends BaseEntity {
   private LocalTime callStartTime;
   private LocalTime callEndTime;
 
-  @Builder.Default
-  @Column(nullable = false)
-  private boolean isDeleted = false;
-
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "user_id", nullable = false)
   private User user;
+
+  @PrePersist
+  public void generateSessionId() {
+    if (this.sessionId == null) {
+      this.sessionId = UUID.randomUUID().toString();
+    }
+  }
 
   public void updateName(String name) {
     this.name = name;
@@ -104,9 +113,5 @@ public class Store extends BaseEntity {
 
   public void updateCallEndTime(LocalTime time) {
     this.callEndTime = time;
-  }
-
-  public void delete() {
-    this.isDeleted = true;
   }
 }

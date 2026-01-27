@@ -11,6 +11,7 @@ import com.ssafy.be.domain.store.exception.TTSGenerationException;
 import com.ssafy.be.domain.store.exception.TTSTimeoutException;
 import com.ssafy.be.domain.store.service.StoreService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
 import java.util.concurrent.ForkJoinPool;
@@ -63,7 +64,7 @@ public class StoreController {
   @PatchMapping("/{storeId}/settings")
   public ResTemplate<StoreSettingDetailResponse> updateStoreSetting(
       @PathVariable Long storeId,
-      @RequestBody StoreSettingUpdateRequest request,
+      @Valid @RequestBody StoreSettingUpdateRequest request,
       Principal principal
   ) {
     Long userId = Long.parseLong(principal.getName());
@@ -77,7 +78,7 @@ public class StoreController {
 
   @PostMapping
   public ResTemplate<StoreCreateResponse> createStore(
-      @RequestBody StoreCreateRequest request,
+      @Valid @RequestBody StoreCreateRequest request,
       Principal principal
   ) {
     Long userId = Long.parseLong(principal.getName());
@@ -103,52 +104,60 @@ public class StoreController {
     );
   }
 
+  // 서버 부하 때문에 Long Polling 대신 일반 Polling 방식으로 변경
   @GetMapping("/{storeId}/voice-status")
-  public DeferredResult<ResTemplate<StoreVoiceStatusResponse>> getVoiceStatus(
-      @PathVariable Long storeId
+  public ResTemplate<StoreVoiceStatusResponse> getVoiceStatus(
+      @PathVariable Long storeId,
+      Principal principal
   ) {
-    // 30초(30,000ms) 타임아웃 설정
-    DeferredResult<ResTemplate<StoreVoiceStatusResponse>> deferredResult = new DeferredResult<>(30000L);
+//    // 30초(30,000ms) 타임아웃 설정
+//    DeferredResult<ResTemplate<StoreVoiceStatusResponse>> deferredResult = new DeferredResult<>(30000L);
+//
+//    // 1. 현재 스레드의 SecurityContext 캡처 (메인 스레드의 로그인 정보)
+//    SecurityContext context = SecurityContextHolder.getContext();
+//
+//    deferredResult.onTimeout(() ->
+//        deferredResult.setErrorResult(new TTSTimeoutException())
+//    );
+//
+//    // 2. 비동기 작업 정의
+//    Runnable task = () -> {
+//      try {
+//
+//        boolean isCompleted = false;
+//        while (!isCompleted && !deferredResult.isSetOrExpired()) {
+//          StoreVoiceStatusResponse response = storeService.getVoiceStatus(storeId);
+//
+//          if (response != null) {
+//            deferredResult.setResult(ResTemplate.success(
+//                HttpStatus.OK,
+//                "TTS 생성이 완료되었습니다.",
+//                response
+//            ));
+//            isCompleted = true;
+//          } else {
+//            Thread.sleep(2000); // 2초 폴링
+//          }
+//        }
+//      } catch (InterruptedException e) {
+//        // 스레드 인터럽트 발생 시 처리
+//        Thread.currentThread().interrupt(); // 인터럽트 상태 복구 권장
+//        deferredResult.setErrorResult(new TTSGenerationException());
+//      }
+//    };
+//
+//    // 3. DelegatingSecurityContextRunnable로 감싸기
+//    DelegatingSecurityContextRunnable wrappedTask = new DelegatingSecurityContextRunnable(task, context);
+//
+//    // 4. 실행
+//    ForkJoinPool.commonPool().submit(wrappedTask);
+//
+//    return deferredResult;
+    Long userId = Long.parseLong(principal.getName());
 
-    // 1. 현재 스레드의 SecurityContext 캡처 (메인 스레드의 로그인 정보)
-    SecurityContext context = SecurityContextHolder.getContext();
+    // 서비스 호출 (비동기 대기 없이 바로 리턴)
+    StoreVoiceStatusResponse response = storeService.getVoiceStatus(userId, storeId);
 
-    deferredResult.onTimeout(() ->
-        deferredResult.setErrorResult(new TTSTimeoutException())
-    );
-
-    // 2. 비동기 작업 정의
-    Runnable task = () -> {
-      try {
-
-        boolean isCompleted = false;
-        while (!isCompleted && !deferredResult.isSetOrExpired()) {
-          StoreVoiceStatusResponse response = storeService.getVoiceStatus(storeId);
-
-          if (response != null) {
-            deferredResult.setResult(ResTemplate.success(
-                HttpStatus.OK,
-                "TTS 생성이 완료되었습니다.",
-                response
-            ));
-            isCompleted = true;
-          } else {
-            Thread.sleep(2000); // 2초 폴링
-          }
-        }
-      } catch (InterruptedException e) {
-        // 스레드 인터럽트 발생 시 처리
-        Thread.currentThread().interrupt(); // 인터럽트 상태 복구 권장
-        deferredResult.setErrorResult(new TTSGenerationException());
-      }
-    };
-
-    // 3. DelegatingSecurityContextRunnable로 감싸기
-    DelegatingSecurityContextRunnable wrappedTask = new DelegatingSecurityContextRunnable(task, context);
-
-    // 4. 실행
-    ForkJoinPool.commonPool().submit(wrappedTask);
-
-    return deferredResult;
+    return ResTemplate.success(HttpStatus.OK, "TTS 상태 조회 성공", response);
   }
 }

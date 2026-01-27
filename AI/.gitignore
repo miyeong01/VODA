@@ -25,3 +25,6 @@ build/
 # Datasets
 ai_model_test/data/
 ai_model_test/cctvai/
+ai_model_test/cctvai/.DS_Store
+**/.DS_Store
+node_modules/

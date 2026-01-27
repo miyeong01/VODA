@@ -5,7 +5,6 @@ import { formatTime, formatDateDisplay } from '@/shared/lib'
  */
 const categoryToType = {
   THEFT: 'theft',
-  LONGTERM: 'longstay',
   NORMAL: 'normal',
   MISMATCH: 'mismatch',
 }
@@ -17,7 +16,6 @@ const categoryToType = {
 export const typeToApiType = {
   all: 'ALL',
   theft: 'THEFT',
-  longstay: 'LONGTERM',
   normal: 'NORMAL',
   mismatch: 'MISMATCH',
 }
@@ -27,7 +25,6 @@ export const typeToApiType = {
  */
 const categoryToLabel = {
   THEFT: '절도 의심',
-  LONGTERM: '장기체류',
   NORMAL: '일반',
   MISMATCH: '미결제 의심',
 }
@@ -45,43 +42,78 @@ const formatDuration = (seconds) => {
 }
 
 /**
+ * 시작-종료 시간 범위 포맷
+ */
+const formatTimeRange = (startDateTime, endDateTime) => {
+  if (!startDateTime) return ''
+
+  const formatHHMM = (dateStr) => {
+    const date = new Date(dateStr)
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    return `${hours}:${minutes}`
+  }
+
+  const startStr = formatHHMM(startDateTime)
+  const endStr = endDateTime ? formatHHMM(endDateTime) : ''
+
+  return endStr ? `${startStr} - ${endStr}` : startStr
+}
+
+/**
+ * 이벤트 지속시간 계산 (startDateTime ~ endDateTime)
+ */
+const calculateEventDuration = (startDateTime, endDateTime) => {
+  if (!startDateTime || !endDateTime) return ''
+  const start = new Date(startDateTime)
+  const end = new Date(endDateTime)
+  const diffSeconds = Math.floor((end - start) / 1000)
+  return formatDuration(diffSeconds)
+}
+
+/**
  * API 이벤트 → UI 이벤트 변환
  */
 export const mapEventToUI = (event) => ({
   id: event.eventId,
-  time: formatTime(event.createdAt),
-  date: formatDateDisplay(event.createdAt),
+  time: formatTime(event.startDateTime),
+  date: formatDateDisplay(event.startDateTime),
+  timeRange: formatTimeRange(event.startDateTime, event.endDateTime),
   type: categoryToType[event.category] || 'normal',
   title: categoryToLabel[event.category] || event.category,
   score: event.aiScore,
   aiMessage: event.aiMessage,
-  duration: formatDuration(event.duration),
-  thumbnail: event.thumbnailUrl,
+  duration: calculateEventDuration(event.startDateTime, event.endDateTime),
+  thumbnail: event.clipUrl,
   videoId: event.videoId,
   videoUrl: event.videoUrl,
   videoStartDateTime: event.videoStartDateTime,
-  startOffset: event.startOffset,
-  endOffset: event.endOffset,
+  startDateTime: event.startDateTime,
+  endDateTime: event.endDateTime,
 })
 
 /**
  * API 통계 → 필터 버튼용 변환
  */
 export const mapStatsToFilters = (stats, totalCount) => {
+  // LONGTERM 카운트 제외
+  const longtermStat = stats.find((s) => s.category === 'LONGTERM')
+  const longtermCount = longtermStat ? longtermStat.count : 0
+  const adjustedTotal = totalCount - longtermCount
+
   const filters = [
-    { id: 'all', label: '전체', count: totalCount },
+    { id: 'all', label: '전체', count: adjustedTotal },
   ]
 
-  // API 순서: THEFT, LONGTERM, NORMAL, MISMATCH
-  // UI 순서: 절도 의심, 미결제 의심, 장기체류, 일반
-  const order = ['THEFT', 'MISMATCH', 'LONGTERM', 'NORMAL']
+  // UI 순서: 절도 의심, 미결제 의심, 일반 (LONGTERM 제외)
+  const order = ['THEFT', 'MISMATCH', 'NORMAL']
 
   order.forEach((category) => {
     const stat = stats.find((s) => s.category === category)
     if (stat) {
       filters.push({
         id: categoryToType[category],
-        label: stat.categoryName,
+        label: stat.categoryName || categoryToLabel[category],
         count: stat.count,
       })
     }

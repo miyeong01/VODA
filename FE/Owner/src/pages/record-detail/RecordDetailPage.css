@@ -1,0 +1,260 @@
+.record-detail-page {
+  min-height: 100vh;
+  background-color: #F5F7FA;
+}
+
+.record-detail-content {
+  margin-left: 256px;
+  margin-top: 76px;
+  padding: 30px;
+  min-height: calc(100vh - 76px);
+}
+
+/* 뒤로 가기 링크 */
+.btn-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  margin-bottom: 16px;
+  background: none;
+  border: none;
+  color: #666;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.btn-back-link:hover {
+  color: #333;
+}
+
+/* 영상 정보 카드 */
+.record-info-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.record-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.record-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.record-timestamp {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.record-time-range {
+  font-size: 14px;
+  color: #666;
+}
+
+.record-duration {
+  font-size: 14px;
+  color: #666;
+  padding: 4px 8px;
+  background-color: #f0f0f0;
+  border-radius: 4px;
+}
+
+/* 감지된 사건 태그 */
+.record-categories {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.categories-label {
+  font-size: 14px;
+  color: #666;
+}
+
+.categories-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.category-badge {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+}
+
+/* 비디오 섹션 */
+.video-section {
+  margin-top: 24px;
+}
+
+.video-container {
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.video-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.btn-download {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #6366f1;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-download:hover {
+  background: #4f46e5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.btn-download:active {
+  transform: translateY(0);
+}
+
+/* 로딩 상태 */
+.record-detail-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 32px;
+  color: #666;
+  font-size: 16px;
+}
+
+/* 에러 상태 */
+.record-detail-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 32px;
+  text-align: center;
+}
+
+.record-detail-error p {
+  color: #666;
+  font-size: 16px;
+  margin-bottom: 24px;
+}
+
+.btn-back {
+  padding: 12px 24px;
+  background-color: #fff;
+  color: #333;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-back:hover {
+  background-color: #f5f5f5;
+}
+
+/* 사건 목록 섹션 */
+.events-section {
+  margin-top: 24px;
+  max-width: 1000px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.events-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 16px 0;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.event-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+
+.event-item:hover {
+  border-color: #6366f1;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
+}
+
+.event-item-badge {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  white-space: nowrap;
+}
+
+.event-item-time {
+  flex: 1;
+  font-size: 14px;
+  color: #666;
+  font-family: monospace;
+}
+
+.event-item-arrow {
+  color: #999;
+  font-size: 12px;
+}
+
+.event-item:hover .event-item-arrow {
+  color: #6366f1;
+}
+
+/* 반응형 */
+@media (max-width: 768px) {
+  .record-detail-content {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  .record-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}

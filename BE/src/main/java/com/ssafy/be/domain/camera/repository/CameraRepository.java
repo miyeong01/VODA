@@ -1,8 +1,9 @@
 package com.ssafy.be.domain.camera.repository;
 
 import com.ssafy.be.domain.camera.entity.Camera;
-import com.ssafy.be.domain.product.entity.Product;
+import com.ssafy.be.global.common.enums.CameraRole;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CameraRepository extends JpaRepository<Camera, Long> {
@@ -12,4 +13,7 @@ public interface CameraRepository extends JpaRepository<Camera, Long> {
 
   // 특정 점포의 카메라 개수 조회
   int countByStore_StoreId(Long storeId);
+
+  // AI 콜백용: sessionId와 role로 Camera 조회
+  Optional<Camera> findByStore_SessionIdAndRole(String sessionId, CameraRole role);
 }

@@ -6,5 +6,5 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class CameraUpdateRequest {
-  private String cameraName;
+  private String customName;
 }

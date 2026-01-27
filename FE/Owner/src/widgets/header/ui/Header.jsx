@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import NotificationBell from './NotificationBell'
 import StoreSelector from './StoreSelector'
 import './Header.css'
@@ -5,11 +6,11 @@ import './Header.css'
 function Header() {
   return (
     <header className="header">
-      <div className="header-logo">
+      <Link to="/dashboard" className="header-logo">
         {/* TODO: 로고 이미지 넣어야 함  */}
         <span className="logo-icon"></span>
         <span className="logo-text">VODA</span>
-      </div>
+      </Link>
 
       <div className="header-right">
         <NotificationBell />

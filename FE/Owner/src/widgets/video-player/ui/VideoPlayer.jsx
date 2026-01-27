@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useVideoControls } from '../hooks/useVideoControls';
 import { usePictureInPicture } from '../hooks/usePictureInPicture';
 import ProgressBar from './ProgressBar';
@@ -15,6 +15,14 @@ import './VideoPlayer.css';
 function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
   const videoRef = useRef(null);
 
+  // src 변경 시 비디오 다시 로드
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video && src) {
+      video.load();
+    }
+  }, [src]);
+
   // 비디오 제어
   const {
     isPlaying,
@@ -23,6 +31,7 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
     progress,
     isLoading,
     togglePlayPause,
+    seekTo,
     seekByProgress,
     formatTime,
   } = useVideoControls(videoRef);
@@ -34,6 +43,12 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
   // 재생바 클릭 시 시크
   const handleSeek = (progressPercent) => {
     seekByProgress(progressPercent);
+  };
+
+  // 마커 클릭 시 해당 시간으로 이동
+  const handleMarkerClick = (timePoint) => {
+    seekTo(timePoint.time);
+    onTimePointClick?.(timePoint);
   };
 
   return (
@@ -84,6 +99,7 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
           onSeek={handleSeek}
           timePoints={timePoints}
           duration={duration}
+          onMarkerClick={handleMarkerClick}
         />
 
         {/* 컨트롤 버튼 */}

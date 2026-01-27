@@ -5,6 +5,7 @@ import com.ssafy.be.domain.camera.dto.request.CameraUpdateRequest;
 import com.ssafy.be.domain.camera.dto.response.CameraListResponse;
 import com.ssafy.be.domain.camera.service.CameraService;
 import com.ssafy.be.global.common.template.ResTemplate;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/cameras") // [변경] 기본 경로 설정
+@RequestMapping("/cameras")
 @RequiredArgsConstructor
 public class CameraController {
 
@@ -23,7 +24,7 @@ public class CameraController {
   @PostMapping
   public ResTemplate<Map<String, Long>> registerCamera(
       @AuthenticationPrincipal Long userId,
-      @RequestBody CameraRegisterRequest request) {
+      @Valid @RequestBody CameraRegisterRequest request) {
 
     Long cameraId = cameraService.registerCamera(userId, request);
 
@@ -34,6 +35,9 @@ public class CameraController {
     );
   }
 
+  /**
+   * 내 점포의 카메라 목록 조회
+   */
   @GetMapping("/stores/{storeId}")
   public ResTemplate<List<CameraListResponse>> getCameras(
       @AuthenticationPrincipal Long userId,
@@ -48,6 +52,9 @@ public class CameraController {
     );
   }
 
+  /**
+   * 카메라 이름 수정
+   */
   @PatchMapping("/{cameraId}")
   public ResTemplate<Map<String, Long>> updateCameraName(
       @AuthenticationPrincipal Long userId,

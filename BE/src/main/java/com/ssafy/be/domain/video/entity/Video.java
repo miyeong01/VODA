@@ -1,17 +1,28 @@
 package com.ssafy.be.domain.video.entity;
 
-import com.ssafy.be.global.common.entity.BaseEntity;
 import com.ssafy.be.domain.camera.entity.Camera;
+import com.ssafy.be.domain.event.entity.Event;
+import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import java.time.LocalDateTime;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "videos")
 @Getter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@SQLDelete(sql = "UPDATE videos SET is_deleted = true WHERE video_id = ?")
+@SQLRestriction("is_deleted = false")
 public class Video extends BaseEntity {
 
   @Id
@@ -27,10 +38,11 @@ public class Video extends BaseEntity {
   @Column(nullable = false)
   private LocalDateTime startDateTime;
 
-  @Column(nullable = false)
-  private LocalDateTime endDateTime;
-
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "camera_id", nullable = false)
   private Camera camera;
+
+  @Builder.Default
+  @OneToMany(mappedBy = "video", cascade = CascadeType.ALL)
+  private List<Event> events = new ArrayList<>();
 }

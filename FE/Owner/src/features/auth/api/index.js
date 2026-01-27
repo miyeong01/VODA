@@ -1,4 +1,13 @@
-import api from '../../../shared/api/client';
+import axios from 'axios';
+
+// Auth API는 /api prefix 없이 직접 /auth로 요청
+const apiTarget = import.meta.env.VITE_API_TARGET;
+const authApi = axios.create({
+  baseURL: apiTarget || '',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
 
 /**
  * 로그인 API
@@ -18,7 +27,7 @@ import api from '../../../shared/api/client';
  */
 export const login = async ({ email, password }) => {
   try {
-    const response = await api.post('/auth/login', {
+    const response = await authApi.post('/auth/login', {
       email,
       password,
     });
@@ -57,7 +66,7 @@ export const login = async ({ email, password }) => {
  */
 export const signup = async ({ email, password, name, phoneNumber, serviceAgree, personalInfoAgree }) => {
   try {
-    const response = await api.post('/auth/signup', {
+    const response = await authApi.post('/auth/signup', {
       email,
       password,
       name,
@@ -87,7 +96,7 @@ export const signup = async ({ email, password, name, phoneNumber, serviceAgree,
  */
 export const checkEmail = async (email) => {
   try {
-    const response = await api.get('/auth/check-email', {
+    const response = await authApi.get('/auth/check-email', {
       params: { email },
     });
     return response.data;
@@ -119,7 +128,7 @@ export const checkEmail = async (email) => {
  */
 export const refreshToken = async (refreshToken) => {
   try {
-    const response = await api.post('/auth/refresh', {
+    const response = await authApi.post('/auth/refresh', {
       refreshToken,
     });
     return response.data;
@@ -151,7 +160,7 @@ export const refreshToken = async (refreshToken) => {
  */
 export const logout = async (email) => {
   try {
-    const response = await api.post('/auth/logout', {
+    const response = await authApi.post('/auth/logout', {
       email,
     });
     return response.data;

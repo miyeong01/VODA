@@ -1,82 +1,128 @@
-import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
-import { CameraTab } from '@/shared/ui';
 import { VideoPlayer } from '@/widgets/video-player';
+import { useEventDetail } from '@/features/event';
+import { formatDateDisplay } from '@/shared/lib';
 import './VideoViewerPage.css';
+
+// 이벤트 타입별 색상
+const getEventColor = (type) => {
+  switch (type) {
+    case 'theft':
+      return '#ef4444';
+    case 'mismatch':
+      return '#f59e0b';
+    default:
+      return '#6b7280';
+  }
+};
+
+// 카메라 역할 → 한글 라벨
+const cameraLabels = {
+  HALL: '홀',
+  KIOSK: '키오스크',
+};
 
 function VideoViewerPage() {
   const { eventId } = useParams();
-  const [activeCamera, setActiveCamera] = useState('camera1');
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  // TODO: API로 이벤트 데이터 가져오기
-  const eventData = {
-    id: eventId || 'event-123',
-    type: 'theft', // 'theft' | 'entry' | 'longstay'
-    duration: '5분',
-    timestamp: '2025.12.24 10:30',
-    aiSummary: '고객이 과자 상품 진열대에서 감초를 주머니에 넣은 것으로 의심이 됩니다',
-    cameras: [
-      {
-        id: 'camera1',
-        name: '카메라1',
-        location: 'Main Entrance',
-        description: 'Building A - Front',
-        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-        timePoints: [
-          { time: 15, label: '진열대 접근', type: 'entry' },
-          { time: 30, label: '절도 의심', type: 'theft' },
-          { time: 45, label: '퇴장', type: 'entry' },
-        ],
-      },
-      {
-        id: 'camera2',
-        name: '카메라2',
-        location: 'Main Entrance',
-        description: 'Building A - Front',
-        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-        timePoints: [
-          { time: 20, label: '절도 의심', type: 'theft' },
-        ],
-      },
-    ],
-  };
+  // 카메라 탭 상태 ('all' | 'HALL' | 'KIOSK')
+  const [selectedCamera, setSelectedCamera] = useState('all');
 
-  const currentCamera = eventData.cameras.find((cam) => cam.id === activeCamera);
+  // 타임라인에서 전달받은 event 데이터 (state로 전달)
+  const stateEvent = location.state?.event;
 
-  // 이벤트 타입별 색상
-  const getEventColor = (type) => {
-    switch (type) {
-      case 'theft':
-        return '#ef4444';
-      case 'entry':
-        return '#3b82f6';
-      case 'longstay':
-        return '#f59e0b';
-      default:
-        return '#6b7280';
+  // state가 없을 때만 API 호출
+  const { data: apiEventData, isLoading, isError } = useEventDetail(eventId);
+
+  // 이벤트 정보는 state 우선, 없으면 API 데이터
+  const eventInfo = stateEvent || apiEventData;
+
+  // videos 배열 추출 (API 데이터 우선, 로딩 중에는 stateEvent의 thumbnail 사용)
+  const videos = useMemo(() => {
+    // API 데이터에서 videos 배열 추출 (새 API 구조)
+    if (apiEventData?.videos && apiEventData.videos.length > 0) {
+      return apiEventData.videos;
     }
-  };
-
-  // 이벤트 타입별 라벨
-  const getEventLabel = (type) => {
-    switch (type) {
-      case 'theft':
-        return '절도';
-      case 'entry':
-        return '입장';
-      case 'longstay':
-        return '장기거주';
-      default:
-        return '이벤트';
+    // API 데이터의 단일 clipUrl
+    if (apiEventData?.clipUrl) {
+      return [{ cameraRole: 'HALL', clipUrl: apiEventData.clipUrl }];
     }
-  };
+    // 로딩 중이거나 API 실패 시 stateEvent에서 thumbnail 사용
+    if (stateEvent?.thumbnail) {
+      return [{ cameraRole: 'HALL', clipUrl: stateEvent.thumbnail }];
+    }
+    if (stateEvent?.videoUrl) {
+      return [{ cameraRole: 'HALL', clipUrl: stateEvent.videoUrl }];
+    }
+    return [];
+  }, [apiEventData, stateEvent]);
 
-  const handleDownload = () => {
-    // TODO: 실제 영상 다운로드 구현
-    console.log('영상 다운로드:', currentCamera?.videoUrl);
-    alert('영상 다운로드 기능은 API 연동 후 구현됩니다.');
+  // 선택된 탭에 따라 영상 필터링
+  const filteredVideos = useMemo(() => {
+    if (selectedCamera === 'all') {
+      return videos;
+    }
+    return videos.filter((v) => v.cameraRole === selectedCamera);
+  }, [videos, selectedCamera]);
+
+  // state가 없고 API 로딩 중일 때
+  if (!stateEvent && isLoading) {
+    return (
+      <div className="video-viewer-page">
+        <Header />
+        <Sidebar />
+        <main className="video-viewer-content">
+          <div className="video-viewer-loading">로딩 중...</div>
+        </main>
+      </div>
+    );
+  }
+
+  // state도 없고 API도 실패했을 때
+  if (!stateEvent && (isError || !apiEventData)) {
+    return (
+      <div className="video-viewer-page">
+        <Header />
+        <Sidebar />
+        <main className="video-viewer-content">
+          <div className="video-viewer-error">사건 정보를 불러올 수 없습니다.</div>
+        </main>
+      </div>
+    );
+  }
+
+  // state에서 온 데이터는 이미 변환됨, API 데이터는 변환 필요
+  const eventType = stateEvent
+    ? stateEvent.type
+    : eventInfo.category === 'THEFT'
+      ? 'theft'
+      : eventInfo.category === 'MISMATCH'
+        ? 'mismatch'
+        : 'normal';
+
+  const eventLabel = stateEvent
+    ? stateEvent.title
+    : eventInfo.category === 'THEFT'
+      ? '절도 의심'
+      : eventInfo.category === 'MISMATCH'
+        ? '미결제 의심'
+        : '일반';
+
+  const duration = stateEvent ? stateEvent.duration : '';
+  const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventInfo.startDateTime);
+  const aiScore = stateEvent ? stateEvent.score : eventInfo.aiScore;
+  const aiMessage = stateEvent ? stateEvent.aiMessage : eventInfo.aiMessage;
+
+  // 다운로드 핸들러
+  const handleDownload = (clipUrl) => {
+    if (clipUrl) {
+      window.open(clipUrl, '_blank');
+    }
   };
 
   return (
@@ -85,101 +131,86 @@ function VideoViewerPage() {
       <Sidebar />
 
       <main className="video-viewer-content">
+        {/* 목록으로 버튼 */}
+        <button className="btn-back-link" onClick={() => navigate(-1)}>
+          <i className="fa-solid fa-arrow-left"></i>
+          <span>목록으로</span>
+        </button>
+
         {/* 이벤트 정보 카드 */}
         <div className="event-info-card">
           <div className="event-header">
             <div className="event-meta">
               <span
                 className="event-badge"
-                style={{ backgroundColor: getEventColor(eventData.type) }}
+                style={{ backgroundColor: getEventColor(eventType) }}
               >
-                {getEventLabel(eventData.type)}
+                {eventLabel}
               </span>
-              <span className="event-duration">⏱ {eventData.duration}</span>
-              <span className="event-timestamp">📅 {eventData.timestamp}</span>
+              {duration && <span className="event-duration">{duration}</span>}
+              <span className="event-timestamp">{timestamp}</span>
             </div>
-            <button className="btn-payment" disabled>
-              결제 내역
-            </button>
+            <div className="event-score">
+              <span>AI 점수: {aiScore}</span>
+            </div>
           </div>
 
           <div className="event-summary">
-            <p>{eventData.aiSummary}</p>
-          </div>
-
-          {/* 카메라 탭 */}
-          <div className="camera-tabs">
-            <button
-              className={`camera-tab ${activeCamera === 'all' ? 'active' : ''}`}
-              onClick={() => setActiveCamera('all')}
-            >
-              전체
-            </button>
-            {eventData.cameras.map((camera) => (
-              <CameraTab
-                key={camera.id}
-                label={camera.name}
-                isActive={activeCamera === camera.id}
-                onClick={() => setActiveCamera(camera.id)}
-              />
-            ))}
+            <p>{aiMessage}</p>
           </div>
         </div>
 
+        {/* 카메라 탭 - 영상이 2개 이상일 때만 표시 */}
+        {videos.length > 1 && (
+          <div className="camera-tabs">
+            <button
+              className={`camera-tab ${selectedCamera === 'all' ? 'active' : ''}`}
+              onClick={() => setSelectedCamera('all')}
+            >
+              전체
+            </button>
+            {videos.map((video) => (
+              <button
+                key={video.cameraRole}
+                className={`camera-tab ${selectedCamera === video.cameraRole ? 'active' : ''}`}
+                onClick={() => setSelectedCamera(video.cameraRole)}
+              >
+                {cameraLabels[video.cameraRole] || video.cameraRole}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* 비디오 플레이어 영역 */}
         <div className="video-section">
-          {activeCamera === 'all' ? (
-            // 전체 카메라 표시
-            <div className="video-grid">
-              {eventData.cameras.map((camera) => (
-                <div key={camera.id} className="video-container">
+          <div className={`video-stack ${filteredVideos.length === 1 ? 'single' : ''}`}>
+            {filteredVideos.map((video) => (
+              <div key={video.cameraRole} className="video-container">
+                {/* 영상 헤더 - 여러 영상일 때만 표시 */}
+                {videos.length > 1 && (
                   <div className="video-header">
                     <div className="video-info">
-                      <span className="video-title">📹 {camera.location}</span>
-                      <span className="video-description">{camera.description}</span>
-                    </div>
-                    <div className="video-badges">
-                      <span className="badge-live">Live 🟢</span>
-                      <span className="badge-ai">AI 3 🔴</span>
+                      <span className="video-title">
+                        {cameraLabels[video.cameraRole] || video.cameraRole}
+                      </span>
                     </div>
                   </div>
+                )}
 
-                  <VideoPlayer
-                    src={camera.videoUrl}
-                    timePoints={camera.timePoints}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            // 선택된 카메라만 표시
-            currentCamera && (
-              <div className="video-container single">
-                <div className="video-header">
-                  <div className="video-info">
-                    <span className="video-title">📹 {currentCamera.location}</span>
-                    <span className="video-description">{currentCamera.description}</span>
-                  </div>
-                  <div className="video-badges">
-                    <span className="badge-live">Live 🟢</span>
-                    <span className="badge-ai">AI 3 🔴</span>
-                  </div>
-                </div>
-
-                <VideoPlayer
-                  src={currentCamera.videoUrl}
-                  timePoints={currentCamera.timePoints}
-                />
+                <VideoPlayer src={video.clipUrl} />
 
                 {/* 다운로드 버튼 */}
                 <div className="video-actions">
-                  <button className="btn-download" onClick={handleDownload}>
-                    📥 영상 다운로드
+                  <button
+                    className="btn-download"
+                    onClick={() => handleDownload(video.clipUrl)}
+                  >
+                    영상 다운로드
                   </button>
                 </div>
               </div>
-            )
-          )}
+            ))}
+          </div>
         </div>
       </main>
     </div>

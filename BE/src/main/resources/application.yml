@@ -9,7 +9,11 @@ spring:
     url: jdbc:postgresql://${DB_HOSTNAME}:${DB_PORT:5432}/${POSTGRES_DB}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  sql:
+    init:
+      mode: always
   jpa:
+    defer-datasource-initialization: true
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     hibernate:
       ddl-auto: ${DDL_AUTO:none}
@@ -18,18 +22,42 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  cloud:
+    aws:
+      s3:
+        bucket: ${AWS_S3_BUCKET:voda-s3-bucket}
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID}
+        secret-key: ${AWS_SECRET_ACCESS_KEY}
+      region:
+        static: ${AWS_REGION:ap-northeast-2}
+
+ai:
+  server:
+    # 로컬 테스트 시 FastAPI 주소, 배포 시 RunPod 주소
+    url: ${AI_SERVER_URL:http://localhost:8000}
+
 # ==================
 # 2. 서버 및 기타 설정
 # ==================
 logging:
   config: classpath:logback-spring-${APP_PROFILE}.xml
+
 jwt:
   secret: ${JWT_SECRET}
   access-token-expire-time: 1h
   refresh-token-expire-time: 14d
+
 openvidu:
   url: ${OPENVIDU_URL}
   secret: ${OPENVIDU_SECRET}
+
 server:
   servlet:
     context-path: ${CONTEXT_PATH:/}
+
+storage:
+  cloudfront-url: https://d1xbozanlc1pwu.cloudfront.net
+
+gms:
+  key: ${GMS_KEY}
