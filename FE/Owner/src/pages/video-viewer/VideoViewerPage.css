@@ -8,6 +8,8 @@
   margin-top: 76px;
   padding: 30px;
   min-height: calc(100vh - 76px);
+  --video-viewer-max-width: 820px;
+  --video-viewer-video-width: 820px;
 }
 
 /* 뒤로 가기 링크 */
@@ -23,6 +25,9 @@
   font-size: 14px;
   cursor: pointer;
   transition: color 0.2s;
+  width: min(100%, var(--video-viewer-max-width));
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .btn-back-link:hover {
@@ -36,6 +41,9 @@
   padding: 24px;
   margin-bottom: 24px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  max-width: var(--video-viewer-max-width);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .event-header {
@@ -111,7 +119,9 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 20px;
-  width: 100%;
+  width: min(100%, var(--video-viewer-max-width));
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .camera-tab {
@@ -141,19 +151,23 @@
 .video-section {
   margin-top: 24px;
   width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
 .video-stack {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  width: 100%;
+  width: min(100%, var(--video-viewer-video-width));
+  align-items: center;
 }
 
 .video-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
   gap: 24px;
+  width: min(100%, var(--video-viewer-video-width));
 }
 
 .video-container {

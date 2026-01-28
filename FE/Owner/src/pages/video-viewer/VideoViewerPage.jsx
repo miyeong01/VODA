@@ -21,7 +21,7 @@ const getEventColor = (type) => {
 
 // 카메라 역할 → 한글 라벨
 const cameraLabels = {
-  HALL: '홀',
+  MAIN_HALL: '홀',
   KIOSK: '키오스크',
 };
 
@@ -50,14 +50,14 @@ function VideoViewerPage() {
     }
     // API 데이터의 단일 clipUrl
     if (apiEventData?.clipUrl) {
-      return [{ cameraRole: 'HALL', clipUrl: apiEventData.clipUrl }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: apiEventData.clipUrl }];
     }
     // 로딩 중이거나 API 실패 시 stateEvent에서 thumbnail 사용
     if (stateEvent?.thumbnail) {
-      return [{ cameraRole: 'HALL', clipUrl: stateEvent.thumbnail }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.thumbnail }];
     }
     if (stateEvent?.videoUrl) {
-      return [{ cameraRole: 'HALL', clipUrl: stateEvent.videoUrl }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.videoUrl }];
     }
     return [];
   }, [apiEventData, stateEvent]);
