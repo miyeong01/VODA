@@ -17,9 +17,8 @@ public class VideoResponse {
   private final Integer duration;
   private final List<String> categories;
   private final String videoUrl;
-  private final String thumbnailUrl;
 
-  public static VideoResponse of(Video video, List<String> categories, String thumbnailUrl) {
+  public static VideoResponse of(Video video, List<String> categories) {
     return VideoResponse.builder()
         .videoId(video.getVideoId())
         .startDateTime(video.getStartDateTime())
@@ -27,7 +26,6 @@ public class VideoResponse {
         .duration(video.getDuration())
         .categories(categories)
         .videoUrl(video.getVideoUrl())
-        .thumbnailUrl(thumbnailUrl)
         .build();
   }
 }

@@ -32,6 +32,9 @@ public class Video extends BaseEntity {
   @Column(nullable = false)
   private String videoUrl;
 
+  @Column(length = 1023)
+  private String thumbnailUrl;
+
   @Column(nullable = false)
   private int duration;
 
