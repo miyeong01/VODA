@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     AI_VIEWER_URL: str = "http://localhost:3002/ai-viewer"
 
     # OpenVidu
-    OPENVIDU_URL: str = "https://www.voidaa.shop"
+    OPENVIDU_URL: str = "https://ov.vodaa.shop"
     OPENVIDU_SECRET: str = ""
 
     # Backend
