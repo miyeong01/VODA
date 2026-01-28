@@ -69,7 +69,6 @@ public class CallController {
   // 4. 통화 종료
   @PostMapping("/end")
   public ResTemplate<CallResponse> endCall(
-      @AuthenticationPrincipal Long userId,
       @RequestBody CallActionRequest request
   ) {
     CallResponse response = callService.endCall(request.getCallId());
