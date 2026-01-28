@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
+// TODO: 백엔드 API 연동 완료 후 주석 해제
+// import { processPayment } from '@/features/payment';
 import styles from './ProductScanPage.module.css';
 
 export function ProductScanPage() {
@@ -86,19 +88,45 @@ export function ProductScanPage() {
     navigate('/');
   };
 
-  // 결제하기
+  // TODO: 백엔드 API 연동 완료 후 아래 주석 해제하고 임시 코드 삭제
+  // const handlePayment = async () => {
+  //   try {
+  //     // cartItems를 API 형식으로 변환: {name, count}
+  //     const customerItems = cartItems.map((item) => ({
+  //       name: item.name,
+  //       count: item.quantity,
+  //     }));
+  //
+  //     // TODO: analysisSessionId는 결제시작확인 API 응답에서 받아와야 함
+  //     const analysisSessionId = 1; // 임시값
+  //
+  //     const response = await processPayment(analysisSessionId, customerItems);
+  //
+  //     if (response.hasMismatch) {
+  //       // 불일치 시 mismatchItems로 모달 데이터 설정
+  //       // TODO: mismatchItems 배열에서 첫 번째 항목 사용 (또는 전체 표시 로직 구현)
+  //       if (response.mismatchItems && response.mismatchItems.length > 0) {
+  //         const firstMismatch = response.mismatchItems[0];
+  //         setMismatchedProduct({ name: firstMismatch.name, quantity: firstMismatch.count });
+  //       }
+  //       setShowMismatchModal(true);
+  //     } else {
+  //       // 일치 시 결제완료 페이지로 이동
+  //       navigate('/payment-complete');
+  //     }
+  //   } catch (error) {
+  //     console.error('결제 처리 실패:', error);
+  //   }
+  // };
+
+  // 임시 코드: API 없이 테스트용 (항상 불일치 모달 표시)
   const handlePayment = () => {
-    // TODO: AI 분석 결과와 장바구니 비교 로직 구현
-    // 현재는 테스트를 위해 항상 불일치 모달 표시
-    const hasMismatch = true; // TODO: 실제 비교 로직으로 대체
+    const hasMismatch = true;
 
     if (hasMismatch) {
-      // TODO: AI에서 받아온 누락 상품 정보로 설정
-      // setMismatchedProduct({ name: '누락상품명', quantity: 누락수량 });
       setShowMismatchModal(true);
     } else {
-      // 일치 시 결제완료 페이지로 이동
-      navigate('/payment-complete'); // TODO: 결제완료 페이지 경로 확인
+      navigate('/payment-complete');
     }
   };
 

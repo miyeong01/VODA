@@ -4,7 +4,8 @@ import KioskLogo from '@/assets/KioskLogo.png';
 import KioskMain from '@/assets/KioskMain.png';
 import { CallButton } from '@/widgets/call-button';
 import { PaymentStartModal } from '@/features/payment-start';
-import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
+// TODO: 백엔드 API 연동 완료 후 주석 해제
+// import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
@@ -15,14 +16,21 @@ export function KioskMainPage() {
     setIsModalOpen(true);
   };
 
-  const handleModalConfirm = async () => {
-    try {
-      await startAnalysis(1);
-      setIsModalOpen(false);
-      navigate('/product-scan');
-    } catch (error) {
-      console.error('분석 시작 실패:', error);
-    }
+  // TODO: 백엔드 API 연동 완료 후 아래 주석 해제하고 임시 코드 삭제
+  // const handleModalConfirm = async () => {
+  //   try {
+  //     await startAnalysis(1);
+  //     setIsModalOpen(false);
+  //     navigate('/product-scan');
+  //   } catch (error) {
+  //     console.error('분석 시작 실패:', error);
+  //   }
+  // };
+
+  // 임시 코드: API 없이 바로 페이지 이동
+  const handleModalConfirm = () => {
+    setIsModalOpen(false);
+    navigate('/product-scan');
   };
 
   const handleModalClose = () => {
