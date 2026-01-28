@@ -159,13 +159,12 @@ public class VideoService {
 
     Video video = Video.builder()
         .startDateTime(request.getStartDateTime())
-        .cameraRole(role)
         .camera(camera)
         .build();
 
     videoRepository.save(video);
-    log.info("Video 엔티티 생성 완료: videoId={}, cameraId={}, cameraRole={}",
-        video.getVideoId(), camera.getCameraId(), role);
+    log.info("Video 엔티티 생성 완료: videoId={}, cameraId={}",
+        video.getVideoId(), camera.getCameraId());
 
     return video.getVideoId();
   }

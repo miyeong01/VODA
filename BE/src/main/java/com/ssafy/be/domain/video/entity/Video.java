@@ -3,7 +3,6 @@ package com.ssafy.be.domain.video.entity;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.global.common.entity.BaseEntity;
-import com.ssafy.be.global.common.enums.CameraRole;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -39,10 +38,6 @@ public class Video extends BaseEntity {
   private Integer duration;
 
   private LocalDateTime startDateTime;
-
-  @Enumerated(EnumType.STRING)
-  @Column(length = 20)
-  private CameraRole cameraRole;
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "camera_id")
