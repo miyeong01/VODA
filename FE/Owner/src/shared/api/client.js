@@ -2,12 +2,11 @@ import axios from 'axios';
 import { useAuthStore } from '@/features/auth/model/useAuthStore';
 
 // BASE_URL 상수 (DRY 원칙)
-// VITE_API_TARGET (절대 경로) + VITE_API_URL (상대 경로) 조합
-// Docker 환경: 둘 다 빈 문자열이면 상대 경로로 요청 (Nginx 프록시)
-const apiTarget = import.meta.env.VITE_API_TARGET;
-const apiUrl = import.meta.env.VITE_API_URL || '';
-// const BASE_URL = apiTarget ? apiTarget + apiUrl : apiUrl;
-const BASE_URL = apiTarget;
+// - 로컬 개발(npm run dev): "/api" → Vite 프록시가 /api 제거 → localhost:8080
+// - Docker/배포: "/api" → Nginx 프록시가 /api 제거 → backend:8080
+// 모든 환경에서 상대 경로만 사용 (프록시 방식)
+const apiUrl = import.meta.env.VITE_API_URL || '/api';
+const BASE_URL = apiUrl;
 
 // Axios 인스턴스
 const api = axios.create({
