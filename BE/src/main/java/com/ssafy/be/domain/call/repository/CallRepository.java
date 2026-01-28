@@ -2,6 +2,7 @@ package com.ssafy.be.domain.call.repository;
 
 import com.ssafy.be.domain.call.entity.Call;
 import com.ssafy.be.global.common.enums.CallStatus;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,4 +15,7 @@ public interface CallRepository extends JpaRepository<Call, Long> {
       Long storeId,
       List<CallStatus> statuses
   );
+
+  // 60초 지난 WAITING 상태 있는지 조회
+  List<Call> findAllByStatusAndCreatedAtBefore(CallStatus status, LocalDateTime createdAt);
 }
