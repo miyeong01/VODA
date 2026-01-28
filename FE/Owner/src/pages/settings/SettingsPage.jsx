@@ -20,6 +20,7 @@ import {
 import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
 import { updateCameraName, createCamera, deleteCamera } from '@/features/camera/api/cameraApi';
+import { getTtsStatus } from '@/features/settings/api/getTtsStatus';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -53,6 +54,14 @@ function SettingsPage() {
   const [greeting, setGreeting] = useState('');
   const [suspiciousMessage, setSuspiciousMessage] = useState('');
   const [longStayMessage, setLongStayMessage] = useState('');
+
+  // TTS 상태
+  const [isTtsLoading, setIsTtsLoading] = useState(false);
+  const [ttsUrls, setTtsUrls] = useState({
+    greetingVoiceUrl: null,
+    suspiciousVoiceUrl: null,
+    longTermStayVoiceUrl: null,
+  });
 
   // 토글 설정
   const [isCallEnabled, setIsCallEnabled] = useState(false);
@@ -164,12 +173,48 @@ function SettingsPage() {
     updateSettings(
       { storeId: selectedStoreId, settingsData },
       {
-        onSuccess: (data) => {
+        onSuccess: async (data) => {
           // 시간 설정을 localStorage에 저장 (백엔드 응답과 관계없이 유지)
           localStorage.setItem(`store_${selectedStoreId}_callStartTime`, callStartTime);
           localStorage.setItem(`store_${selectedStoreId}_callEndTime`, callEndTime);
           alert('설정이 수정되었습니다.');
           console.log('설정 수정 성공:', data);
+
+          // TTS 생성 시작 - 로딩 상태 활성화
+          setIsTtsLoading(true);
+
+          // TTS 생성 상태 조회 (Polling)
+          let pollCount = 0;
+          const maxPolls = 15; // 최대 15번 (약 30초)
+
+          const pollTtsStatus = async () => {
+            try {
+              const ttsResponse = await getTtsStatus(selectedStoreId);
+              const { greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl } = ttsResponse.data;
+
+              // URL이 모두 있으면 완료
+              if (greetingVoiceUrl && suspiciousVoiceUrl && longTermStayVoiceUrl) {
+                console.log('TTS 생성 완료:', ttsResponse.data);
+                setTtsUrls({ greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl });
+                setIsTtsLoading(false);
+              } else if (pollCount < maxPolls) {
+                // URL이 null이면 2초 후 재요청
+                pollCount++;
+                console.log(`TTS 생성 중... (${pollCount}/${maxPolls})`);
+                setTimeout(pollTtsStatus, 2000);
+              } else {
+                // 최대 횟수 초과
+                console.log('TTS 생성 타임아웃');
+                setIsTtsLoading(false);
+              }
+            } catch (error) {
+              console.error('TTS 상태 조회 실패:', error);
+              setIsTtsLoading(false);
+            }
+          };
+
+          // 2초 후 첫 조회 시작 (비동기 TTS 생성 시간 확보)
+          setTimeout(pollTtsStatus, 2000);
         },
         onError: (error) => {
           alert('설정 수정에 실패했습니다.');
@@ -314,18 +359,24 @@ function SettingsPage() {
                       value={greeting}
                       onChange={setGreeting}
                       placeholder="어서오세요 고객님!"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.greetingVoiceUrl}
                     />
                     <MessageInput
                       label="이상 행동"
                       value={suspiciousMessage}
                       onChange={setSuspiciousMessage}
                       placeholder="이상 행동 감지 시 표시할 메시지"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.suspiciousVoiceUrl}
                     />
                     <MessageInput
-                      label="장기 거주"
+                      label="장기 체류"
                       value={longStayMessage}
                       onChange={setLongStayMessage}
                       placeholder="장기 체류 감지 시 표시할 메시지"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.longTermStayVoiceUrl}
                     />
                   </div>
                 </section>
