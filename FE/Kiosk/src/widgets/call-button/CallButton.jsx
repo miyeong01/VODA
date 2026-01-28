@@ -124,10 +124,11 @@ export function CallButton({ disabled = false }) {
     try {
       console.log('[CallButton] handleStartCall 시작');
       console.log('[CallButton] ✅ 사용할 sessionId:', sessionId);
+      console.log('[CallButton] ✅ 사용할 callId:', callId);
 
       // 양방향 음성 통신 시작
-      console.log('[CallButton] connect() 호출 중... sessionId:', sessionId, 'role: KIOSK');
-      await connect(sessionId, 'KIOSK');
+      console.log('[CallButton] connect() 호출 중... sessionId:', sessionId, 'role: KIOSK, callId:', callId);
+      await connect(sessionId, 'KIOSK', callId);
       console.log('[CallButton] connect() 완료');
 
       // 통화 화면으로 이동

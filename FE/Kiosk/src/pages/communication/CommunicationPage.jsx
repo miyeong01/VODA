@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import styles from './CommunicationPage.module.css';
 
 export function CommunicationPage() {
   const navigate = useNavigate();
+  const { disconnect } = useBidirectionalCall();
   const [showToast, setShowToast] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const waveHeights = useMemo(
@@ -43,8 +45,17 @@ export function CommunicationPage() {
   };
 
   // 종료 버튼 클릭 핸들러
-  const handleEndCall = () => {
-    navigate('/');
+  const handleEndCall = async () => {
+    try {
+      console.log('[CommunicationPage] 통화 종료 시작');
+      await disconnect();
+      console.log('[CommunicationPage] 통화 종료 완료, 홈으로 이동');
+      navigate('/');
+    } catch (error) {
+      console.error('[CommunicationPage] 통화 종료 실패:', error);
+      // 에러가 발생해도 홈으로 이동
+      navigate('/');
+    }
   };
 
   return (

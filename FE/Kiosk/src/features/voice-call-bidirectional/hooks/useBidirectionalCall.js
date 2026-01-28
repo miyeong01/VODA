@@ -1,5 +1,6 @@
 import { useRef, useCallback } from 'react';
 import { fetchAudioToken } from '../../audio-stream/api';
+import { endCall as endCallApi } from '../../voice-call-request/api/callRequest';
 import OpenViduBidirectional from '../lib/openviduBidirectional';
 import useBidirectionalStore from '../model/useBidirectionalStore';
 
@@ -10,6 +11,8 @@ export const useBidirectionalCall = () => {
   const bidirectionalRef = useRef(null);
 
   const {
+    callId,
+    setCallId,
     setSession,
     setPublisher,
     setSubscriber,
@@ -20,8 +23,10 @@ export const useBidirectionalCall = () => {
     reset,
   } = useBidirectionalStore();
 
-  const connect = useCallback(async (sessionId, role = 'KIOSK') => {
+  const connect = useCallback(async (sessionId, role = 'KIOSK', callId = null) => {
     try {
+      console.log('[useBidirectionalCall] 연결 시작 - callId:', callId, 'sessionId:', sessionId);
+
       // 🆕 이미 연결되어 있으면 먼저 disconnect
       if (bidirectionalRef.current?.isConnected()) {
         console.log('[useBidirectionalCall] 기존 연결 해제 중...');
@@ -30,6 +35,11 @@ export const useBidirectionalCall = () => {
       }
 
       setConnectionState('connecting');
+
+      // callId 저장
+      if (callId) {
+        setCallId(callId);
+      }
 
       const token = await fetchAudioToken(sessionId, role);
 
@@ -66,20 +76,39 @@ export const useBidirectionalCall = () => {
       console.error('[useBidirectionalCall] 연결 에러:', error);
       throw error;
     }
-  }, [setConnectionState, setSession, setPublisher, setSubscriber, setReceiving]);
+  }, [setConnectionState, setSession, setPublisher, setSubscriber, setReceiving, setCallId]);
 
   const disconnect = useCallback(async () => {
     try {
+      console.log('[useBidirectionalCall] 통화 종료 시작 - callId:', callId);
+
+      // 1. 백엔드에 통화 종료 API 호출
+      if (callId) {
+        console.log('[useBidirectionalCall] endCall API 호출 - callId:', callId);
+        await endCallApi(callId);
+        console.log('[useBidirectionalCall] endCall API 완료');
+      }
+
+      // 2. WebRTC 연결 해제
+      if (bidirectionalRef.current) {
+        await bidirectionalRef.current.disconnect();
+        bidirectionalRef.current = null;
+      }
+
+      // 3. 상태 초기화
+      reset();
+      console.log('[useBidirectionalCall] 통화 종료 완료');
+    } catch (error) {
+      console.error('[useBidirectionalCall] 통화 종료 실패:', error);
+
+      // 에러가 발생해도 로컬 상태는 정리
       if (bidirectionalRef.current) {
         await bidirectionalRef.current.disconnect();
         bidirectionalRef.current = null;
       }
       reset();
-      console.log('[useBidirectionalCall] 연결 해제');
-    } catch (error) {
-      console.error('[useBidirectionalCall] 연결 해제 실패:', error);
     }
-  }, [reset]);
+  }, [callId, reset]);
 
   const toggleMute = useCallback(() => {
     if (bidirectionalRef.current) {

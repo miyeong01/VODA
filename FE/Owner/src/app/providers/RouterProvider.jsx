@@ -59,10 +59,12 @@ function RouterContent() {
       // 🆕 2. WebRTC 연결
       const sessionIdToUse = callRequest.data?.sessionId || callRequest.sessionId;
       console.log('[RouterProvider] ✅ 사용할 sessionId:', sessionIdToUse);
+      console.log('[RouterProvider] ✅ 사용할 callId:', callId);
 
       await connect({
         sessionId: sessionIdToUse,
         role: 'OWNER',
+        callId: callId,
         eventId: callRequest.eventId || null,
         callType: 'customer-request',
         cameraId: callRequest.cameraId || null,

@@ -7,6 +7,7 @@ import { create } from 'zustand';
 const useBidirectionalStore = create((set) => ({
   // ========== 통화 상태 ==========
   isInCall: false,        // 통화 중 여부
+  callId: null,           // 통화 ID (백엔드 API용)
   eventId: null,          // 사건 ID (있으면 비디오 버튼 표시)
   callType: null,         // 통화 유형 ('customer-request' | 'theft-detection' | 'manual')
   cameraId: null,         // 현재 보고 있는 카메라 ID
@@ -33,20 +34,22 @@ const useBidirectionalStore = create((set) => ({
   },
 
   // ========== 통화 제어 ==========
-  startCall: ({ eventId = null, callType = 'customer-request', cameraId = null } = {}) => {
+  startCall: ({ callId = null, eventId = null, callType = 'customer-request', cameraId = null } = {}) => {
     set({
       isInCall: true,
+      callId,
       eventId,
       callType,
       cameraId,
       isMuted: false,
     });
-    console.log('[BidirectionalStore] 통화 시작:', { eventId, callType, cameraId });
+    console.log('[BidirectionalStore] 통화 시작:', { callId, eventId, callType, cameraId });
   },
 
   endCall: () => {
     set({
       isInCall: false,
+      callId: null,
       eventId: null,
       callType: null,
       cameraId: null,
@@ -90,6 +93,7 @@ const useBidirectionalStore = create((set) => ({
   reset: () => {
     set({
       isInCall: false,
+      callId: null,
       eventId: null,
       callType: null,
       cameraId: null,
