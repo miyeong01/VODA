@@ -80,7 +80,7 @@ class TheftDetectionService:
         except Exception as e:
             raise RuntimeError(f"❌ TSM 모델 로드 실패: {e}\n💡Config 파일 경로가 정확한지 확인하세요.")
 
-        print("✅ [AI Service] 준비 완료 (v1.x Mode)")
+        print("✅ [AI Service] 준비 완료 (v1.x Mode)")  # 서버 배포 시 삭제?
 
     def detect_person(self, frame):
         """YOLO 사람 감지"""
