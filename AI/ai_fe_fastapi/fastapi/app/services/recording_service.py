@@ -104,7 +104,7 @@ class RealTimeClipRecorder:
             
         # 쿨다운 (알림 중복 방지)
         self.last_alert_time = 0
-        self.COOLDOWN = 30 
+        self.COOLDOWN = 10 
 
     def update_frame(self, frame):
         """메모리 버퍼 갱신 (가장 오래된 프레임 자동 삭제됨)"""

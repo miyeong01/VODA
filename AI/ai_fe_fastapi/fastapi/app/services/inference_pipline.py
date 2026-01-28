@@ -7,7 +7,9 @@ import logging
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from app.services.ai_service import TheftDetectionService
-from app.services.recording_service import SmartRecorderService
+from app.services.session_manager import SessionAIState
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -39,74 +41,95 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     if GLOBAL_AI_SERVICE is None:
         return {"status": "Error", "message": "AI Model not loaded"}
 
+
+    # 프레임 정보 추출
+    h, w = image.shape[:2]
     state.frame_cnt += 1
+
+    # ---------------------------------------------------------
+    # [Step] 녹화기 프레임 공급(가장 먼저 수행)
+    # ---------------------------------------------------------
+    state.clip_recorder.update_frame(image) # 클립 레코더 : 메모리에 항상 최신화
+    if state.full_recorder.is_recording:     # 풀 세션 레코더 : 녹화 중이라면 파일에 쓰기, 
+        state.full_recorder.write_frame(image)
+
     
     # ---------------------------------------------------------
-    # [Step 1] YOLO 사람 탐지
+    # [Step] YOLO 사람 탐지 및 세션 관리
     # ---------------------------------------------------------
     bbox = GLOBAL_AI_SERVICE.detect_person(image)
 
     if bbox is not None:
         state.person_patience = state.MAX_PATIENCE
         state.is_person_detected = True
+
+        # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
+        if not state.full_recorder.start_recording:
+            state.full_recorder.start_recording(width=w, height=h)
+
     else:
+        # 사람이 안보이는 경우
         if state.person_patience > 0:
-            state.person_patience -= 1
+            state.person_patience -= 1 
             state.is_person_detected = True
         else:
             state.is_person_detected = False
 
-    # ---------------------------------------------------------
-    # [Step 2] 버퍼 업데이트
-    # ---------------------------------------------------------
-    state.frame_buffer.append(image)
-    state.bbox_buffer.append(bbox) # bbox가 None이어도 append
+            # [Stop Logic] 사람이 완전히 사라짐 -> 세션 녹화 종료
+            if state.full_recorder.is_recording:
+                saved_video, saved_json = state.full_recorder.stop_recording()
+
+                # 상태 초기화(다음 세션을 위해)
+                state.frame_buffer.clear()
+                state.inference_history.clear()
+
+                
 
     # ---------------------------------------------------------
-    # [Step 3] TSM 행동 인식 (조건부 실행)
+    # [Step] AI 버퍼링 및 TSM 추론(사람이 있을때만)
     # ---------------------------------------------------------
-    # 조건: 사람 감지됨 & 버퍼 8개 꽉 참 & 4프레임마다 실행
-    if state.is_person_detected and len(state.frame_buffer) == 8 and state.frame_cnt % 4 == 0:
-        # list()로 변환하여 전달
-        result = GLOBAL_AI_SERVICE.predict_with_crop(list(state.frame_buffer), list(state.bbox_buffer))
-        
-        is_current_theft = False
-        if result['status'] == 'success':
-            if result['label'] == 'Theft' and result['confidence'] > 0.6:
-                is_current_theft = True
-        
-        state.inference_history.append(1 if is_current_theft else 0)
+    current_alert_url = None    # 이번 프래임에 생성된 알림 영상 URL
 
-    elif not state.is_person_detected and state.frame_cnt % 4 == 0:
-        # 사람이 없으면 정상(0)으로 채워서 도난 확률 희석
-        state.inference_history.append(0)
+    if state.is_person_detected:
+        state.frame_buffer.append(image)
+        state.bbox_buffer.append(bbox if bbox else [0, 0, 0, 0])
 
-    # ---------------------------------------------------------
-    # [Step 4] 최종 의사결정 (Voting)
-    # ---------------------------------------------------------
-    confidence = 0.0
-    if len(state.inference_history) > 0:
-        confidence = sum(state.inference_history) / len(state.inference_history)
-        
-        if confidence >= state.THEFT_THRESHOLD:
-            state.is_theft = True
-            state.current_status = "THEFT DETECTED"
-        else:
-            state.is_theft = False
-            state.current_status = "Normal"
-    else:
-        state.current_status = "Initializing"
+        if len(state.frame_buffer) == 8 and state.frame_cnt % 4 == 0:
+            result = GLOBAL_AI_SERVICE.predict_with_crop(list(state.frame_buffer), list(state.bbox_buffer))     # TSM 결과
 
-    # ---------------------------------------------------------
-    # [Step 5] 녹화 서비스에 상황 전달
-    # ---------------------------------------------------------
-    # 녹화 서비스 내부에서 '절도' 이벤트 발생 시 파일 저장을 트리거함
-    state.recorder.process_frame(image, state.is_person_detected, state.is_theft)
+            is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
+            state.inference_history.append(1 if is_current_theft else 0)
+
+            # [Event_log] 순간적인 도난 의심이 감지되면 메타데이터에 기록
+            if is_current_theft:
+                state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
+
+
+        # ---------------------------------------------------------
+        # 최종 판단 (Voting) 및 클립 생성
+        # ---------------------------------------------------------
+        if len(state.inference_history) > 0:
+            confidence = sum(state.inference_history) / len(state.inference_history)
+            
+            if confidence >= state.THEFT_THRESHOLD:
+                if not state.is_theft: # 상태가 Normal -> Theft로 바뀌는 순간
+                    state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
+                    
+                    # [Trigger Alert] ★ 중요: 클립 영상 생성
+                    clip_path = state.clip_recorder.trigger_alert(state.session_id, event_type="theft")
+                    if clip_path:
+                        # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
+                        current_alert_url = os.path.basename(clip_path)
+
+                state.is_theft = True
+                state.current_status = "THEFT DETECTED"
+            else:
+                state.is_theft = False
+                state.current_status = "Normal"
 
     return {
         "status": state.current_status,
         "is_theft": state.is_theft,
-        "confidence": round(confidence * 100, 1),
+        "alert_video": current_alert_url, # 값이 있으면 프론트에서 알림 띄움
         "person_detected": state.is_person_detected
     }
-
