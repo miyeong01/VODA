@@ -9,11 +9,13 @@ import lombok.Getter;
 public class AlarmListResponse {
 
   private List<AlarmResponse> alarms;
+  private Long nextCursor;
   private boolean hasNext;
 
-  public static AlarmListResponse of(List<AlarmResponse> alarms, boolean hasNext) {
+  public static AlarmListResponse of(List<AlarmResponse> alarms, Long nextCursor, boolean hasNext) {
     return AlarmListResponse.builder()
         .alarms(alarms)
+        .nextCursor(nextCursor)
         .hasNext(hasNext)
         .build();
   }
