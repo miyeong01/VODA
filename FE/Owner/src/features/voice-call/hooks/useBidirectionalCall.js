@@ -1,7 +1,7 @@
 import { useRef, useCallback } from 'react';
 import { useOpenViduToken } from '../api/useOpenViduToken';
 import OpenViduBidirectional from '../lib/openviduBidirectional';
-import useCallStore from '../model/useCallStore';
+import useBidirectionalStore from '../model/useBidirectionalStore';
 
 /**
  * Owner ↔ Kiosk 양방향 음성 통화 훅
@@ -19,16 +19,18 @@ export const useBidirectionalCall = () => {
     setConnectionState,
     isMuted,
     setMuted,
-  } = useCallStore();
+  } = useBidirectionalStore();
 
   /**
    * 양방향 통화 연결
    */
   const connect = useCallback(async ({ sessionId, role = 'OWNER', eventId = null, callType = 'customer-request', cameraId = null }) => {
     try {
+      // 🆕 이미 연결되어 있으면 먼저 disconnect
       if (bidirectionalRef.current?.isConnected()) {
-        console.log('[useBidirectionalCall] 이미 연결됨');
-        return;
+        console.log('[useBidirectionalCall] 기존 연결 해제 중...');
+        await bidirectionalRef.current.disconnect();
+        bidirectionalRef.current = null;
       }
 
       setConnectionState('connecting');

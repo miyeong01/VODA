@@ -66,7 +66,13 @@ function RouterContent() {
       setCallRequest(null);
     } catch (error) {
       console.error('[RouterProvider] 통화 연결 실패:', error);
-      alert('통화 연결에 실패했습니다.');
+
+      // 마이크 권한 에러
+      if (error.name === 'MICROPHONE_PERMISSION_DENIED') {
+        alert('⚠️ 마이크 권한이 필요합니다.\n\n브라우저 주소창 왼쪽의 자물쇠 아이콘을 클릭하고\n마이크 권한을 "허용"으로 변경한 후 다시 시도해주세요.');
+      } else {
+        alert('통화 연결에 실패했습니다.\n' + (error.message || '알 수 없는 오류'));
+      }
     }
   }, [callRequest, connect]);
 

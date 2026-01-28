@@ -22,9 +22,11 @@ export const useBidirectionalCall = () => {
 
   const connect = useCallback(async (sessionId, role = 'KIOSK') => {
     try {
+      // 🆕 이미 연결되어 있으면 먼저 disconnect
       if (bidirectionalRef.current?.isConnected()) {
-        console.log('[useBidirectionalCall] 이미 연결됨');
-        return;
+        console.log('[useBidirectionalCall] 기존 연결 해제 중...');
+        await bidirectionalRef.current.disconnect();
+        bidirectionalRef.current = null;
       }
 
       setConnectionState('connecting');
