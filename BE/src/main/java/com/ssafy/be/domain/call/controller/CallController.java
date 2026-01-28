@@ -86,21 +86,16 @@ public class CallController {
       @AuthenticationPrincipal Long userId,
       @RequestParam Long storeId
   ) {
-    CallResponse response = callService.getCurrentCallStatus(storeId);
-
-    // null 여부에 따라 메시지 다르게 전송
-    if (response != null) {
-      return ResTemplate.success(
-          HttpStatus.OK,
-          "진행 중인 통화 세션이 있습니다.",
-          response
-      );
-    } else {
-      return ResTemplate.success(
-          HttpStatus.OK,
-          "현재 진행 중인 통화가 없습니다.",
-          null
-      );
-    }
+    return callService.getCurrentCallStatus(storeId)
+        .map(response -> ResTemplate.success(
+            HttpStatus.OK,
+            "진행 중인 통화 세션이 있습니다.",
+            response
+        ))
+        .orElseGet(() -> ResTemplate.success(
+            HttpStatus.OK,
+            "현재 진행 중인 통화가 없습니다.",
+            null
+        ));
   }
 }
