@@ -1,13 +1,8 @@
-import axios from 'axios';
+import api from '@/shared/api/client';
 
-// Auth API는 /api prefix 없이 직접 /auth로 요청
-const apiTarget = import.meta.env.VITE_API_TARGET;
-const authApi = axios.create({
-  baseURL: apiTarget || '',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+// Auth API는 공통 api 인스턴스 사용 (/api 프록시 경로)
+// baseURL이 /api로 설정되어 있으므로 요청 경로는 /auth/login만 작성
+const authApi = api;
 
 /**
  * 로그인 API
