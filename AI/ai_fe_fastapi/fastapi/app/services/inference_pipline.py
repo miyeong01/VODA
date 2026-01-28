@@ -54,6 +54,9 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         state.full_recorder.write_frame(image)
 
     
+    confidence = 0.0 
+
+
     # ---------------------------------------------------------
     # [Step] YOLO 사람 탐지 및 세션 관리
     # ---------------------------------------------------------
@@ -64,7 +67,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         state.is_person_detected = True
 
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
-        if not state.full_recorder.start_recording:
+        if not state.full_recorder.is_recording:
             state.full_recorder.start_recording(width=w, height=h)
 
     else:
@@ -83,8 +86,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 state.frame_buffer.clear()
                 state.inference_history.clear()
 
-                
-
+            
     # ---------------------------------------------------------
     # [Step] AI 버퍼링 및 TSM 추론(사람이 있을때만)
     # ---------------------------------------------------------
@@ -92,7 +94,8 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
 
     if state.is_person_detected:
         state.frame_buffer.append(image)
-        state.bbox_buffer.append(bbox if bbox else [0, 0, 0, 0])
+        safe_bbox = bbox if bbox is not None else [0, 0, 0, 0]
+        state.bbox_buffer.append(safe_bbox)
 
         if len(state.frame_buffer) == 8 and state.frame_cnt % 4 == 0:
             result = GLOBAL_AI_SERVICE.predict_with_crop(list(state.frame_buffer), list(state.bbox_buffer))     # TSM 결과
@@ -103,33 +106,37 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             # [Event_log] 순간적인 도난 의심이 감지되면 메타데이터에 기록
             if is_current_theft:
                 state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
+    else:
+        if state.frame_cnt % 4 == 0:
+            state.inference_history.append(0)
 
 
-        # ---------------------------------------------------------
-        # 최종 판단 (Voting) 및 클립 생성
-        # ---------------------------------------------------------
-        if len(state.inference_history) > 0:
-            confidence = sum(state.inference_history) / len(state.inference_history)
-            
-            if confidence >= state.THEFT_THRESHOLD:
-                if not state.is_theft: # 상태가 Normal -> Theft로 바뀌는 순간
-                    state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
-                    
-                    # [Trigger Alert] ★ 중요: 클립 영상 생성
-                    clip_path = state.clip_recorder.trigger_alert(state.session_id, event_type="theft")
-                    if clip_path:
-                        # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
-                        current_alert_url = os.path.basename(clip_path)
+    # ---------------------------------------------------------
+    # 최종 판단 (Voting) 및 클립 생성
+    # ---------------------------------------------------------
+    if len(state.inference_history) > 0:
+        confidence = sum(state.inference_history) / len(state.inference_history)
+        
+        if confidence >= state.THEFT_THRESHOLD:
+            if not state.is_theft: # 상태가 Normal -> Theft로 바뀌는 순간
+                state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
+                
+                # [Trigger Alert] ★ 중요: 클립 영상 생성
+                clip_path = state.clip_recorder.trigger_alert(state.session_id, event_type="theft")
+                if clip_path:
+                    # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
+                    current_alert_url = os.path.basename(clip_path)
 
-                state.is_theft = True
-                state.current_status = "THEFT DETECTED"
-            else:
-                state.is_theft = False
-                state.current_status = "Normal"
+            state.is_theft = True
+            state.current_status = "THEFT DETECTED"
+        else:
+            state.is_theft = False
+            state.current_status = "Normal"
 
     return {
         "status": state.current_status,
         "is_theft": state.is_theft,
+        "confidence" : round(confidence * 100, 1),
         "alert_video": current_alert_url, # 값이 있으면 프론트에서 알림 띄움
         "person_detected": state.is_person_detected
     }

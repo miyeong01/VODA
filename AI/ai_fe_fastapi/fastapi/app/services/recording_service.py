@@ -31,7 +31,7 @@ class FullSessionRecorder:
         
         # 코덱 설정 (mp4v 또는 avc1)
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (width, height))
+        self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
         
         self.is_recording = True
         self.start_time = time.time()
