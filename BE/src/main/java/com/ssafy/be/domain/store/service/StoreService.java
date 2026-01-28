@@ -187,9 +187,9 @@ public class StoreService {
     }
 
     return StoreVoiceStatusResponse.builder()
-        .greetingVoiceUrl(store.getGreetingVoiceUrl())
-        .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
-        .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
+        .greetingVoiceUrl(makeFullUrl(store.getGreetingVoiceUrl()))
+        .suspiciousVoiceUrl(makeFullUrl(store.getSuspiciousVoiceUrl()))
+        .longTermStayVoiceUrl(makeFullUrl(store.getLongTermStayVoiceUrl()))
         .build();
   }
 
