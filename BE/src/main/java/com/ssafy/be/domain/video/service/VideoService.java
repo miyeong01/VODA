@@ -19,6 +19,7 @@ import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.domain.video.exception.VideoNotFoundException;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -80,7 +81,7 @@ public class VideoService {
     return VideoListResponse.of(videoDtos, videoSlice.hasNext());
   }
 
-  public VideoStatsResponse getVideoStats(Long userId, Long storeId) {
+  public VideoStatsResponse getVideoStats(Long userId, Long storeId, LocalDate startDate, LocalDate endDate) {
     // 1. 권한 체크
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
@@ -88,8 +89,16 @@ public class VideoService {
       throw new StoreAccessDeniedException();
     }
 
+    LocalDateTime start = (startDate != null)
+        ? startDate.atStartOfDay()
+        : LocalDateTime.of(2000, 1, 1, 0, 0);
+
+    LocalDateTime end = (endDate != null)
+        ? endDate.atTime(23, 59, 59)
+        : LocalDateTime.now();
+
     // 2. 결과 조회
-    List<Object[]> results = videoRepository.findStatsByStore(storeId);
+    List<Object[]> results = videoRepository.findStatsByStore(storeId, start, end);
     Object[] result = (results != null && !results.isEmpty()) ? results.get(0) : new Object[]{0L, 0L, 0L, 0L, 0L};
 
     // 3. 데이터 추출

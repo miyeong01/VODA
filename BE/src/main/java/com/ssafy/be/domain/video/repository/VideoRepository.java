@@ -47,8 +47,14 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
         "FROM videos v " +
         "LEFT JOIN events e ON v.video_id = e.video_id " +
         "JOIN cameras c ON v.camera_id = c.camera_id " +
-        "WHERE c.store_id = :storeId", nativeQuery = true)
-    List<Object[]> findStatsByStore(@Param("storeId") Long storeId);
+        "WHERE c.store_id = :storeId " +
+        "AND v.start_date_time >= :start AND v.start_date_time <= :end",
+        nativeQuery = true)
+    List<Object[]> findStatsByStore(
+        @Param("storeId") Long storeId,
+        @Param("start") LocalDateTime start,
+        @Param("end") LocalDateTime end
+    );
 
     // 3. 영상 상세 조회
     @Query("SELECT v FROM Video v " +
