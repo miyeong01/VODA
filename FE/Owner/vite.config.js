@@ -6,8 +6,8 @@ export default defineConfig(({ mode }) => {
   // 1. 현재 작업 디렉토리의 .env 파일들을 로드합니다.
   const env = loadEnv(mode, process.cwd());
 
-  // 2. 환경 변수에서 타겟 주소를 가져오고, 없으면 기존 도메인을 기본값으로 사용합니다.
-  const API_TARGET = env.VITE_API_TARGET || 'https://vodaa.shop:8080';
+  // 2. 환경 변수에서 타겟 주소를 가져오고, 없으면 로컬 백엔드를 기본값으로 사용합니다.
+  const API_TARGET = env.VITE_API_TARGET || 'http://localhost:8080';
   const API_URL = env.VITE_API_URL || '/api';
 
   return {
