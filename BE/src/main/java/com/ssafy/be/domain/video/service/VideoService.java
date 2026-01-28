@@ -58,7 +58,10 @@ public class VideoService {
         ? request.getEndDate().atTime(23, 59, 59)
         : LocalDateTime.now();
 
-    EventType category = EventType.from(request.getType());
+    EventType category = null;
+    if (request.getType() != null) {
+      category = EventType.from(request.getType());
+    }
 
     // 3. Slice 조회 (size만 넘기면 알아서 size+1을 조회함)
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
@@ -66,6 +69,13 @@ public class VideoService {
     Slice<Video> videoSlice = videoRepository.findVideosWithSlice(
         storeId, category, start, end, request.getLastVideoId(), pageRequest
     );
+
+    Long nextCursor = null;
+    if (videoSlice.hasContent()) {
+      nextCursor = videoSlice.getContent()
+          .get(videoSlice.getContent().size() - 1)
+          .getVideoId();
+    }
 
     // 4. DTO 변환 (Setter 대신 정적 팩토리 메서드 사용)
     List<VideoResponse> videoDtos = videoSlice.getContent().stream()
@@ -78,7 +88,7 @@ public class VideoService {
         })
         .toList();
 
-    return VideoListResponse.of(videoDtos, videoSlice.hasNext());
+    return VideoListResponse.of(videoDtos, nextCursor, videoSlice.hasNext());
   }
 
   public VideoStatsResponse getVideoStats(Long userId, Long storeId, LocalDate startDate, LocalDate endDate) {
