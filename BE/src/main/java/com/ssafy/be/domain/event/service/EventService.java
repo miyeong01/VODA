@@ -1,11 +1,11 @@
 package com.ssafy.be.domain.event.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
-import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.DetectionItemDto;
 import com.ssafy.be.domain.aianalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
@@ -21,6 +21,9 @@ import com.ssafy.be.global.common.enums.EventType;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
+import com.ssafy.be.domain.kiosk.entity.AnalysisSession;
+import com.ssafy.be.domain.kiosk.entity.AnalysisStatus;
+import com.ssafy.be.domain.kiosk.repository.AnalysisSessionRepository;
 import com.ssafy.be.domain.notification.dto.KioskNotification;
 import com.ssafy.be.domain.notification.service.NotificationService;
 import com.ssafy.be.domain.product.entity.Product;
@@ -55,6 +58,8 @@ public class EventService {
   private final AiDetectionRepository aiDetectionRepository;
   private final NotificationService notificationService;
   private final AlarmService alarmService;
+  private final AnalysisSessionRepository analysisSessionRepository;
+  private final ObjectMapper objectMapper;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
     Store store = storeRepository.findById(storeId)
@@ -205,26 +210,24 @@ public class EventService {
   }
 
   @Transactional
-  public Long createMismatchEvent(AiMismatchEventRequest request) {
+  public String saveMismatchToSession(AiMismatchEventRequest request) {
     Store store = findStoreBySession(request.getSessionId());
 
-    Event event = Event.builder()
-        .category(EventType.MISMATCH)
-        .aiScore(request.getAiScore())
-        .aiMessage(generateAiMessage(EventType.MISMATCH, request.getAiScore()))
-        .startDateTime(request.getStartDateTime())
-        .thumbnailUrl(request.getThumbnailUrl())
-        .store(store)
-        .build();
+    // 해당 Store의 최근 활성 AnalysisSession 조회
+    List<AnalysisStatus> activeStatuses = List.of(AnalysisStatus.PENDING, AnalysisStatus.PAYMENT_CHECKED);
+    AnalysisSession session = analysisSessionRepository
+        .findTopByStoreAndStatusInOrderByCreatedAtDesc(store, activeStatuses)
+        .orElseThrow(() -> new InvalidSessionException(request.getSessionId()));
 
-    eventRepository.save(event);
-    log.info("상품 불일치 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+    // AI 인식 항목을 JSON으로 변환하여 세션에 저장
+    String aiDetectedItemsJson = convertDetectionItemsToJson(request.getItems());
+    session.updateAiDetection(aiDetectedItemsJson, request.getThumbnailUrl());
 
-    if (request.getItems() != null) {
-      saveDetectionItems(event, request.getItems());
-    }
+    log.info("AI 인식 결과 세션 저장 완료: sessionId={}, storeId={}, itemCount={}",
+        session.getSessionId(), store.getStoreId(),
+        request.getItems() != null ? request.getItems().size() : 0);
 
-    return event.getEventId();
+    return session.getSessionId();
   }
 
   private Store findStoreBySession(String sessionId) {
@@ -261,16 +264,16 @@ public class EventService {
         event.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
   }
 
-  private void saveDetectionItems(Event event, List<DetectionItemDto> items) {
+  public void saveDetectionItems(Event event, List<DetectionItemDto> items) {
     for (DetectionItemDto itemDto : items) {
-      Product product = productRepository.findById(itemDto.getBarcode())
+      Product product = productRepository.findByName(itemDto.getName())
           .orElse(null);
 
-      String productName = product != null ? product.getName() : itemDto.getBarcode();
+      String productName = itemDto.getName();
 
       AiDetectionItem detectionItem = AiDetectionItem.builder()
           .productName(productName)
-          .count(itemDto.getCount())
+          .count(0)
           .aiCount(itemDto.getAiCount())
           .product(product)
           .event(event)
@@ -280,7 +283,7 @@ public class EventService {
       event.addAiDetectionItem(detectionItem);
 
       if (product == null) {
-        log.warn("상품을 찾을 수 없음: barcode={}", itemDto.getBarcode());
+        log.warn("상품을 찾을 수 없음: name={}", itemDto.getName());
       }
     }
   }
@@ -293,4 +296,17 @@ public class EventService {
       default -> null;
     };
   }
+
+  private String convertDetectionItemsToJson(List<DetectionItemDto> items) {
+    if (items == null) {
+      return "[]";
+    }
+    try {
+      return objectMapper.writeValueAsString(items);
+    } catch (JsonProcessingException e) {
+      log.error("DetectionItems JSON 변환 실패", e);
+      return "[]";
+    }
+  }
+
 }

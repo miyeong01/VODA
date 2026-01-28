@@ -2,6 +2,7 @@ package com.ssafy.be.domain.aianalysis.controller;
 
 import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
+import java.util.Map;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.response.AiEventStartResponse;
@@ -43,17 +44,17 @@ public class AiCallbackController {
   }
 
   @PostMapping("/events/mismatch")
-  public ResponseEntity<ResTemplate<AiEventStartResponse>> createMismatchEvent(
+  public ResponseEntity<ResTemplate<Map<String, String>>> saveMismatchToSession(
       @RequestBody AiMismatchEventRequest request
   ) {
-    log.info("상품 불일치 이벤트 콜백 수신: sessionId={}", request.getSessionId());
+    log.info("상품 불일치 AI 인식 결과 수신: sessionId={}", request.getSessionId());
 
-    Long eventId = eventService.createMismatchEvent(request);
+    String analysisSessionId = eventService.saveMismatchToSession(request);
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
-        "상품 불일치 이벤트가 생성되었습니다.",
-        new AiEventStartResponse(eventId)
+        "AI 인식 결과가 세션에 저장되었습니다.",
+        Map.of("analysisSessionId", analysisSessionId)
     ));
   }
 

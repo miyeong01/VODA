@@ -54,7 +54,8 @@ public class SecurityConfig {
                 "/ws/**", "/api/ws/**",
                 "/ws-stomp/**", "/api/ws-stomp/**",
                 "/sessions/**", "/api/sessions/**",
-                "/kiosk/**", "/api/kiosk/**").permitAll()
+                "/kiosk/**", "/api/kiosk/**",
+                "/ai/**", "/api/ai/**").permitAll()
             .anyRequest().authenticated()
         )
         // 4. JWT 필터를 UsernamePasswordAuthenticationFilter 앞에 배치

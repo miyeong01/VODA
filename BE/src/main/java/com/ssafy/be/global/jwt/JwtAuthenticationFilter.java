@@ -26,6 +26,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
     String path = request.getServletPath();
+    String method = request.getMethod();
+
+    // 1. OPTIONS 메서드는 토큰 검사 없이 무조건 통과 (CORS 해결)
+    if ("OPTIONS".equalsIgnoreCase(method)) {
+      return true;
+    }
     // [시니어 팁] ws(웹소켓), sessions(OpenVidu) 등 인증이 필요 없는 경로는 아예 필터를 안 타게 하는 게 성능상 좋습니다.
     return path.startsWith("/auth/")
         || path.startsWith("/api/auth")
@@ -33,8 +39,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         || path.startsWith("/api/ws")
         || path.startsWith("/sessions")
         || path.startsWith("/api/sessions")
-        || path.startsWith("/kiosk")
-        || path.startsWith("/api/kiosk");
+        || path.startsWith("/kiosk/")
+        || path.startsWith("/ai/")
+        || path.startsWith("/api/ai/");
   }
 
   @Override
