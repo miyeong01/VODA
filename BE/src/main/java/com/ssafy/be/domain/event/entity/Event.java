@@ -38,7 +38,7 @@ public class Event extends BaseEntity {
   @Column(nullable = false, length = 500)
   private String aiMessage;
 
-  @Column(nullable = false)
+  @Column
   private int aiScore;
 
   @Column(nullable = false)
