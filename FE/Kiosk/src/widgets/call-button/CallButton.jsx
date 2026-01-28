@@ -15,8 +15,15 @@ export function CallButton({ disabled = false }) {
 
   // WebSocket 알림 핸들러
   const handleCallAccepted = (notification) => {
-    console.log('[CallButton] 통화 수락됨:', notification);
-    setSessionId(notification.sessionId || notification.callId);
+    console.log('[CallButton] 🔔 통화 수락됨:', notification);
+    console.log('[CallButton] 📋 notification.data:', notification.data);
+    console.log('[CallButton] 🆔 notification.sessionId:', notification.sessionId);
+    console.log('[CallButton] 🆔 notification.data?.sessionId:', notification.data?.sessionId);
+
+    const receivedSessionId = notification.data?.sessionId || notification.sessionId || notification.callId;
+    console.log('[CallButton] ✅ 최종 sessionId:', receivedSessionId);
+
+    setSessionId(receivedSessionId);
     acceptRequest();
   };
 
@@ -78,10 +85,14 @@ export function CallButton({ disabled = false }) {
         reason: '고객 지원 요청',
       });
 
+      console.log('[CallButton] 📡 통화 요청 응답:', response);
+      console.log('[CallButton] 🆔 받은 callId:', response.callId);
+      console.log('[CallButton] 🆔 받은 sessionId:', response.sessionId);
+
       setCallId(response.callId);
       setSessionId(response.sessionId);
 
-      console.log('[CallButton] 통화 요청 전송:', response);
+      console.log('[CallButton] 통화 요청 전송 완료');
     } catch (error) {
       console.error('[CallButton] 통화 요청 실패:', error);
       resetRequest();
@@ -111,10 +122,11 @@ export function CallButton({ disabled = false }) {
 
   const handleStartCall = async () => {
     try {
-      console.log('[CallButton] handleStartCall 시작 - sessionId:', sessionId);
+      console.log('[CallButton] handleStartCall 시작');
+      console.log('[CallButton] ✅ 사용할 sessionId:', sessionId);
 
       // 양방향 음성 통신 시작
-      console.log('[CallButton] connect() 호출 중...');
+      console.log('[CallButton] connect() 호출 중... sessionId:', sessionId, 'role: KIOSK');
       await connect(sessionId, 'KIOSK');
       console.log('[CallButton] connect() 완료');
 

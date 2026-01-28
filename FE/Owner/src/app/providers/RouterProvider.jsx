@@ -45,7 +45,10 @@ function RouterContent() {
     try {
       if (!callRequest) return;
 
-      console.log('[RouterProvider] 통화 수락:', callRequest);
+      console.log('[RouterProvider] 🔔 통화 수락:', callRequest);
+      console.log('[RouterProvider] 📋 callRequest.data:', callRequest.data);
+      console.log('[RouterProvider] 🆔 callRequest.sessionId:', callRequest.sessionId);
+      console.log('[RouterProvider] 🆔 callRequest.data?.sessionId:', callRequest.data?.sessionId);
 
       // 🆕 1. 백엔드에 수락 API 호출
       const callId = callRequest.callId || callRequest.data?.callId;
@@ -54,8 +57,11 @@ function RouterContent() {
       console.log('[RouterProvider] acceptCall API 완료');
 
       // 🆕 2. WebRTC 연결
+      const sessionIdToUse = callRequest.data?.sessionId || callRequest.sessionId;
+      console.log('[RouterProvider] ✅ 사용할 sessionId:', sessionIdToUse);
+
       await connect({
-        sessionId: callRequest.sessionId || callRequest.data?.sessionId,
+        sessionId: sessionIdToUse,
         role: 'OWNER',
         eventId: callRequest.eventId || null,
         callType: 'customer-request',
