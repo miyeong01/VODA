@@ -94,7 +94,7 @@ public class EventService {
         .build();
   }
 
-  public EventStatsResponse getEventStats(Long userId, Long storeId) {
+  public EventStatsResponse getEventStats(Long userId, Long storeId, LocalDate searchDate) {
     // 1. 권한 체크 (본인 점포인지)
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
@@ -102,8 +102,12 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
+    LocalDate targetDate = (searchDate != null) ? searchDate : LocalDate.now();
+    LocalDateTime startOfDay = targetDate.atStartOfDay();
+    LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
+
     // 2. DB에서 카테고리별 Count 조회
-    List<Object[]> results = eventRepository.findStatsByStore(storeId);
+    List<Object[]> results = eventRepository.findStatsByStore(storeId, startOfDay, endOfDay);
 
     // 3. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
     Map<EventType, Long> statsMap = results.stream()
@@ -286,6 +290,7 @@ public class EventService {
       case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
       case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
       case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
+      default -> null;
     };
   }
 }
