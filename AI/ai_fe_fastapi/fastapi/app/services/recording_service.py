@@ -1,99 +1,150 @@
 import cv2
-import threading
 import os
+import json
+import threading
 import time
-import datetime
-from app.core.event_logic import EventStateManager, MemoryBuffer
+from datetime import datetime
+from collections import deque
 
-class SmartRecorderService:
-    def __init__(self, save_dir="recordings"):
-        self.save_dir = save_dir
-        if not os.path.exists(save_dir):
-            os.makedirs(save_dir)
-
-        # 1. 컴포넌트 초기화
-        self.buffer = MemoryBuffer(max_seconds=60, fps=30) # 1분 버퍼 (MVP용)
-        self.state_manager = EventStateManager(confirm_frames=5, patience_frames=30)
-        
-        # 이벤트 앞뒤 여유 시간 (Padding) - 중요!
-        self.PRE_EVENT_PADDING = 5.0  # 이벤트 발생 5초 전부터
-        self.POST_EVENT_PADDING = 2.0 # 이벤트 종료 2초 후까지
-
-        # 1. [YOLO용] 고객 입장 관리 매니저
-        # 특징: 사람이 잠깐 가려져도 끊기면 안 됨 -> patience를 길게(예: 10초=300프레임)
-        self.session_manager = EventStateManager(confirm_frames=5, patience_frames=300)
-
-        # 2. [TSM용] 절도 감지 매니저
-        # 특징: 행동은 순식간임 -> patience를 짧게(예: 2초=60프레임)
-        self.theft_manager = EventStateManager(confirm_frames=3, patience_frames=60)
-
-
-    def process_frame(self, frame, yolo_detected: bool, tsm_detected: bool):
-        current_time = time.time()
-        
-        # 1. 무조건 버퍼 저장 (블랙박스 역할)
-        self.buffer.put(frame, current_time)
-
-        # ====================================================
-        # [Case A] YOLO 로직: 고객 입장/퇴장 관리 (전체 녹화 개념)
-        # ====================================================
-        session_signal = self.session_manager.update(yolo_detected, current_time)
-        
-        if session_signal == 'start':
-            print("👋 고객 입장! (메인 녹화 시작 로직 연결 가능)")
-            # self.start_full_recording() # 전체 녹화 파일 생성
+class FullSessionRecorder:
+    """
+    [Main Track] 세션 전체(입장~퇴장)를 녹화하고, 메타데이터(JSON)를 생성합니다.
+    """
+    def __init__(self, session_id, save_root="result_recordings"):
+        self.session_id = session_id
+        self.save_dir = os.path.join(save_root, session_id)
+        if not os.path.exists(self.save_dir):
+            os.makedirs(self.save_dir)
             
-        elif session_signal == 'end':
-            print("👋 고객 퇴장! (메인 녹화 종료)")
-            # self.stop_full_recording() # 전체 녹화 파일 닫기
+        self.writer = None
+        self.is_recording = False
+        self.event_logs = [] # 메타데이터 저장소
+        self.start_time = 0.0
+        self.video_path = ""
 
-
-        # ====================================================
-        # [Case B] TSM 로직: 절도 클립 저장 (이벤트 덤프)
-        # ====================================================
-        # 여기서는 is_detected 자리에 'tsm_detected'가 들어갑니다.
-        theft_signal = self.theft_manager.update(tsm_detected, current_time)
-
-        if theft_signal == 'end':
-            # 절도 상황이 종료되었다고 판단되면 버퍼에서 잘라서 저장
-            print("🚨 절도 상황 종료 -> 클립 생성 중...")
+    def start_recording(self, width, height, fps=30.0):
+        if self.is_recording:
+            return
             
-            # TSM 매니저가 기억하는 시작/끝 시간을 가져옴
-            start_ts = self.theft_manager.start_time - 5.0 # 5초 전부터
-            end_ts = self.theft_manager.end_time
-            
-            self._trigger_save_thread(start_ts, end_ts, event_type="theft")
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
+        
+        # 코덱 설정 (mp4v 또는 avc1)
+        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (width, height))
+        
+        self.is_recording = True
+        self.start_time = time.time()
+        
+        # 시작 로그
+        self.add_event("session_start", {"timestamp": self.start_time})
+        print(f"🎥 [Full] 세션 녹화 시작: {self.video_path}")
 
-    def _trigger_save_thread(self, start_ts, end_ts):
-        """저장 스레드 실행"""
+    def write_frame(self, frame):
+        if self.is_recording and self.writer is not None:
+            self.writer.write(frame)
+
+    def add_event(self, event_type, metadata=None):
+        """도난 등 이벤트 발생 시 메타데이터에 기록"""
+        if not self.is_recording:
+            return
+            
+        event_record = {
+            "type": event_type,
+            "relative_time": round(time.time() - self.start_time, 2), # 영상 시작 후 몇 초 시점인지
+            "absolute_time": time.time(),
+            "details": metadata or {}
+        }
+        self.event_logs.append(event_record)
+
+    def stop_recording(self):
+        if not self.is_recording:
+            return None, None
+
+        self.is_recording = False
+        if self.writer:
+            self.writer.release()
+            self.writer = None
+            
+        # 종료 로그
+        self.add_event("session_end", {"timestamp": time.time()})
+        
+        # 메타데이터 JSON 파일 저장
+        json_path = self.video_path.replace(".mp4", ".json")
+        meta_content = {
+            "session_id": self.session_id,
+            "start_time": self.start_time,
+            "duration": round(time.time() - self.start_time, 2),
+            "events": self.event_logs
+        }
+        
+        with open(json_path, "w", encoding='utf-8') as f:
+            json.dump(meta_content, f, indent=4, ensure_ascii=False)
+            
+        print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
+        
+        # [TODO] 여기서 비동기 S3 업로드 함수 호출 (self.video_path, json_path)
+        # threading.Thread(target=upload_to_s3, args=(self.video_path,)).start()
+
+        return self.video_path, json_path
+
+
+class RealTimeClipRecorder:
+    """
+    [Fast Track] 항상 최근 N초를 메모리에 기억하다가, 이벤트 발생 시 즉시 파일로 저장합니다.
+    """
+    def __init__(self, buffer_seconds=10, fps=30, save_root="temp_clips"):
+        self.maxlen = buffer_seconds * fps
+        self.buffer = deque(maxlen=self.maxlen)
+        self.fps = fps
+        self.save_root = save_root
+        
+        if not os.path.exists(save_root):
+            os.makedirs(save_root)
+            
+        # 쿨다운 (알림 중복 방지)
+        self.last_alert_time = 0
+        self.COOLDOWN = 30 
+
+    def update_frame(self, frame):
+        """메모리 버퍼 갱신 (가장 오래된 프레임 자동 삭제됨)"""
+        self.buffer.append(frame)
+
+    def trigger_alert(self, session_id, event_type="theft"):
+        """현재 버퍼 내용을 파일로 저장"""
+        now = time.time()
+        if now - self.last_alert_time < self.COOLDOWN:
+            return None # 쿨다운 중
+
+        self.last_alert_time = now
+        
+        # 파일명 생성
+        ts = datetime.now().strftime("%H%M%S")
+        filename = f"alert_{session_id}_{event_type}_{ts}.mp4"
+        filepath = os.path.join(self.save_root, filename)
+        
+        # 별도 스레드에서 저장 (메인 로직 안 멈추게)
+        # deque는 thread-safe 하지 않을 수 있으므로 list로 복사해서 넘김
+        frames_snapshot = list(self.buffer)
+        
         threading.Thread(
             target=self._save_task,
-            args=(start_ts, end_ts)
+            args=(filepath, frames_snapshot)
         ).start()
-
-    def _save_task(self, start_ts, end_ts):
-        """실제 파일 쓰기 (백그라운드)"""
-        print(f"💾 저장 작업 시작... ({datetime.datetime.fromtimestamp(start_ts)} ~ )")
         
-        clips = self.buffer.get_range(start_ts, end_ts)
+        return filepath
+
+    def _save_task(self, filepath, frames):
+        if not frames: return
         
-        if not clips:
-            print("⚠️ 저장할 프레임이 없습니다 (버퍼 만료 가능성).")
-            return
-
-        # 파일명 생성
-        timestamp_str = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"event_{timestamp_str}.mp4"
-        filepath = os.path.join(self.save_dir, filename)
-
-        # VideoWriter 설정
-        h, w = clips[0].shape[:2]
+        h, w = frames[0].shape[:2]
         fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        out = cv2.VideoWriter(filepath, fourcc, 30, (w, h))
-
-        # 쓰기
-        for frame in clips:
-            out.write(frame)
+        out = cv2.VideoWriter(filepath, fourcc, self.fps, (w, h))
         
+        for f in frames:
+            out.write(f)
         out.release()
-        print(f"✅ 저장 완료: {filepath} (프레임 수: {len(clips)})")
+        
+        print(f"🚨 [Clip] 긴급 알림 영상 생성: {filepath}")
+        
+        # [TODO] S3 업로드 및 Push 알림 발송
