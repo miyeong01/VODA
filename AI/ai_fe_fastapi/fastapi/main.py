@@ -46,6 +46,26 @@ async def lifespan(app: FastAPI):
     logger.info(f"Backend URL: {settings.BACKEND_URL}")
     logger.info("=" * 50)
 
+    # AI 모델 경로 검증
+    from app.api.websocket_router import YOLO_PATH, TSM_CONFIG, TSM_CHECKPOINT
+    model_files = {
+        "YOLO": YOLO_PATH,
+        "TSM Config": TSM_CONFIG,
+        "TSM Checkpoint": TSM_CHECKPOINT,
+    }
+    logger.info("[AI Model] 경로 검증:")
+    all_exist = True
+    for name, path in model_files.items():
+        exists = os.path.exists(path)
+        status = "OK" if exists else "NOT FOUND"
+        logger.info(f"  {name}: {path} [{status}]")
+        if not exists:
+            all_exist = False
+    if all_exist:
+        logger.info("[AI Model] 모든 모델 파일 확인 완료 (첫 WebSocket 연결 시 로딩)")
+    else:
+        logger.warning("[AI Model] 일부 모델 파일이 없습니다. AI 추론이 실패할 수 있습니다.")
+
     yield
 
     # Shutdown
