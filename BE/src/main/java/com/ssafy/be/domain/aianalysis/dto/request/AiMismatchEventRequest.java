@@ -7,13 +7,17 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
-public class AiMismatchEventRequest extends AiEventBaseRequest {
+public class AiMismatchEventRequest {
 
+  private Long videoId;
+  private String sessionId;
+  private LocalDateTime startDateTime;
   private List<DetectionItemDto> items;
 
-  public AiMismatchEventRequest(String sessionId, String cameraRole, Integer aiScore,
-      LocalDateTime startDateTime, String thumbnailUrl, List<DetectionItemDto> items) {
-    super(sessionId, cameraRole, aiScore, startDateTime, thumbnailUrl);
+  public AiMismatchEventRequest(Long videoId, String sessionId, LocalDateTime startDateTime, List<DetectionItemDto> items) {
+    this.videoId = videoId;
+    this.sessionId = sessionId;
+    this.startDateTime = startDateTime;
     this.items = items;
   }
 }

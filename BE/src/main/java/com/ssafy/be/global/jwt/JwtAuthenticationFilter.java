@@ -34,14 +34,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         || path.startsWith("/sessions")
         || path.startsWith("/api/sessions")
         || path.startsWith("/kiosk/")
+        || path.startsWith("/kiosk")
+        || path.startsWith("/api/kiosk")
         || path.startsWith("/ai/")
-        || path.startsWith("/api/ai/");
+        || path.startsWith("/api/ai/")
         || path.startsWith("/calls/request")
         || path.startsWith("/api/calls/request")
         || path.startsWith("/calls/end")
-        || path.startsWith("/api/calls/end")
-        || path.startsWith("/kiosk")
-        || path.startsWith("/api/kiosk");
+        || path.startsWith("/api/calls/end");
   }
 
   @Override
