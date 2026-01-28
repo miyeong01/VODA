@@ -17,6 +17,11 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
+      '/ws': {
+        target: 'http://43.203.240.171:8080',
+        ws: true,
+        changeOrigin: true,
+      },
     },
     server: {
       port: 3000,

@@ -60,13 +60,4 @@ public class NotificationService {
     messagingTemplate.convertAndSend(destination, signal);
     log.info("Owner 알림 전송: storeId={}, type={}}", storeId, signal.getType());
   }
-
-  /**
-   * 양쪽에게 알림 전송 (종료 시)
-   */
-  public void sendCallSignal(Long storeId, CallSignal signal) {
-    String destination = OWNER_DESTINATION + storeId;
-    messagingTemplate.convertAndSend(destination, signal);
-    log.info("통화 요청 전송: storeId={}, type={}", storeId, signal.getType());
-  }
 }
