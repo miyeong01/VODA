@@ -1,14 +1,32 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KioskLogo from '@/assets/KioskLogo.png';
 import KioskMain from '@/assets/KioskMain.png';
 import { CallButton } from '@/widgets/call-button';
+import { PaymentStartModal } from '@/features/payment-start';
+import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
   const navigate = useNavigate();
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleSelfCheckout = () => {
-    navigate('/product-scan');
+    setIsModalOpen(true);
+  };
+
+  const handleModalConfirm = async () => {
+    try {
+      await startAnalysis(1);
+      setIsModalOpen(false);
+      navigate('/product-scan');
+    } catch (error) {
+      console.error('분석 시작 실패:', error);
+    }
+  };
+
+  const handleModalClose = () => {
+    setIsModalOpen(false);
   };
 
   // TODO: 방해금지 모드 상태 관리 (나중에 구현)
@@ -39,6 +57,12 @@ export function KioskMainPage() {
           </div>
         </div>
       </div>
+
+      <PaymentStartModal
+        isOpen={isModalOpen}
+        onClose={handleModalClose}
+        onConfirm={handleModalConfirm}
+      />
     </div>
   );
 }

@@ -1,0 +1,1 @@
+export { processPayment } from './api/processPayment';
