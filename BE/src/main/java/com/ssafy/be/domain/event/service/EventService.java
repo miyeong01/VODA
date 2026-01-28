@@ -4,8 +4,6 @@ import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
-import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.DetectionItemDto;
 import com.ssafy.be.domain.aianalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
@@ -68,30 +66,30 @@ public class EventService {
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
 
-    EventType category = request.getType();
-
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
     // 1. Slice로 데이터 조회
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
         storeId,
-        category,
+        request.getType(),
         request.getLastEventId(),
         startOfDay,
         endOfDay,
         pageRequest
     );
 
+    Long nextCursor = null;
+    if (eventSlice.hasContent()) {
+      nextCursor = eventSlice.getContent().get(eventSlice.getContent().size() - 1).getEventId();
+    }
+
     // 2. DTO 변환 및 Slice 메서드 활용
     List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
         .map(EventSummaryResponse::of)
         .collect(Collectors.toList());
 
-    return EventListResponse.builder()
-        .hasNext(eventSlice.hasNext())
-        .events(eventDtos)
-        .build();
+    return EventListResponse.of(eventDtos, nextCursor, eventSlice.hasNext());
   }
 
   public EventStatsResponse getEventStats(Long userId, Long storeId, LocalDate searchDate) {
@@ -210,8 +208,8 @@ public class EventService {
 
     Event event = Event.builder()
         .category(EventType.MISMATCH)
-        .aiScore(request.getAiScore())
-        .aiMessage(generateAiMessage(EventType.MISMATCH, request.getAiScore()))
+        .aiScore(null)
+        .aiMessage(generateAiMessage(EventType.MISMATCH, null))
         .startDateTime(request.getStartDateTime())
         .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
@@ -285,10 +283,10 @@ public class EventService {
     }
   }
 
-  private String generateAiMessage(EventType category, int aiScore) {
+  private String generateAiMessage(EventType category, Integer aiScore) {
     return switch (category) {
       case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
-      case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
+      case MISMATCH -> "결제 상품 수량과 실제 상품 수량이 일치하지 않습니다.";
       case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
       default -> null;
     };

@@ -38,8 +38,8 @@ public class Event extends BaseEntity {
   @Column(nullable = false, length = 500)
   private String aiMessage;
 
-  @Column(nullable = false)
-  private int aiScore;
+  @Column
+  private Integer aiScore;
 
   @Column(nullable = false)
   private LocalDateTime startDateTime;
