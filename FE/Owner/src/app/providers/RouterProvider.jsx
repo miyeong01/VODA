@@ -17,6 +17,9 @@ function RouterContent() {
   // 인증 상태 확인
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
+  // 🔍 디버깅: 인증 상태 확인
+  console.log('[RouterProvider] 인증 상태:', isAuthenticated);
+
   // 통화 요청 모달 상태
   const [callRequest, setCallRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -65,6 +68,9 @@ function RouterContent() {
     setIsModalOpen(false);
     setCallRequest(null);
   }, []);
+
+  // 🔍 디버깅: 웹소켓 연결 시도 여부
+  console.log('[RouterProvider] 웹소켓 연결 조건:', { isAuthenticated });
 
   return (
     <>
