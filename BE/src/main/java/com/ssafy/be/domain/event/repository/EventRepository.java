@@ -33,9 +33,12 @@ public interface EventRepository extends JpaRepository<Event, Long> {
   // 2. 사건 유형별 통계 조회
   @Query("SELECT e.category, COUNT(e) FROM Event e " +
       "WHERE e.store.storeId = :storeId " +
+      "AND e.startDateTime BETWEEN :start AND :end " +
       "GROUP BY e.category")
   List<Object[]> findStatsByStore(
-      @Param("storeId") Long storeId
+      @Param("storeId") Long storeId,
+      @Param("start") LocalDateTime start,
+      @Param("end") LocalDateTime end
   );
 
   // 3. 사건 상세 조회 : LEFT JOIN으로 수정 (Video가 없어도 사건 정보는 보여줘야 함)
