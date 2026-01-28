@@ -9,8 +9,6 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-
-
 def base64_to_cv2(base64_string: str) -> np.ndarray:
     """Base64 문자열을 OpenCV 이미지로 변환"""
     try:

@@ -20,6 +20,7 @@ import {
 import { useGetCameraList } from '@/features/camera';
 import { CameraTab, CameraCard } from '@/shared/ui';
 import { updateCameraName, createCamera, deleteCamera } from '@/features/camera/api/cameraApi';
+import { getTtsStatus } from '@/features/settings/api/getTtsStatus';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -53,6 +54,85 @@ function SettingsPage() {
   const [greeting, setGreeting] = useState('');
   const [suspiciousMessage, setSuspiciousMessage] = useState('');
   const [longStayMessage, setLongStayMessage] = useState('');
+
+  // TTS 상태
+  const [isTtsLoading, setIsTtsLoading] = useState(false);
+  const [ttsUrls, setTtsUrls] = useState({
+    greetingVoiceUrl: null,
+    suspiciousVoiceUrl: null,
+    longTermStayVoiceUrl: null,
+  });
+  const ttsPollingRef = useRef(null); // TTS 폴링 타이머 참조
+
+  // TTS 폴링 함수 (분리)
+  const startTtsPolling = () => {
+    console.log('startTtsPolling 호출됨, storeId:', selectedStoreId);
+    setIsTtsLoading(true);
+    let pollCount = 0;
+    const maxPolls = 15; // 최대 15번 (약 30초)
+
+    const pollTtsStatus = async () => {
+      try {
+        const ttsResponse = await getTtsStatus(selectedStoreId);
+        const { greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl } = ttsResponse.data;
+
+        // URL이 모두 있으면 완료
+        if (greetingVoiceUrl && suspiciousVoiceUrl && longTermStayVoiceUrl) {
+          console.log('TTS 생성 완료:', ttsResponse.data);
+          setTtsUrls({ greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl });
+          setIsTtsLoading(false);
+          ttsPollingRef.current = null;
+        } else if (pollCount < maxPolls) {
+          // URL이 null이면 2초 후 재요청
+          pollCount++;
+          console.log(`TTS 생성 중... (${pollCount}/${maxPolls})`);
+          ttsPollingRef.current = setTimeout(pollTtsStatus, 2000);
+        } else {
+          // 최대 횟수 초과 - 사용자에게 명확한 피드백 제공
+          console.log('TTS 생성 타임아웃');
+          setIsTtsLoading(false);
+          ttsPollingRef.current = null;
+          alert('음성 생성에 실패했습니다. 잠시 후 다시 시도해주세요.');
+        }
+      } catch (error) {
+        console.error('TTS 상태 조회 실패:', error);
+        setIsTtsLoading(false);
+        ttsPollingRef.current = null;
+        alert('음성 상태 조회에 실패했습니다.');
+      }
+    };
+
+    // 2초 후 첫 조회 시작 (비동기 TTS 생성 시간 확보)
+    ttsPollingRef.current = setTimeout(pollTtsStatus, 2000);
+  };
+
+  // 컴포넌트 마운트 시 TTS 상태 확인
+  useEffect(() => {
+    if (selectedStoreId) {
+      const fetchInitialTtsStatus = async () => {
+        try {
+          const ttsResponse = await getTtsStatus(selectedStoreId);
+          const { greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl } = ttsResponse.data;
+
+          if (greetingVoiceUrl || suspiciousVoiceUrl || longTermStayVoiceUrl) {
+            setTtsUrls({ greetingVoiceUrl, suspiciousVoiceUrl, longTermStayVoiceUrl });
+          }
+        } catch (error) {
+          console.error('초기 TTS 상태 조회 실패:', error);
+        }
+      };
+
+      fetchInitialTtsStatus();
+    }
+
+    // 컴포넌트 언마운트 시 폴링 정리
+    return () => {
+      if (ttsPollingRef.current) {
+        clearTimeout(ttsPollingRef.current);
+        ttsPollingRef.current = null;
+      }
+    };
+  }, [selectedStoreId]);
 
   // 토글 설정
   const [isCallEnabled, setIsCallEnabled] = useState(false);
@@ -170,6 +250,9 @@ function SettingsPage() {
           localStorage.setItem(`store_${selectedStoreId}_callEndTime`, callEndTime);
           alert('설정이 수정되었습니다.');
           console.log('설정 수정 성공:', data);
+
+          // TTS 폴링 시작 (분리된 함수 호출)
+          startTtsPolling();
         },
         onError: (error) => {
           alert('설정 수정에 실패했습니다.');
@@ -314,18 +397,24 @@ function SettingsPage() {
                       value={greeting}
                       onChange={setGreeting}
                       placeholder="어서오세요 고객님!"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.greetingVoiceUrl}
                     />
                     <MessageInput
                       label="이상 행동"
                       value={suspiciousMessage}
                       onChange={setSuspiciousMessage}
                       placeholder="이상 행동 감지 시 표시할 메시지"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.suspiciousVoiceUrl}
                     />
                     <MessageInput
-                      label="장기 거주"
+                      label="장기 체류"
                       value={longStayMessage}
                       onChange={setLongStayMessage}
                       placeholder="장기 체류 감지 시 표시할 메시지"
+                      isLoading={isTtsLoading}
+                      audioUrl={ttsUrls.longTermStayVoiceUrl}
                     />
                   </div>
                 </section>

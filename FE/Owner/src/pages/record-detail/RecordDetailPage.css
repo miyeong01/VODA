@@ -6,17 +6,23 @@
 .record-detail-content {
   margin-left: 256px;
   margin-top: 76px;
-  padding: 30px;
+  padding: 30px 60px;
   min-height: calc(100vh - 76px);
+  --record-detail-max-width: 820px;
+  --record-detail-video-width: 820px;
 }
 
-/* 뒤로 가기 링크 */
+/* 뒤로 가기 링크 wrapper */
+.btn-back-wrapper {
+  width: 100%;
+  margin: 0 0 16px;
+}
+
 .btn-back-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 8px 0;
-  margin-bottom: 16px;
   background: none;
   border: none;
   color: #666;
@@ -29,35 +35,24 @@
   color: #333;
 }
 
-/* 영상 정보 카드 */
-.record-info-card {
-  background: #fff;
-  border-radius: 12px;
-  padding: 24px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.record-header {
+/* 영상 정보 헤더 */
+.record-info-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
+  max-width: var(--record-detail-max-width);
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .record-meta {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .record-timestamp {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-}
-
-.record-time-range {
   font-size: 14px;
   color: #666;
 }
@@ -65,48 +60,45 @@
 .record-duration {
   font-size: 14px;
   color: #666;
-  padding: 4px 8px;
+  padding: 4px 10px;
   background-color: #f0f0f0;
   border-radius: 4px;
 }
 
-/* 감지된 사건 태그 */
-.record-categories {
+/* 범례 */
+.record-legend {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
-.categories-label {
-  font-size: 14px;
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
   color: #666;
 }
 
-.categories-tags {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.category-badge {
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-  color: white;
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 /* 비디오 섹션 */
 .video-section {
-  margin-top: 24px;
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
 }
 
-.video-container {
+.record-detail-page .video-container {
   background: #fff;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  max-width: 1000px;
+  width: min(100%, var(--record-detail-video-width));
   margin: 0 auto;
 }
 
@@ -182,17 +174,10 @@
 
 /* 사건 목록 섹션 */
 .events-section {
-  margin-top: 24px;
-  max-width: 1000px;
+  margin-top: 16px;
+  max-width: var(--record-detail-max-width);
   margin-left: auto;
   margin-right: auto;
-}
-
-.events-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #333;
-  margin: 0 0 16px 0;
 }
 
 .events-list {
@@ -205,35 +190,47 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 16px 24px;
   background: #fff;
-  border: 1px solid #e0e0e0;
+  border: none;
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.15s ease;
   text-align: left;
   width: 100%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .event-item:hover {
-  border-color: #6366f1;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
 }
 
-.event-item-badge {
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-  color: white;
-  white-space: nowrap;
+.event-item-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.event-item-date {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+  min-width: 80px;
 }
 
 .event-item-time {
-  flex: 1;
   font-size: 14px;
   color: #666;
-  font-family: monospace;
+  min-width: 110px;
+}
+
+.event-item-label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
 }
 
 .event-item-arrow {
@@ -250,11 +247,28 @@
   .record-detail-content {
     margin-left: 0;
     padding: 20px;
+    max-width: none;
   }
 
-  .record-meta {
+  .record-info-header {
     flex-direction: column;
     align-items: flex-start;
+    gap: 12px;
+  }
+
+  .event-item {
+    flex-wrap: wrap;
     gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .event-item-date,
+  .event-item-time {
+    min-width: auto;
+  }
+
+  .event-item-label {
+    width: 100%;
+    order: -1;
   }
 }

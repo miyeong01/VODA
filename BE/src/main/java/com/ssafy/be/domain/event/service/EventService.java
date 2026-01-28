@@ -6,6 +6,8 @@ import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.DetectionItemDto;
 import com.ssafy.be.domain.aianalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
@@ -73,8 +75,6 @@ public class EventService {
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
 
-    EventType category = request.getType();
-
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
@@ -93,10 +93,7 @@ public class EventService {
         .map(EventSummaryResponse::of)
         .collect(Collectors.toList());
 
-    return EventListResponse.builder()
-        .hasNext(eventSlice.hasNext())
-        .events(eventDtos)
-        .build();
+    return EventListResponse.of(eventDtos, nextCursor, eventSlice.hasNext());
   }
 
   public EventStatsResponse getEventStats(Long userId, Long storeId, LocalDate searchDate) {
