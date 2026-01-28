@@ -1,12 +1,7 @@
-import axios from 'axios';
+import api from '@/shared/api/client';
 
-// OpenVidu API는 /api prefix 없이 직접 /sessions로 요청
-const openviduApi = axios.create({
-  baseURL: import.meta.env.VITE_API_TARGET || 'http://localhost:8080',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+// OpenVidu API는 공통 api 인스턴스 사용 (/api 프록시 경로)
+const openviduApi = api;
 
 /**
  * OpenVidu 토큰 발급 API
