@@ -19,6 +19,7 @@ import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.domain.video.exception.VideoNotFoundException;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
+import com.ssafy.be.global.common.enums.EventType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,14 +58,13 @@ public class VideoService {
         ? request.getEndDate().atTime(23, 59, 59)
         : LocalDateTime.now();
 
-    String type = request.getType() != null ? request.getType() : "ALL";
-    String categoryName = (type.equals("ALL") || type.equals("NORMAL")) ? null : type;
+    EventType category = EventType.from(request.getType());
 
     // 3. Slice 조회 (size만 넘기면 알아서 size+1을 조회함)
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
     Slice<Video> videoSlice = videoRepository.findVideosWithSlice(
-        storeId, type, categoryName, start, end, request.getLastVideoId(), pageRequest
+        storeId, category, start, end, request.getLastVideoId(), pageRequest
     );
 
     // 4. DTO 변환 (Setter 대신 정적 팩토리 메서드 사용)

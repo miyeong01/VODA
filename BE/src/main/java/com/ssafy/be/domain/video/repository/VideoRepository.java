@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.video.repository;
 
 import com.ssafy.be.domain.video.entity.Video;
+import com.ssafy.be.global.common.enums.EventType;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -23,14 +24,15 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
         "WHERE c.store.storeId = :storeId " +
         "AND v.startDateTime >= :start AND v.startDateTime <= :end " +
         "AND (:lastVideoId IS NULL OR v.videoId < :lastVideoId) " +
-        "AND (:type = 'ALL' " +
-        "     OR (:type = 'NORMAL' AND e.eventId IS NULL) " +
-        "     OR (:type <> 'ALL' AND :type <> 'NORMAL' AND e.category = :category)) " +
+        "AND (" +
+        "   :category IS NULL " +  // 1. ALL (null일 때)
+        "   OR (:category = com.ssafy.be.global.common.enums.EventType.NORMAL AND e.eventId IS NULL) " + // 2. NORMAL일 때
+        "   OR (e.category = :category) " + // 3. 나머지 (THEFT, MISMATCH 등)
+        ") " +
         "ORDER BY v.videoId DESC")
     Slice<Video> findVideosWithSlice(
         @Param("storeId") Long storeId,
-        @Param("type") String type,
-        @Param("category") String category,
+        @Param("category") EventType category,
         @Param("start") LocalDateTime start,
         @Param("end") LocalDateTime end,
         @Param("lastVideoId") Long lastVideoId,
