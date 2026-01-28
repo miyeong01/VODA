@@ -5,6 +5,7 @@ import { useAuthStore } from '@/features/auth/model/useAuthStore';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
+import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
@@ -46,8 +47,15 @@ function RouterContent() {
 
       console.log('[RouterProvider] 통화 수락:', callRequest);
 
+      // 🆕 1. 백엔드에 수락 API 호출
+      const callId = callRequest.callId || callRequest.data?.callId;
+      console.log('[RouterProvider] acceptCall API 호출 - callId:', callId);
+      await acceptCall(callId);
+      console.log('[RouterProvider] acceptCall API 완료');
+
+      // 🆕 2. WebRTC 연결
       await connect({
-        sessionId: callRequest.sessionId || callRequest.callId,
+        sessionId: callRequest.sessionId || callRequest.data?.sessionId,
         role: 'OWNER',
         eventId: callRequest.eventId || null,
         callType: 'customer-request',
@@ -63,11 +71,26 @@ function RouterContent() {
   }, [callRequest, connect]);
 
   // 통화 거절
-  const handleReject = useCallback(() => {
-    console.log('[RouterProvider] 통화 거절');
-    setIsModalOpen(false);
-    setCallRequest(null);
-  }, []);
+  const handleReject = useCallback(async () => {
+    try {
+      if (!callRequest) return;
+
+      console.log('[RouterProvider] 통화 거절:', callRequest);
+
+      // 🆕 백엔드에 거절 API 호출
+      const callId = callRequest.callId || callRequest.data?.callId;
+      console.log('[RouterProvider] rejectCall API 호출 - callId:', callId);
+      await rejectCall(callId);
+      console.log('[RouterProvider] rejectCall API 완료');
+
+      setIsModalOpen(false);
+      setCallRequest(null);
+    } catch (error) {
+      console.error('[RouterProvider] 통화 거절 실패:', error);
+      setIsModalOpen(false);
+      setCallRequest(null);
+    }
+  }, [callRequest]);
 
   // 🔍 디버깅: 웹소켓 연결 시도 여부
   console.log('[RouterProvider] 웹소켓 연결 조건:', { isAuthenticated });

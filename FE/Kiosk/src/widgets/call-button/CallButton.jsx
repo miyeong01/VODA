@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCallRequestStore } from '@/features/voice-call-request';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
-import { requestCall } from '@/features/voice-call-request/api/callRequest';
+import { requestCall, endCall } from '@/features/voice-call-request/api/callRequest';
 import styles from './CallButton.module.css';
 
 export function CallButton({ disabled = false }) {
@@ -39,7 +39,9 @@ export function CallButton({ disabled = false }) {
 
   // 통화 수락됨 -> 양방향 연결
   useEffect(() => {
+    console.log('[CallButton] useEffect - requestStatus:', requestStatus, 'sessionId:', sessionId);
     if (requestStatus === 'accepted' && sessionId) {
+      console.log('[CallButton] 조건 충족 - 통화 시작 호출');
       handleStartCall();
     } else if (requestStatus === 'rejected' || requestStatus === 'timeout') {
       // 거절/타임아웃 -> 3초 후 초기화
@@ -51,7 +53,16 @@ export function CallButton({ disabled = false }) {
   }, [requestStatus, sessionId]);
 
   const handleClick = async () => {
-    if (disabled || requestStatus === 'requesting') return;
+    if (disabled) return;
+
+    // 🆕 통화 요청 중일 때는 취소 처리
+    if (requestStatus === 'requesting') {
+      await handleCancelRequest();
+      return;
+    }
+
+    // 통화 요청이 아닌 다른 상태에서는 클릭 불가
+    if (requestStatus !== 'idle') return;
 
     try {
       // 통화 요청 상태로 변경
@@ -78,15 +89,40 @@ export function CallButton({ disabled = false }) {
     }
   };
 
+  // 🆕 통화 요청 취소 처리
+  const handleCancelRequest = async () => {
+    if (!callId) {
+      console.warn('[CallButton] callId가 없어 취소할 수 없습니다.');
+      resetRequest();
+      return;
+    }
+
+    try {
+      console.log('[CallButton] 통화 요청 취소:', callId);
+      await endCall(callId);
+      resetRequest();
+      setCallId(null);
+      setSessionId(null);
+    } catch (error) {
+      console.error('[CallButton] 통화 취소 실패:', error);
+      resetRequest();
+    }
+  };
+
   const handleStartCall = async () => {
     try {
+      console.log('[CallButton] handleStartCall 시작 - sessionId:', sessionId);
+
       // 양방향 음성 통신 시작
+      console.log('[CallButton] connect() 호출 중...');
       await connect(sessionId, 'KIOSK');
+      console.log('[CallButton] connect() 완료');
 
       // 통화 화면으로 이동
+      console.log('[CallButton] navigate("/communication") 호출');
       navigate('/communication');
 
-      console.log('[CallButton] 양방향 통화 시작');
+      console.log('[CallButton] 양방향 통화 시작 완료');
     } catch (error) {
       console.error('[CallButton] 통화 시작 실패:', error);
       resetRequest();
@@ -96,7 +132,7 @@ export function CallButton({ disabled = false }) {
   const getButtonText = () => {
     switch (requestStatus) {
       case 'requesting':
-        return '연결 대기 중...';
+        return '취소'; // 🆕 "연결 대기 중..." → "취소"로 변경
       case 'accepted':
         return '연결 중...';
       case 'rejected':
@@ -120,7 +156,7 @@ export function CallButton({ disabled = false }) {
     <button
       className={getButtonClass()}
       onClick={handleClick}
-      disabled={disabled || requestStatus !== 'idle'}
+      disabled={disabled || (requestStatus !== 'idle' && requestStatus !== 'requesting')}
     >
       {getButtonText()}
     </button>
