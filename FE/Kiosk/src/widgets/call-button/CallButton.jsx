@@ -36,9 +36,18 @@ export function CallButton({ disabled = false }) {
     }
   };
 
-  const handleCallEnded = (notification) => {
+  const handleCallEnded = async (notification) => {
     console.log('[CallButton] 통화 종료됨:', notification);
-    resetRequest();
+    try {
+      console.log('[CallButton] 상대방이 통화 종료, WebRTC 연결 해제');
+      await disconnect();
+      resetRequest();
+      setCallId(null);
+      setSessionId(null);
+    } catch (error) {
+      console.error('[CallButton] 통화 종료 처리 실패:', error);
+      resetRequest();
+    }
   };
 
   // WebSocket 연결

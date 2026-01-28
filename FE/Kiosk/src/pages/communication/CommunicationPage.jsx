@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
+import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import styles from './CommunicationPage.module.css';
 
 export function CommunicationPage() {
@@ -12,6 +13,22 @@ export function CommunicationPage() {
     () => [...Array(40)].map(() => 20 + Math.random() * 60),
     []
   );
+
+  // 상대방이 통화 종료했을 때 처리
+  const handleRemoteCallEnded = async (notification) => {
+    console.log('[CommunicationPage] 상대방이 통화 종료:', notification);
+    try {
+      await disconnect();
+      console.log('[CommunicationPage] WebRTC 연결 해제 완료, 홈으로 이동');
+      navigate('/');
+    } catch (error) {
+      console.error('[CommunicationPage] 통화 종료 처리 실패:', error);
+      navigate('/');
+    }
+  };
+
+  // WebSocket 연결 (통화 중에도 유지)
+  useKioskWebSocket(null, null, handleRemoteCallEnded);
 
   // 토스트 메시지 자동 숨김 (3초 후)
   useEffect(() => {

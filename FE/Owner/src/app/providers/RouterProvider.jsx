@@ -25,8 +25,8 @@ function RouterContent() {
   const [callRequest, setCallRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 양방향 통화 훅 (connect 함수만 사용, 자동 연결 없음)
-  const { connect } = useBidirectionalCall();
+  // 양방향 통화 훅
+  const { connect, disconnect } = useBidirectionalCall();
 
   // WebSocket 통화 요청 핸들러
   const handleCallRequest = useCallback((request) => {
@@ -36,9 +36,19 @@ function RouterContent() {
   }, []);
 
   // WebSocket 상태 변경 핸들러
-  const handleCallStatus = useCallback((status) => {
+  const handleCallStatus = useCallback(async (status) => {
     console.log('[RouterProvider] 통화 상태 변경:', status);
-  }, []);
+
+    // 상대방이 통화를 종료한 경우
+    if (status.type === 'CALL_ENDED') {
+      console.log('[RouterProvider] 상대방이 통화 종료, WebRTC 연결 해제');
+      try {
+        await disconnect();
+      } catch (error) {
+        console.error('[RouterProvider] 통화 종료 처리 실패:', error);
+      }
+    }
+  }, [disconnect]);
 
   // 통화 수락
   const handleAccept = useCallback(async () => {
