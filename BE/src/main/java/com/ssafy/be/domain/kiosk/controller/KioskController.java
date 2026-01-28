@@ -6,15 +6,18 @@ import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
 import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
+import com.ssafy.be.domain.kiosk.dto.response.ProductSearchResponse;
 import com.ssafy.be.domain.kiosk.service.KioskService;
 import com.ssafy.be.global.common.template.ResTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Slf4j
@@ -42,6 +45,27 @@ public class KioskController {
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
         "상품 분석이 완료되었습니다.",
+        response
+    ));
+  }
+
+  /**
+   * 상품 검색
+   * - 키워드로 상품 검색 (Slice 기반 페이징)
+   */
+  @GetMapping("/items/search")
+  public ResponseEntity<ResTemplate<ProductSearchResponse>> searchProducts(
+      @RequestParam String keyword,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "10") int size
+  ) {
+    log.info("상품 검색 요청: keyword={}, page={}, size={}", keyword, page, size);
+
+    ProductSearchResponse response = kioskService.searchProducts(keyword, page, size);
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        "상품 검색이 완료되었습니다.",
         response
     ));
   }

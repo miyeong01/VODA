@@ -10,11 +10,13 @@ import lombok.Getter;
 @AllArgsConstructor
 public class VideoListResponse {
   private final List<VideoResponse> videos;
+  private final Long nextCursor;
   private final Boolean hasNext;
 
-  public static VideoListResponse of(List<VideoResponse> videos, boolean hasNext) {
+  public static VideoListResponse of(List<VideoResponse> videos, Long nextCursor, boolean hasNext) {
     return VideoListResponse.builder()
         .videos(videos)
+        .nextCursor(nextCursor)
         .hasNext(hasNext)
         .build();
   }

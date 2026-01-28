@@ -30,3 +30,43 @@
 .message-input-field::placeholder {
   color: #999;
 }
+
+.message-input-status {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tts-loading-icon {
+  font-size: 18px;
+  color: #9ca3af;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tts-play-button {
+  border: none;
+  background: transparent;
+  color: #6366f1;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.tts-play-button:hover {
+  color: #4f46e5;
+}
+
+.tts-play-button i {
+  font-size: 18px;
+}

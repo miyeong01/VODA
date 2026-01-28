@@ -71,12 +71,20 @@ public class AlarmService {
         pageRequest
     );
 
+    // nextCursor 계산 (Slice 목록의 맨 마지막 ID)
+    Long nextCursor = null;
+    if (!alarmSlice.getContent().isEmpty()) {
+      nextCursor = alarmSlice.getContent()
+          .get(alarmSlice.getContent().size() - 1)
+          .getAlarmId();
+    }
+
     // DTO 변환
     List<AlarmResponse> alarmDtos = alarmSlice.getContent().stream()
         .map(AlarmResponse::of)
         .collect(Collectors.toList());
 
-    return AlarmListResponse.of(alarmDtos, alarmSlice.hasNext());
+    return AlarmListResponse.of(alarmDtos, nextCursor, alarmSlice.hasNext());
   }
 
   /**
@@ -93,7 +101,7 @@ public class AlarmService {
   @Transactional
   public void markAsRead(Long userId, Long alarmId) {
     Alarm alarm = alarmRepository.findById(alarmId)
-        .orElseThrow(() -> new AlarmNotFoundException());
+        .orElseThrow(AlarmNotFoundException::new);
 
     // 알림의 주인(점포)이 맞는지 검증
     validateStoreAndAccess(alarm.getStore().getStoreId(), userId);
@@ -115,7 +123,7 @@ public class AlarmService {
    */
   private Store validateStoreAndAccess(Long storeId, Long userId) {
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
 
     if (!store.getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();

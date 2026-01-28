@@ -49,7 +49,7 @@ public class NotificationService {
   public void sendToKiosk(Long storeId, CallSignal signal) {
     String destination = KIOSK_DESTINATION + storeId;
     messagingTemplate.convertAndSend(destination, signal);
-    log.info("📞 Call Signal -> Kiosk: storeId={}, type={}", storeId, signal.getType());
+    log.info("Kiosk 통화 신호 전송: storeId={}, type={}", storeId, signal.getType());
   }
 
   /**
@@ -58,15 +58,6 @@ public class NotificationService {
   public void sendToOwner(Long storeId, CallSignal signal) {
     String destination = OWNER_DESTINATION + storeId;
     messagingTemplate.convertAndSend(destination, signal);
-    log.info("Owner 알림 전송: storeId={}, type={}}", storeId, signal.getType());
-  }
-
-  /**
-   * 양쪽에게 알림 전송 (종료 시)
-   */
-  public void sendCallSignal(Long storeId, CallSignal signal) {
-    String destination = OWNER_DESTINATION + storeId;
-    messagingTemplate.convertAndSend(destination, signal);
-    log.info("통화 요청 전송: storeId={}, type={}", storeId, signal.getType());
+    log.info("Owner 통화 신호 전송: storeId={}, type={}}", storeId, signal.getType());
   }
 }

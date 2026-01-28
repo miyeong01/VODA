@@ -5,6 +5,7 @@ import { useAuthStore } from '@/features/auth/model/useAuthStore';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
+import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
@@ -17,12 +18,15 @@ function RouterContent() {
   // 인증 상태 확인
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
+  // 🔍 디버깅: 인증 상태 확인
+  console.log('[RouterProvider] 인증 상태:', isAuthenticated);
+
   // 통화 요청 모달 상태
   const [callRequest, setCallRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 양방향 통화 훅 (connect 함수만 사용, 자동 연결 없음)
-  const { connect } = useBidirectionalCall();
+  // 양방향 통화 훅
+  const { connect, disconnect } = useBidirectionalCall();
 
   // WebSocket 통화 요청 핸들러
   const handleCallRequest = useCallback((request) => {
@@ -32,20 +36,46 @@ function RouterContent() {
   }, []);
 
   // WebSocket 상태 변경 핸들러
-  const handleCallStatus = useCallback((status) => {
+  const handleCallStatus = useCallback(async (status) => {
     console.log('[RouterProvider] 통화 상태 변경:', status);
-  }, []);
+
+    // 상대방이 통화를 종료한 경우
+    if (status.type === 'CALL_ENDED') {
+      console.log('[RouterProvider] 상대방이 통화 종료, WebRTC 연결 해제');
+      try {
+        // 백엔드 API 호출 생략 (skipApiCall = true)
+        await disconnect(true);
+      } catch (error) {
+        console.error('[RouterProvider] 통화 종료 처리 실패:', error);
+      }
+    }
+  }, [disconnect]);
 
   // 통화 수락
   const handleAccept = useCallback(async () => {
     try {
       if (!callRequest) return;
 
-      console.log('[RouterProvider] 통화 수락:', callRequest);
+      console.log('[RouterProvider] 🔔 통화 수락:', callRequest);
+      console.log('[RouterProvider] 📋 callRequest.data:', callRequest.data);
+      console.log('[RouterProvider] 🆔 callRequest.sessionId:', callRequest.sessionId);
+      console.log('[RouterProvider] 🆔 callRequest.data?.sessionId:', callRequest.data?.sessionId);
+
+      // 🆕 1. 백엔드에 수락 API 호출
+      const callId = callRequest.callId || callRequest.data?.callId;
+      console.log('[RouterProvider] acceptCall API 호출 - callId:', callId);
+      await acceptCall(callId);
+      console.log('[RouterProvider] acceptCall API 완료');
+
+      // 🆕 2. WebRTC 연결
+      const sessionIdToUse = callRequest.data?.sessionId || callRequest.sessionId;
+      console.log('[RouterProvider] ✅ 사용할 sessionId:', sessionIdToUse);
+      console.log('[RouterProvider] ✅ 사용할 callId:', callId);
 
       await connect({
-        sessionId: callRequest.sessionId || callRequest.callId,
+        sessionId: sessionIdToUse,
         role: 'OWNER',
+        callId: callId,
         eventId: callRequest.eventId || null,
         callType: 'customer-request',
         cameraId: callRequest.cameraId || null,
@@ -55,16 +85,40 @@ function RouterContent() {
       setCallRequest(null);
     } catch (error) {
       console.error('[RouterProvider] 통화 연결 실패:', error);
-      alert('통화 연결에 실패했습니다.');
+
+      // 마이크 권한 에러
+      if (error.name === 'MICROPHONE_PERMISSION_DENIED') {
+        alert('⚠️ 마이크 권한이 필요합니다.\n\n브라우저 주소창 왼쪽의 자물쇠 아이콘을 클릭하고\n마이크 권한을 "허용"으로 변경한 후 다시 시도해주세요.');
+      } else {
+        alert('통화 연결에 실패했습니다.\n' + (error.message || '알 수 없는 오류'));
+      }
     }
   }, [callRequest, connect]);
 
   // 통화 거절
-  const handleReject = useCallback(() => {
-    console.log('[RouterProvider] 통화 거절');
-    setIsModalOpen(false);
-    setCallRequest(null);
-  }, []);
+  const handleReject = useCallback(async () => {
+    try {
+      if (!callRequest) return;
+
+      console.log('[RouterProvider] 통화 거절:', callRequest);
+
+      // 🆕 백엔드에 거절 API 호출
+      const callId = callRequest.callId || callRequest.data?.callId;
+      console.log('[RouterProvider] rejectCall API 호출 - callId:', callId);
+      await rejectCall(callId);
+      console.log('[RouterProvider] rejectCall API 완료');
+
+      setIsModalOpen(false);
+      setCallRequest(null);
+    } catch (error) {
+      console.error('[RouterProvider] 통화 거절 실패:', error);
+      setIsModalOpen(false);
+      setCallRequest(null);
+    }
+  }, [callRequest]);
+
+  // 🔍 디버깅: 웹소켓 연결 시도 여부
+  console.log('[RouterProvider] 웹소켓 연결 조건:', { isAuthenticated });
 
   return (
     <>

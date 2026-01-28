@@ -28,7 +28,8 @@ public class CallResponse {
     return switch (call.getStatus()) {
       case WAITING -> call.getCreatedAt();      // 요청 시간
       case ACTIVE -> call.getConnectedAt();     // 연결 시간
-      case REJECTED -> call.getEndedAt();       // 거절(or 부재중) 시간
+      case REJECTED -> call.getEndedAt();       // 거절 시간
+      case TIMEOUT -> call.getEndedAt();
       case COMPLETED -> call.getEndedAt();      // 종료 시간
     };
   }
