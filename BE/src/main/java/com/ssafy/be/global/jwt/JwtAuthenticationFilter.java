@@ -33,6 +33,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         || path.startsWith("/api/ws")
         || path.startsWith("/sessions")
         || path.startsWith("/api/sessions")
+        || path.startsWith("/kiosk/")
+        || path.startsWith("/ai/")
+        || path.startsWith("/api/ai/");
         || path.startsWith("/calls/request")
         || path.startsWith("/api/calls/request")
         || path.startsWith("/calls/end")
