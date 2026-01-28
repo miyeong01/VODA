@@ -40,7 +40,8 @@ export function CallButton({ disabled = false }) {
     console.log('[CallButton] 통화 종료됨:', notification);
     try {
       console.log('[CallButton] 상대방이 통화 종료, WebRTC 연결 해제');
-      await disconnect();
+      // 백엔드 API 호출 생략 (skipApiCall = true)
+      await disconnect(true);
       resetRequest();
       setCallId(null);
       setSessionId(null);

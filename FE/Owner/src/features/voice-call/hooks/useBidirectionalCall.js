@@ -122,13 +122,14 @@ export const useBidirectionalCall = () => {
 
   /**
    * 통화 종료
+   * @param {boolean} skipApiCall - true면 백엔드 API 호출 생략 (상대방이 종료한 경우)
    */
-  const disconnect = useCallback(async () => {
+  const disconnect = useCallback(async (skipApiCall = false) => {
     try {
-      console.log('[useBidirectionalCall] 통화 종료 시작 - callId:', callId);
+      console.log('[useBidirectionalCall] 통화 종료 시작 - callId:', callId, 'skipApiCall:', skipApiCall);
 
-      // 1. 백엔드에 통화 종료 API 호출
-      if (callId) {
+      // 1. 백엔드에 통화 종료 API 호출 (내가 종료 버튼을 누른 경우에만)
+      if (!skipApiCall && callId) {
         console.log('[useBidirectionalCall] endCall API 호출 - callId:', callId);
         await endCallApi(callId);
         console.log('[useBidirectionalCall] endCall API 완료');

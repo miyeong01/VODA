@@ -18,7 +18,8 @@ export function CommunicationPage() {
   const handleRemoteCallEnded = async (notification) => {
     console.log('[CommunicationPage] 상대방이 통화 종료:', notification);
     try {
-      await disconnect();
+      // 백엔드 API 호출 생략 (skipApiCall = true)
+      await disconnect(true);
       console.log('[CommunicationPage] WebRTC 연결 해제 완료, 홈으로 이동');
       navigate('/');
     } catch (error) {

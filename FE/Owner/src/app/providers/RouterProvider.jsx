@@ -43,7 +43,8 @@ function RouterContent() {
     if (status.type === 'CALL_ENDED') {
       console.log('[RouterProvider] 상대방이 통화 종료, WebRTC 연결 해제');
       try {
-        await disconnect();
+        // 백엔드 API 호출 생략 (skipApiCall = true)
+        await disconnect(true);
       } catch (error) {
         console.error('[RouterProvider] 통화 종료 처리 실패:', error);
       }
