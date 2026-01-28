@@ -8,13 +8,16 @@ import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.service.EventService;
 import com.ssafy.be.global.common.template.ResTemplate;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -41,9 +44,10 @@ public class EventController {
   @GetMapping("/stores/{storeId}/stats")
   public ResTemplate<EventStatsResponse> getEventStats(
       @AuthenticationPrincipal Long userId,
-      @PathVariable Long storeId
+      @PathVariable Long storeId,
+      @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate searchDate
   ) {
-    EventStatsResponse response = eventService.getEventStats(userId, storeId);
+    EventStatsResponse response = eventService.getEventStats(userId, storeId, searchDate);
 
     return ResTemplate.success(
         HttpStatus.OK,

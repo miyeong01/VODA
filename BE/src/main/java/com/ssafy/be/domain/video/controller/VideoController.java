@@ -7,13 +7,16 @@ import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.service.VideoService;
 import com.ssafy.be.global.common.template.ResTemplate;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -47,9 +50,11 @@ public class VideoController {
   @GetMapping("/stores/{storeId}/stats")
   public ResTemplate<VideoStatsResponse> getVideoStats(
       @AuthenticationPrincipal Long userId,
-      @PathVariable Long storeId
+      @PathVariable Long storeId,
+      @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate,
+      @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate endDate
   ) {
-    VideoStatsResponse response = videoService.getVideoStats(userId, storeId);
+    VideoStatsResponse response = videoService.getVideoStats(userId, storeId, startDate, endDate);
 
     return ResTemplate.success(
         HttpStatus.OK,

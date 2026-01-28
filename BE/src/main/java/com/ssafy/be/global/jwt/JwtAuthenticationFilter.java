@@ -27,7 +27,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
     String path = request.getServletPath();
     // [시니어 팁] ws(웹소켓), sessions(OpenVidu) 등 인증이 필요 없는 경로는 아예 필터를 안 타게 하는 게 성능상 좋습니다.
-    return path.startsWith("/auth/") || path.startsWith("/ws") || path.startsWith("/sessions");
+    return path.startsWith("/auth/")
+        || path.startsWith("/api/auth")
+        || path.startsWith("/ws")
+        || path.startsWith("/api/ws")
+        || path.startsWith("/sessions")
+        || path.startsWith("/api/sessions")
+        || path.startsWith("/kiosk")
+        || path.startsWith("/api/kiosk");
   }
 
   @Override
