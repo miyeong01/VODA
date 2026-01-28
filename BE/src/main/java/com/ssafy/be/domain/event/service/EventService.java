@@ -1,19 +1,23 @@
 package com.ssafy.be.domain.event.service;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiEventEndRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.AiTheftEventRequest;
-import com.ssafy.be.domain.ainalysis.dto.request.DetectionItemDto;
-import com.ssafy.be.domain.ainalysis.exception.InvalidSessionException;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.DetectionItemDto;
+import com.ssafy.be.domain.aianalysis.exception.InvalidSessionException;
 import com.ssafy.be.domain.alarm.service.AlarmService;
 import com.ssafy.be.domain.event.dto.request.EventListRequest;
 import com.ssafy.be.domain.event.dto.response.EventDetailResponse;
 import com.ssafy.be.domain.event.dto.response.EventListResponse;
 import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
+import com.ssafy.be.domain.event.dto.response.EventSummaryResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
@@ -53,11 +57,18 @@ public class EventService {
   private final AlarmService alarmService;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
-    LocalDate today = LocalDate.now();
-    LocalDateTime startOfDay = today.atStartOfDay();
-    LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
+    Store store = storeRepository.findById(storeId)
+        .orElseThrow(StoreNotFoundException::new);
 
-    EventCategory category = request.getType();
+    if (!store.getUser().getUserId().equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    LocalDate targetDate = request.getSearchDate();
+    LocalDateTime startOfDay = targetDate.atStartOfDay();
+    LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
+
+    EventType category = request.getType();
 
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
@@ -73,12 +84,12 @@ public class EventService {
     );
 
     // 2. DTO 변환 및 Slice 메서드 활용
-    List<EventDetailResponse> eventDtos = eventSlice.getContent().stream()
-        .map(EventDetailResponse::of)
+    List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
+        .map(EventSummaryResponse::of)
         .collect(Collectors.toList());
 
     return EventListResponse.builder()
-        .hasNext(eventSlice.hasNext()) // Slice가 제공하는 hasNext() 사용
+        .hasNext(eventSlice.hasNext())
         .events(eventDtos)
         .build();
   }
@@ -95,14 +106,14 @@ public class EventService {
     List<Object[]> results = eventRepository.findStatsByStore(storeId);
 
     // 3. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
-    Map<EventCategory, Long> statsMap = results.stream()
+    Map<EventType, Long> statsMap = results.stream()
         .collect(Collectors.toMap(
-            result -> (EventCategory) result[0],
+            result -> (EventType) result[0],
             result -> (Long) result[1]
         ));
 
     // 4. 모든 카테고리에 대해 데이터 생성 (0건인 항목 포함)
-    List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventCategory.values())
+    List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventType.values())
         .map(category -> new EventStatsResponse.CategoryStat(
             category.name(),
             statsMap.getOrDefault(category, 0L) // 없으면 0건
@@ -118,7 +129,6 @@ public class EventService {
         .build();
   }
 
-  // 1. 사건 상세 조회
   public EventDetailResponse getEventDetail(Long userId, Long eventId) {
     Event event = eventRepository.findEventWithVideoAndStore(eventId)
         .orElseThrow(EventNotFoundException::new); // 404
@@ -133,7 +143,7 @@ public class EventService {
 
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
     // 1. 사건 존재 확인
-    Event event = eventRepository.findEventWithVideoAndStore(eventId)
+    Event event = eventRepository.findEventWithMismatchItems(eventId)
         .orElseThrow(EventNotFoundException::new);
 
     // 2. 권한 확인
@@ -162,10 +172,10 @@ public class EventService {
   @Transactional
   public Long createTheftEvent(AiTheftEventRequest request) {
     Store store = findStoreBySession(request.getSessionId());
-    String aiMessage = generateAiMessage(EventCategory.THEFT, request.getAiScore());
+    String aiMessage = generateAiMessage(EventType.THEFT, request.getAiScore());
 
     Event event = Event.builder()
-        .category(EventCategory.THEFT)
+        .category(EventType.THEFT)
         .aiScore(request.getAiScore())
         .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
@@ -195,9 +205,9 @@ public class EventService {
     Store store = findStoreBySession(request.getSessionId());
 
     Event event = Event.builder()
-        .category(EventCategory.MISMATCH)
+        .category(EventType.MISMATCH)
         .aiScore(request.getAiScore())
-        .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
+        .aiMessage(generateAiMessage(EventType.MISMATCH, request.getAiScore()))
         .startDateTime(request.getStartDateTime())
         .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
@@ -219,7 +229,7 @@ public class EventService {
   }
 
   @Transactional
-  public void updateEventEnd(AiEventEndRequest request) {
+  public void updateTheftEventEnd(AiEventEndRequest request) {
     Event event = eventRepository.findById(request.getEventId())
         .orElseThrow(EventNotFoundException::new);
 
@@ -229,7 +239,22 @@ public class EventService {
       event.updateThumbnail(request.getThumbnailUrl());
     }
 
-    log.info("AI 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+    log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
+  }
+
+  @Transactional
+  public void updateMismatchEventEnd(AiMismatchEndRequest request) {
+    Event event = eventRepository.findById(request.getEventId())
+        .orElseThrow(EventNotFoundException::new);
+
+    event.updateMismatchEndInfo(request.getHallClipUrl(), request.getKioskClipUrl(), request.getEndDateTime());
+
+    if (request.getThumbnailUrl() != null) {
+      event.updateThumbnail(request.getThumbnailUrl());
+    }
+
+    log.info("불일치 이벤트 종료 처리 완료: eventId={}, hallClipUrl={}, kioskClipUrl={}",
+        event.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
   }
 
   private void saveDetectionItems(Event event, List<DetectionItemDto> items) {
@@ -256,7 +281,7 @@ public class EventService {
     }
   }
 
-  private String generateAiMessage(EventCategory category, int aiScore) {
+  private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
       case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
       case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);

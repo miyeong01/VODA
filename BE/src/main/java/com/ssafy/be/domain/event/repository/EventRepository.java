@@ -1,7 +1,7 @@
 package com.ssafy.be.domain.event.repository;
 
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -23,7 +23,7 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       "ORDER BY e.eventId DESC")
   Slice<Event> findEventsWithFilters(
       @Param("storeId") Long storeId,
-      @Param("category") EventCategory category,
+      @Param("category") EventType category,
       @Param("lastEventId") Long lastEventId,
       @Param("start") LocalDateTime start,
       @Param("end") LocalDateTime end,
@@ -38,9 +38,9 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       @Param("storeId") Long storeId
   );
 
-  // 3. 사건 상세 조회 (N+1 방지 Fetch Join)
+  // 3. 사건 상세 조회 : LEFT JOIN으로 수정 (Video가 없어도 사건 정보는 보여줘야 함)
   @Query("SELECT e FROM Event e " +
-      "JOIN FETCH e.video v " +
+      "LEFT JOIN FETCH e.video v " +
       "JOIN FETCH e.store s " +
       "WHERE e.eventId = :eventId")
   Optional<Event> findEventWithVideoAndStore(@Param("eventId") Long eventId);

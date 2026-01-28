@@ -1,7 +1,8 @@
 // API & Hooks
-export { getRecordsStats, getRecordsList } from './api'
+export { getRecordsStats, getRecordsList, getVideoDetail } from './api'
 export { useRecordsList } from './api'
 export { useRecordsStats } from './api'
+export { useVideoDetail } from './api'
 
 // Store
 export { useRecordsFilterStore } from './model'

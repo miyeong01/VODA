@@ -6,9 +6,9 @@ services:
     image: postgres:15-alpine
     container_name: voda-db
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}             # .env에서 읽어옴
-      POSTGRES_USER: ${DB_USERNAME}         # .env에서 읽어옴
-      POSTGRES_PASSWORD: ${DB_PASSWORD} # .env에서 읽어옴
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
       - "5432:5432"
     volumes:

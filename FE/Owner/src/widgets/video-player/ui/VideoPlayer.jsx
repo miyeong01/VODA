@@ -31,6 +31,7 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
     progress,
     isLoading,
     togglePlayPause,
+    seekTo,
     seekByProgress,
     formatTime,
   } = useVideoControls(videoRef);
@@ -42,6 +43,12 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
   // 재생바 클릭 시 시크
   const handleSeek = (progressPercent) => {
     seekByProgress(progressPercent);
+  };
+
+  // 마커 클릭 시 해당 시간으로 이동
+  const handleMarkerClick = (timePoint) => {
+    seekTo(timePoint.time);
+    onTimePointClick?.(timePoint);
   };
 
   return (
@@ -92,6 +99,7 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
           onSeek={handleSeek}
           timePoints={timePoints}
           duration={duration}
+          onMarkerClick={handleMarkerClick}
         />
 
         {/* 컨트롤 버튼 */}

@@ -27,3 +27,12 @@ export const getRecordsList = async (storeId, { type, startDate, endDate, lastVi
   const response = await api.get(`/videos/stores/${storeId}`, { params })
   return response.data.data
 }
+
+/**
+ * 영상 기록 상세 조회
+ * GET /videos/{videoId}
+ */
+export const getVideoDetail = async (videoId) => {
+  const response = await api.get(`/videos/${videoId}`)
+  return response.data.data
+}
