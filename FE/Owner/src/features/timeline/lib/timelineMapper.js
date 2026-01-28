@@ -60,17 +60,6 @@ const formatTimeRange = (startDateTime, endDateTime) => {
 }
 
 /**
- * 이벤트 지속시간 계산 (startDateTime ~ endDateTime)
- */
-const calculateEventDuration = (startDateTime, endDateTime) => {
-  if (!startDateTime || !endDateTime) return ''
-  const start = new Date(startDateTime)
-  const end = new Date(endDateTime)
-  const diffSeconds = Math.floor((end - start) / 1000)
-  return formatDuration(diffSeconds)
-}
-
-/**
  * API 이벤트 → UI 이벤트 변환 (타임라인용)
  */
 export const mapTimelineEventToUI = (event) => ({
@@ -82,8 +71,8 @@ export const mapTimelineEventToUI = (event) => ({
   title: categoryToLabel[event.category] || event.category,
   score: event.aiScore,
   aiMessage: event.aiMessage,
-  duration: calculateEventDuration(event.startDateTime, event.endDateTime),
-  thumbnail: event.clipUrl,
+  duration: formatDuration(event.duration),
+  thumbnail: event.thumbnailUrl,
   videoId: event.videoId,
   videoUrl: event.videoUrl,
   videoStartDateTime: event.videoStartDateTime,

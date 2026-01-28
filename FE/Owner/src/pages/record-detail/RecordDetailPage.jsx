@@ -11,11 +11,11 @@ import './RecordDetailPage.css'
 const getEventColor = (category) => {
   switch (category) {
     case 'THEFT':
-      return '#ef4444'
+      return '#ef4444' // 빨강
     case 'MISMATCH':
-      return '#f59e0b'
+      return '#3b82f6' // 파랑
     default:
-      return '#6b7280'
+      return '#6b7280' // 회색
   }
 }
 
@@ -51,11 +51,23 @@ const getTimeDiffInSeconds = (startDateTime, eventDateTime) => {
   return Math.max(0, Math.floor((event - start) / 1000))
 }
 
-// 시간 포맷 (MM:SS)
-const formatTimeMMSS = (seconds) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = Math.floor(seconds % 60)
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+// 날짜 포맷 (YYYY.M.D)
+const formatEventDate = (dateTimeStr) => {
+  if (!dateTimeStr) return ''
+  const date = new Date(dateTimeStr)
+  return `${date.getFullYear()}.${date.getMonth() + 1}.${date.getDate()}`
+}
+
+// 시간 범위 포맷 (HH:MM - HH:MM)
+const formatEventTimeRange = (startDateTime, endDateTime) => {
+  if (!startDateTime) return ''
+  const start = new Date(startDateTime)
+  const startStr = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
+
+  if (!endDateTime) return startStr
+  const end = new Date(endDateTime)
+  const endStr = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`
+  return `${startStr} - ${endStr}`
 }
 
 function RecordDetailPage() {
@@ -103,7 +115,7 @@ function RecordDetailPage() {
 
   // 사건 상세보기로 이동
   const handleEventClick = (eventId) => {
-    navigate(`/events/${eventId}`)
+    navigate(`/video-viewer/${eventId}`)
   }
 
   // 로딩 중
@@ -155,48 +167,30 @@ function RecordDetailPage() {
 
       <main className="record-detail-content">
         {/* 뒤로 가기 버튼 */}
-        <button className="btn-back-link" onClick={handleBack}>
-          <i className="fa-solid fa-arrow-left"></i>
-          <span>목록으로</span>
-        </button>
+        <div className="btn-back-wrapper">
+          <button className="btn-back-link" onClick={handleBack}>
+            <i className="fa-solid fa-arrow-left"></i>
+            <span>목록으로</span>
+          </button>
+        </div>
 
-        {/* 영상 정보 카드 */}
-        <div className="record-info-card">
-          <div className="record-header">
-            <div className="record-meta">
-              <span className="record-timestamp">{timestamp}</span>
-              {timeRange && <span className="record-time-range">{timeRange}</span>}
-              {duration && <span className="record-duration">{duration}</span>}
-            </div>
+        {/* 영상 정보 헤더 */}
+        <div className="record-info-header">
+          <div className="record-meta">
+            {duration && <span className="record-duration">{duration}</span>}
+            <span className="record-timestamp">{timestamp}</span>
           </div>
-
-          {/* 감지된 사건 유형 태그들 */}
-          {categories.length > 0 ? (
-            <div className="record-categories">
-              <span className="categories-label">감지된 사건:</span>
-              <div className="categories-tags">
-                {categories.map((category, idx) => (
-                  <span
-                    key={idx}
-                    className="category-badge"
-                    style={{ backgroundColor: getEventColor(category) }}
-                  >
-                    {categoryToLabel[category] || category}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="record-categories">
-              <span className="categories-label">사건 없음</span>
-              <span
-                className="category-badge"
-                style={{ backgroundColor: '#6b7280' }}
-              >
-                일반
-              </span>
-            </div>
-          )}
+          {/* 범례 */}
+          <div className="record-legend">
+            <span className="legend-item">
+              <span className="legend-dot" style={{ backgroundColor: '#ef4444' }} />
+              절도
+            </span>
+            <span className="legend-item">
+              <span className="legend-dot" style={{ backgroundColor: '#3b82f6' }} />
+              결제 불일치
+            </span>
+          </div>
         </div>
 
         {/* 비디오 플레이어 영역 */}
@@ -219,31 +213,31 @@ function RecordDetailPage() {
         {/* 사건 목록 섹션 */}
         {events.length > 0 && (
           <div className="events-section">
-            <h3 className="events-title">감지된 사건</h3>
             <div className="events-list">
-              {events.map((event) => {
-                const eventTime = getTimeDiffInSeconds(videoDetail.videoStartDateTime, event.startDateTime)
-                return (
-                  <button
-                    key={event.eventId}
-                    className="event-item"
-                    onClick={() => handleEventClick(event.eventId)}
-                  >
-                    <span
-                      className="event-item-badge"
-                      style={{ backgroundColor: getEventColor(event.category) }}
-                    >
-                      {categoryToLabel[event.category] || event.category}
-                    </span>
-                    <span className="event-item-time">
-                      {formatTimeMMSS(eventTime)}
-                    </span>
-                    <span className="event-item-arrow">
-                      <i className="fa-solid fa-chevron-right"></i>
-                    </span>
-                  </button>
-                )
-              })}
+              {events.map((event) => (
+                <button
+                  key={event.eventId}
+                  className="event-item"
+                  onClick={() => handleEventClick(event.eventId)}
+                >
+                  <span
+                    className="event-item-dot"
+                    style={{ backgroundColor: getEventColor(event.category) }}
+                  />
+                  <span className="event-item-date">
+                    {formatEventDate(event.startDateTime)}
+                  </span>
+                  <span className="event-item-time">
+                    {formatEventTimeRange(event.startDateTime, event.endDateTime)}
+                  </span>
+                  <span className="event-item-label">
+                    {categoryToLabel[event.category] || event.category}
+                  </span>
+                  <span className="event-item-arrow">
+                    <i className="fa-solid fa-chevron-right"></i>
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         )}
