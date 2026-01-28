@@ -11,8 +11,8 @@ class SessionAIState:
         self.session_id = session_id
         
         # AI 분석용 버퍼
-        self.frame_buffer = deque(maxlen=8)
-        self.bbox_buffer = deque(maxlen=8)
+        self.frame_buffer = deque(maxlen=150)
+        self.bbox_buffer = deque(maxlen=150)
         self.inference_history = deque(maxlen=10)
         
         # 상태 변수

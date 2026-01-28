@@ -93,12 +93,34 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     current_alert_url = None    # 이번 프래임에 생성된 알림 영상 URL
 
     if state.is_person_detected:
-        state.frame_buffer.append(image)
-        safe_bbox = bbox if bbox is not None else [0, 0, 0, 0]
+        # 원본이미지를 TSM 입력 사이즈(224x224)로 변환 
+        resized_frame = cv2.resize(image, (224, 224))
+        state.frame_buffer.append(resized_frame)
+        
+        # bbox도 비율 적용해야함.
+        h_orig, w_orig = image.shape[:2]
+
+        if bbox is not None:
+            # 비율 계산
+            scale_x = 224 / w_orig
+            scale_y = 224 / h_orig
+            # 좌표 변환
+            x1, y1, x2, y2 = bbox
+            safe_bbox = [int(x1*scale_x), int(y1*scale_y), int(x2*scale_x), int(y2*scale_y)]
+        else:
+            safe_bbox = [0, 0, 0, 0]
+
+        state.frame_buffer.append(resized_frame)
         state.bbox_buffer.append(safe_bbox)
 
-        if len(state.frame_buffer) == 8 and state.frame_cnt % 4 == 0:
-            result = GLOBAL_AI_SERVICE.predict_with_crop(list(state.frame_buffer), list(state.bbox_buffer))     # TSM 결과
+        if len(state.frame_buffer) == 8 and state.frame_cnt % 10 == 0:
+            # 인덱스 추출
+            indices = np.linspace(0, len(state.frame_buffer) - 1, 8, dtype=int)
+
+            input_frames = [state.frame_buffer[i] for i in indices]
+            input_bboxes = [state.bbox_buffer[i] for i in indices]
+
+            result = GLOBAL_AI_SERVICE.predict_with_crop(input_frames, input_bboxes)     # TSM 결과
 
             is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
             state.inference_history.append(1 if is_current_theft else 0)
@@ -107,7 +129,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             if is_current_theft:
                 state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
     else:
-        if state.frame_cnt % 4 == 0:
+        if state.frame_cnt % 10 == 0:
             state.inference_history.append(0)
 
 
