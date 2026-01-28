@@ -14,7 +14,7 @@ import com.ssafy.be.domain.event.dto.response.EventStatsResponse;
 import com.ssafy.be.domain.event.dto.response.MismatchResponse;
 import com.ssafy.be.domain.event.entity.AiDetectionItem;
 import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import com.ssafy.be.domain.event.exception.EventNotFoundException;
 import com.ssafy.be.domain.event.repository.AiDetectionRepository;
 import com.ssafy.be.domain.event.repository.EventRepository;
@@ -58,7 +58,7 @@ public class EventService {
     LocalDateTime startOfDay = today.atStartOfDay();
     LocalDateTime endOfDay = today.atTime(LocalTime.MAX);
 
-    EventCategory category = request.getType();
+    EventType category = request.getType();
 
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
@@ -96,14 +96,14 @@ public class EventService {
     List<Object[]> results = eventRepository.findStatsByStore(storeId);
 
     // 3. 결과를 Map으로 변환하여 처리하기 쉽게 만듦
-    Map<EventCategory, Long> statsMap = results.stream()
+    Map<EventType, Long> statsMap = results.stream()
         .collect(Collectors.toMap(
-            result -> (EventCategory) result[0],
+            result -> (EventType) result[0],
             result -> (Long) result[1]
         ));
 
     // 4. 모든 카테고리에 대해 데이터 생성 (0건인 항목 포함)
-    List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventCategory.values())
+    List<EventStatsResponse.CategoryStat> stats = Arrays.stream(EventType.values())
         .map(category -> new EventStatsResponse.CategoryStat(
             category.name(),
             statsMap.getOrDefault(category, 0L) // 없으면 0건
@@ -163,10 +163,10 @@ public class EventService {
   @Transactional
   public Long createTheftEvent(AiTheftEventRequest request) {
     Store store = findStoreBySession(request.getSessionId());
-    String aiMessage = generateAiMessage(EventCategory.THEFT, request.getAiScore());
+    String aiMessage = generateAiMessage(EventType.THEFT, request.getAiScore());
 
     Event event = Event.builder()
-        .category(EventCategory.THEFT)
+        .category(EventType.THEFT)
         .aiScore(request.getAiScore())
         .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
@@ -196,9 +196,9 @@ public class EventService {
     Store store = findStoreBySession(request.getSessionId());
 
     Event event = Event.builder()
-        .category(EventCategory.MISMATCH)
+        .category(EventType.MISMATCH)
         .aiScore(request.getAiScore())
-        .aiMessage(generateAiMessage(EventCategory.MISMATCH, request.getAiScore()))
+        .aiMessage(generateAiMessage(EventType.MISMATCH, request.getAiScore()))
         .startDateTime(request.getStartDateTime())
         .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
@@ -272,7 +272,7 @@ public class EventService {
     }
   }
 
-  private String generateAiMessage(EventCategory category, int aiScore) {
+  private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
       case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
       case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);

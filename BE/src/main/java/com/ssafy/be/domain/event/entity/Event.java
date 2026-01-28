@@ -3,7 +3,7 @@ package com.ssafy.be.domain.event.entity;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.entity.BaseEntity;
-import com.ssafy.be.global.common.enums.EventCategory;
+import com.ssafy.be.global.common.enums.EventType;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ public class Event extends BaseEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private EventCategory category;
+  private EventType category;
 
   @Column(nullable = false, length = 500)
   private String aiMessage;
