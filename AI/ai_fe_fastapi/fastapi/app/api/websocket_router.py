@@ -13,6 +13,7 @@ import os
 import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.services.frame_processor import process_frame, get_buffer_stats
+from app.core.util import base64_to_cv2
 
 
 
@@ -56,24 +57,6 @@ except Exception as e:
 
 
 
-# ====================================================
-# [Helper] 유틸리티 함수
-# ====================================================
-import base64
-
-
-def base64_to_cv2(base64_string: str) -> np.ndarray:
-    """Base64 문자열을 OpenCV 이미지로 변환"""
-    try:
-        if "," in base64_string:
-            base64_string = base64_string.split(",")[1]
-        image_bytes = base64.b64decode(base64_string)
-        np_array = np.frombuffer(image_bytes, np.uint8)
-        image = cv2.imdecode(np_array, cv2.IMREAD_COLOR)
-        return image
-    except Exception as e:
-        logger.error(f"이미지 디코딩 실패: {e}")
-        return None
 
 
 
@@ -264,6 +247,8 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 # AI 파이프라인 실행(비동기 래핑), gpu 사용해야함.
                 loop = asyncio.get_event_loop()
                 ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
+
+                print(f"[AI Result] {ai_result}")
 
                 # 결과 전송
                 response = {
