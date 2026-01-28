@@ -54,6 +54,8 @@ public class SecurityConfig {
                 "/ws/**", "/api/ws/**",
                 "/ws-stomp/**", "/api/ws-stomp/**",
                 "/sessions/**", "/api/sessions/**",
+                "/calls/request", "/api/calls/request",
+                "/calls/end", "/api/calls/end",
                 "/kiosk/**", "/api/kiosk/**").permitAll()
             .anyRequest().authenticated()
         )

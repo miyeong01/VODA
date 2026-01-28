@@ -1,10 +1,10 @@
 import './CallControls.css';
-import useCallStore from '@/features/voice-call/model/useCallStore';
+import { useBidirectionalStore } from '@/features/voice-call';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
 
-function CallControls({ eventId, onEndCall, onVideoClick }) {
-  // 전역 상태에서 마이크 음소거 상태 가져오기
-  const isMuted = useCallStore((state) => state.isMuted);
+function CallControls({ eventId, onVideoClick }) {
+  // 양방향 통화 상태에서 마이크 음소거 상태 가져오기
+  const isMuted = useBidirectionalStore((state) => state.isMuted);
 
   // 양방향 통화 훅
   const { toggleMute, disconnect } = useBidirectionalCall();
@@ -16,7 +16,7 @@ function CallControls({ eventId, onEndCall, onVideoClick }) {
   const handleEndCall = async () => {
     try {
       await disconnect();
-      onEndCall?.();
+      console.log('[CallControls] 통화 종료 완료');
     } catch (error) {
       console.error('[CallControls] 통화 종료 실패:', error);
     }

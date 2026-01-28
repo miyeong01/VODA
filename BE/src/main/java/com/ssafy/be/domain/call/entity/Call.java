@@ -47,19 +47,13 @@ public class Call extends BaseEntity {
   @Column(nullable = false)
   private String sessionId;
 
+  @Builder.Default
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
-  private CallStatus status;
+  private CallStatus status = CallStatus.WAITING;
 
   private LocalDateTime connectedAt;  // 통화 시작 시간
   private LocalDateTime endedAt;      // 통화 종료/거절 시간
-
-  @Builder
-  public Call(Store store, String sessionId) {
-    this.store = store;
-    this.sessionId = sessionId;
-    this.status = CallStatus.WAITING; // 생성 시 무조건 대기 상태
-  }
 
   /**
    * 비즈니스 로직 메서드

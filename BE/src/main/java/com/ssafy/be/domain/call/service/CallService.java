@@ -14,6 +14,7 @@ import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.global.common.enums.CallStatus;
 import com.ssafy.be.global.common.enums.CallType;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -144,13 +145,12 @@ public class CallService {
 
   // 5. 현재 상태 조회 (새로고침 대응)
   @Transactional(readOnly = true)
-  public CallResponse getCurrentCallStatus(Long storeId)  {
+  public Optional<CallResponse> getCurrentCallStatus(Long storeId)  {
     return callRepository.findFirstByStore_StoreIdAndStatusInOrderByCreatedAtDesc(
             storeId,
             List.of(CallStatus.WAITING, CallStatus.ACTIVE)
         )
-        .map(CallResponse::of)
-        .orElse(null);
+        .map(CallResponse::of);
   }
 
   // 통화 ID로 조회 (없으면 404 예외)
@@ -161,13 +161,11 @@ public class CallService {
 
   // 중복 요청 방지 로직 (있으면 409 예외)
   private void checkExistingCall(Long storeId) {
-    boolean isBusy = callRepository.findFirstByStore_StoreIdAndStatusInOrderByCreatedAtDesc(
+    callRepository.findFirstByStore_StoreIdAndStatusInOrderByCreatedAtDesc(
         storeId,
         List.of(CallStatus.WAITING, CallStatus.ACTIVE)
-    ).isPresent();
-
-    if (isBusy) {
+    ).ifPresent(c -> {
       throw new CallAlreadyExistsException();
-    }
+    });
   }
 }
