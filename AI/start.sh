@@ -23,5 +23,6 @@ echo "✅ SSH Service started"
 # 3. FastAPI 서버 실행 (메인 프로세스)
 # -------------------------------------------------------
 echo "🚀 Starting FastAPI Server..."
-# exec를 사용해야 프로세스 신호를 제대로 받습니다.
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# [핵심 수정] main.py가 루트에 있으므로 'main:app'으로 실행합니다.
+exec uvicorn main:app --host 0.0.0.0 --port 8000

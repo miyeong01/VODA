@@ -25,10 +25,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Seoul
 
 # 1. Timezone 및 시스템 패키지 설치
+# [수정] libglib2.0-0 추가 (OpenCV 에러 방지용 필수 패키지)
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 RUN apt-get update && \
     apt-get install -y -q --no-install-recommends \
-    gnupg curl wget unzip libgl1-mesa-glx tzdata openssh-server && \
+    gnupg curl wget unzip libgl1-mesa-glx libglib2.0-0 tzdata openssh-server && \
     wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - && \
     sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list' && \
     apt-get update && \
@@ -46,14 +47,12 @@ WORKDIR /app
 COPY ai_fe_fastapi/fastapi/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 4. 소스 코드 복사 (경로 수정됨!)
-# [기존] COPY ai_fe_fastapi/fastapi .
-# [수정] 소스를 /app/app 폴더 안으로 넣습니다. 그래야 'app.main' import가 가능합니다.
-COPY ai_fe_fastapi/fastapi /app/app
+# 4. 소스 코드 복사 (루트에 풀기)
+COPY ai_fe_fastapi/fastapi /app
 
 # AI 모델 및 정적 파일 복사
 COPY ai_model_test /app/ai_model_test
-COPY --from=builder /app/fe/build /app/app/static
+COPY --from=builder /app/fe/build /app/static
 
 # 5. start.sh 복사 및 윈도우 줄바꿈 제거
 COPY start.sh /start.sh
