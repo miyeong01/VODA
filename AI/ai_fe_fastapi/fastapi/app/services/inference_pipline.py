@@ -4,11 +4,13 @@ import cv2
 import sys
 import logging
 import time
+import asyncio  # [NEW] 비동기 API 호출용
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from app.services.ai_service import TheftDetectionService
 from app.services.session_manager import SessionAIState
+from app.services.backend_api import notify_video_start  # [NEW] Backend API
 
 
 
@@ -95,6 +97,23 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
         if not state.full_recorder.is_recording:
             state.full_recorder.start_recording(width=w_orig, height=h_orig, fps=measured_fps)
+            
+            # ==========================================
+            # [NEW] Backend API: 영상 시작 알림
+            # ==========================================
+            try:
+                video_id = asyncio.run(notify_video_start(
+                    session_id=state.session_id,
+                    camera_role=state.camera_role
+                ))
+                
+                if video_id:
+                    state.current_video_id = video_id
+                    logger.info(f"✅ [CACHE] videoId={video_id} cached for session={state.session_id}")
+                else:
+                    logger.warning(f"⚠️ [API] Failed to get videoId for session={state.session_id}")
+            except Exception as e:
+                logger.error(f"❌ [API] notify_video_start failed: {e}")
 
     else:
         valid_bbox = None
@@ -184,7 +203,11 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
                 
                 # [Trigger Alert] ★ 중요: 클립 영상 생성
-                clip_path = state.clip_recorder.trigger_alert(state.session_id, event_type="theft")
+                clip_path = state.clip_recorder.trigger_alert(
+                    state.session_id, 
+                    event_type="theft",
+                    state=state  # [NEW] state 전달
+                )
                 if clip_path:
                     # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
                     current_alert_url = os.path.basename(clip_path)

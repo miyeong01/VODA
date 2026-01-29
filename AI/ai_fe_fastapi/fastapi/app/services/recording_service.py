@@ -3,11 +3,13 @@ import os
 import json
 import threading
 import time
+import asyncio  # [NEW] 비동기 API 호출용
 from datetime import datetime
 from collections import deque
 
 # S3 업로드 및 백엔드 API 연동
 from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
+from app.services.backend_api import notify_theft_event  # [NEW] Backend API
 
 class FullSessionRecorder:
     """
@@ -135,13 +137,49 @@ class RealTimeClipRecorder:
         """메모리 버퍼 갱신 (가장 오래된 프레임 자동 삭제됨)"""
         self.buffer.append(frame)
 
-    def trigger_alert(self, session_id, event_type="theft"):
-        """현재 버퍼 내용을 파일로 저장"""
+    def trigger_alert(self, session_id, event_type="theft", state=None):
+        """
+        현재 버퍼 내용을 파일로 저장
+        
+        Args:
+            session_id: 세션 ID
+            event_type: 이벤트 타입
+            state: SessionAIState 객체 (videoId 조회용)
+        """
         now = time.time()
         if now - self.last_alert_time < self.COOLDOWN:
             return None # 쿨다운 중
 
         self.last_alert_time = now
+        
+        # ==========================================
+        # [NEW] Backend API: 절도 이벤트 알림
+        # ==========================================
+        if state and state.current_video_id:
+            try:
+                # AI 점수 계산 (inference_history에서 추출 또는 기본값)
+                if hasattr(state, 'inference_history') and len(state.inference_history) > 0:
+                    confidence = sum(state.inference_history) / len(state.inference_history)
+                    ai_score = int(confidence * 100)
+                else:
+                    ai_score = 80  # 기본값
+                
+                event_id = asyncio.run(notify_theft_event(
+                    video_id=state.current_video_id,
+                    session_id=session_id,
+                    camera_role=state.camera_role,
+                    ai_score=ai_score
+                ))
+                
+                if event_id:
+                    state.current_theft_event_id = event_id
+                    print(f"✅ [CACHE] eventId={event_id} cached")
+                else:
+                    print(f"⚠️ [API] Failed to get eventId")
+            except Exception as e:
+                print(f"❌ [API] notify_theft_event failed: {e}")
+        elif state:
+            print(f"⚠️ [API] videoId not found in state, skipping theft event notification")
         
         # 파일명 생성
         ts = datetime.now().strftime("%H%M%S")
