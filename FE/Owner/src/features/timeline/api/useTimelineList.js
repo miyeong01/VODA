@@ -13,10 +13,7 @@ export const useTimelineList = (storeId, { type, size = TIMELINE_PAGE_SIZE } = {
       }),
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNext) return undefined
-      const events = lastPage.events
-      if (events.length === 0) return undefined
-      return events[events.length - 1].eventId
+      return lastPage.hasNext ? lastPage.nextCursor : undefined
     },
     enabled: !!storeId,
   })
