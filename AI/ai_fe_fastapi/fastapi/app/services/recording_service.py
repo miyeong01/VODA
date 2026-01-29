@@ -6,6 +6,9 @@ import time
 from datetime import datetime
 from collections import deque
 
+# S3 업로드 및 백엔드 API 연동
+from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
+
 class FullSessionRecorder:
     """
     [Main Track] 세션 전체(입장~퇴장)를 녹화하고, 메타데이터(JSON)를 생성합니다.
@@ -29,8 +32,9 @@ class FullSessionRecorder:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
-        # 코덱 설정 (mp4v 또는 avc1)
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        # 코덱 설정 (H.264 - 웹 브라우저 호환)
+        # 'avc1' 또는 'H264' - 웹에서 재생 가능한 코덱
+        fourcc = cv2.VideoWriter_fourcc(*'avc1')
         self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
         
         self.is_recording = True
@@ -83,8 +87,11 @@ class FullSessionRecorder:
             
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
-        # [TODO] 여기서 비동기 S3 업로드 함수 호출 (self.video_path, json_path)
-        # threading.Thread(target=upload_to_s3, args=(self.video_path,)).start()
+        # S3 업로드 + 백엔드 API 호출 (비동기)
+        threading.Thread(
+            target=upload_full_session_async,
+            args=(self.video_path, json_path, self.session_id)
+        ).start()
 
         return self.video_path, json_path
 
@@ -129,16 +136,17 @@ class RealTimeClipRecorder:
         
         threading.Thread(
             target=self._save_task,
-            args=(filepath, frames_snapshot)
+            args=(filepath, frames_snapshot, session_id)  # session_id 전달
         ).start()
         
         return filepath
 
-    def _save_task(self, filepath, frames):
+    def _save_task(self, filepath, frames, session_id):
         if not frames: return
         
         h, w = frames[0].shape[:2]
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        # H.264 코덱 사용 (웹 브라우저 호환)
+        fourcc = cv2.VideoWriter_fourcc(*'avc1')
         out = cv2.VideoWriter(filepath, fourcc, self.fps, (w, h))
         
         for f in frames:
@@ -147,4 +155,8 @@ class RealTimeClipRecorder:
         
         print(f"🚨 [Clip] 긴급 알림 영상 생성: {filepath}")
         
-        # [TODO] S3 업로드 및 Push 알림 발송
+        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
+        threading.Thread(
+            target=upload_clip_with_thumbnail_and_notify,
+            args=(filepath, session_id)
+        ).start()
