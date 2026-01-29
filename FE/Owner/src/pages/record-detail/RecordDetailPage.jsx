@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Header } from '@/widgets/header'
 import { Sidebar } from '@/widgets/sidebar'
@@ -74,6 +74,7 @@ function RecordDetailPage() {
   const { videoId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const videoPlayerRef = useRef(null)
 
   // RecordsPage에서 전달받은 record 데이터 (state로 전달)
   const stateRecord = location.state?.record
@@ -116,6 +117,13 @@ function RecordDetailPage() {
   // 사건 상세보기로 이동
   const handleEventClick = (eventId) => {
     navigate(`/video-viewer/${eventId}`)
+  }
+
+  // 해당 이벤트 시점으로 영상 이동
+  const handleSeekToEvent = (event) => {
+    if (!videoPlayerRef.current || !videoDetail?.videoStartDateTime) return
+    const timeInSeconds = getTimeDiffInSeconds(videoDetail.videoStartDateTime, event.startDateTime)
+    videoPlayerRef.current.seekTo(timeInSeconds)
   }
 
   // 로딩 중
@@ -197,6 +205,7 @@ function RecordDetailPage() {
         <div className="video-section">
           <div className="video-container">
             <VideoPlayer
+              ref={videoPlayerRef}
               src={videoUrl}
               timePoints={timePoints}
             />
@@ -215,28 +224,36 @@ function RecordDetailPage() {
           <div className="events-section">
             <div className="events-list">
               {events.map((event) => (
-                <button
-                  key={event.eventId}
-                  className="event-item"
-                  onClick={() => handleEventClick(event.eventId)}
-                >
-                  <span
-                    className="event-item-dot"
-                    style={{ backgroundColor: getEventColor(event.category) }}
-                  />
-                  <span className="event-item-date">
-                    {formatEventDate(event.startDateTime)}
-                  </span>
-                  <span className="event-item-time">
-                    {formatEventTimeRange(event.startDateTime, event.endDateTime)}
-                  </span>
-                  <span className="event-item-label">
-                    {categoryToLabel[event.category] || event.category}
-                  </span>
-                  <span className="event-item-arrow">
-                    <i className="fa-solid fa-chevron-right"></i>
-                  </span>
-                </button>
+                <div key={event.eventId} className="event-row">
+                  <button
+                    className="event-seek-btn"
+                    onClick={() => handleSeekToEvent(event)}
+                    title="해당 시점으로 이동"
+                  >
+                    <i className="fa-solid fa-play"></i>
+                  </button>
+                  <button
+                    className="event-item"
+                    onClick={() => handleEventClick(event.eventId)}
+                  >
+                    <span
+                      className="event-item-dot"
+                      style={{ backgroundColor: getEventColor(event.category) }}
+                    />
+                    <span className="event-item-date">
+                      {formatEventDate(event.startDateTime)}
+                    </span>
+                    <span className="event-item-time">
+                      {formatEventTimeRange(event.startDateTime, event.endDateTime)}
+                    </span>
+                    <span className="event-item-label">
+                      {categoryToLabel[event.category] || event.category}
+                    </span>
+                    <span className="event-item-arrow">
+                      <i className="fa-solid fa-chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
               ))}
             </div>
           </div>
