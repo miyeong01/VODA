@@ -32,6 +32,9 @@ public class AnalysisSession {
   @Column(columnDefinition = "TEXT")
   private String mismatchResult;
 
+  @Column(length = 1023)
+  private String thumbnailUrl;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private AnalysisStatus status;
@@ -80,5 +83,18 @@ public class AnalysisSession {
     this.customerItems = customerItems;
     this.mismatchResult = mismatchResult;
     this.status = AnalysisStatus.PAYMENT_CHECKED;
+  }
+
+  public void updateAiDetection(String aiDetectedItems, String thumbnailUrl) {
+    this.aiDetectedItems = aiDetectedItems;
+    this.thumbnailUrl = thumbnailUrl;
+  }
+
+  public void updateCustomerItems(String customerItems) {
+    this.customerItems = customerItems;
+  }
+
+  public void saveMismatchResult(String mismatchResult) {
+    this.mismatchResult = mismatchResult;
   }
 }

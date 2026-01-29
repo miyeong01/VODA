@@ -4,6 +4,7 @@ import { create } from 'zustand';
  * 양방향 통화 상태 관리 (Zustand)
  */
 const useBidirectionalStore = create((set) => ({
+  callId: null,          // 통화 ID (백엔드 API용)
   session: null,
   publisher: null,       // 내 음성 송출
   subscriber: null,      // 상대방 음성 수신
@@ -13,6 +14,7 @@ const useBidirectionalStore = create((set) => ({
   isRemoteMuted: false,  // 상대방 소리 음소거
   volume: 1.0,
 
+  setCallId: (callId) => set({ callId }),
   setSession: (session) => set({ session }),
   setPublisher: (publisher) => set({ publisher }),
   setSubscriber: (subscriber) => set({ subscriber }),

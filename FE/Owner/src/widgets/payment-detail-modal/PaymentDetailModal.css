@@ -1,0 +1,161 @@
+/* 모달 오버레이 - 화면 중앙 */
+.payment-detail-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.payment-detail-modal {
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 28px;
+  width: 90%;
+  max-width: 520px;
+}
+
+/* 경고 메시지 */
+.payment-detail-warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background-color: #ececec;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.payment-detail-warning i {
+  color: #E02833;
+  font-size: 18px;
+}
+
+.payment-detail-warning span {
+  color: #555;
+  font-size: 14px;
+}
+
+/* 불일치 섹션 */
+.payment-detail-mismatch-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.payment-detail-mismatch-badge {
+  padding: 8px 30px;
+  background-color: #E02833;
+  color: #fff;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 테이블 */
+.payment-detail-table-container {
+  background-color: #fff;
+  border: 1px solid #E5E7EB;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.payment-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.payment-detail-table thead tr {
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.payment-detail-table th {
+  padding: 14px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  text-align: center;
+}
+
+.payment-detail-table th.th-image,
+.payment-detail-table th.th-name {
+  text-align: left;
+}
+
+.payment-detail-table td {
+  padding: 12px;
+  font-size: 14px;
+  color: #333;
+  text-align: center;
+  border-bottom: 1px solid #F3F4F6;
+}
+
+.payment-detail-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.item-image-cell {
+  width: 60px;
+}
+
+.item-image-placeholder {
+  width: 48px;
+  height: 48px;
+  background-color: #D1D5DB;
+  border-radius: 8px;
+}
+
+.item-name {
+  text-align: left !important;
+  font-weight: 500;
+}
+
+.mismatch-text {
+  color: #EF4444 !important;
+  font-weight: 600 !important;
+}
+
+/* 안내 문구 */
+.payment-detail-notice {
+  text-align: center;
+  color: #666;
+  font-size: 14px;
+  margin: 0 0 20px 0;
+}
+
+/* 확인 버튼 */
+.payment-detail-confirm-btn {
+  width: 100%;
+  padding: 16px;
+  background-color: #5e60df;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.payment-detail-confirm-btn:hover {
+  background-color: #5558E3;
+}
+
+.payment-detail-loading,
+.payment-detail-error {
+  padding: 40px;
+  text-align: center;
+  color: #666;
+}
+
+.payment-detail-error {
+  color: #EF4444;
+}

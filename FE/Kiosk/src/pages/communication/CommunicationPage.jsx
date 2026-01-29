@@ -1,15 +1,35 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
+import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import styles from './CommunicationPage.module.css';
 
 export function CommunicationPage() {
   const navigate = useNavigate();
+  const { disconnect } = useBidirectionalCall();
   const [showToast, setShowToast] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const waveHeights = useMemo(
     () => [...Array(40)].map(() => 20 + Math.random() * 60),
     []
   );
+
+  // 상대방이 통화 종료했을 때 처리
+  const handleRemoteCallEnded = async (notification) => {
+    console.log('[CommunicationPage] 상대방이 통화 종료:', notification);
+    try {
+      // 백엔드 API 호출 생략 (skipApiCall = true)
+      await disconnect(true);
+      console.log('[CommunicationPage] WebRTC 연결 해제 완료, 홈으로 이동');
+      navigate('/');
+    } catch (error) {
+      console.error('[CommunicationPage] 통화 종료 처리 실패:', error);
+      navigate('/');
+    }
+  };
+
+  // WebSocket 연결 (통화 중에도 유지)
+  useKioskWebSocket(null, null, handleRemoteCallEnded);
 
   // 토스트 메시지 자동 숨김 (3초 후)
   useEffect(() => {
@@ -43,8 +63,17 @@ export function CommunicationPage() {
   };
 
   // 종료 버튼 클릭 핸들러
-  const handleEndCall = () => {
-    navigate('/');
+  const handleEndCall = async () => {
+    try {
+      console.log('[CommunicationPage] 통화 종료 시작');
+      await disconnect();
+      console.log('[CommunicationPage] 통화 종료 완료, 홈으로 이동');
+      navigate('/');
+    } catch (error) {
+      console.error('[CommunicationPage] 통화 종료 실패:', error);
+      // 에러가 발생해도 홈으로 이동
+      navigate('/');
+    }
   };
 
   return (

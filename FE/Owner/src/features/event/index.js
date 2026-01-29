@@ -1,5 +1,5 @@
 // API & Hooks
-export { getEventDetail, getEventStats, getEventList } from './api'
+export { getEventDetail, getEventStats, getEventList, getMismatchDetail } from './api'
 export { useEventDetail } from './api'
 export { useEventStats } from './api'
 export { useEventList } from './api'

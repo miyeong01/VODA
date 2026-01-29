@@ -1,0 +1,77 @@
+# ====================================================
+# [Class] 세션별 상태 관리 (SessionAIState)
+# ====================================================
+import os
+from collections import deque
+from app.services.recording_service import FullSessionRecorder, RealTimeClipRecorder
+
+# 1. 개별 세션 상태 클래스 (기존과 동일)
+class SessionAIState:
+    def __init__(self, session_id: str):
+        self.session_id = session_id
+        
+        # AI 분석용 버퍼
+        self.frame_buffer = deque(maxlen=8)
+        self.bbox_buffer = deque(maxlen=8)
+        self.inference_history = deque(maxlen=10)
+        
+        # 상태 변수
+        self.frame_cnt = 0
+        self.person_patience = 0
+        self.MAX_PATIENCE = 30 
+        self.is_person_detected = False
+        self.THEFT_THRESHOLD = 0.6
+        self.current_status = "Initializing"
+        self.is_theft = False
+        
+        # ==========================================
+        # [녹화 시스템] Dual Recorder 초기화
+        # ==========================================
+        # 1. 아카이빙용 (입장~퇴장 풀녹화)
+        self.full_recorder = FullSessionRecorder(session_id)
+        
+        # 2. 알림용 (최근 10초 버퍼링)
+        self.clip_recorder = RealTimeClipRecorder(buffer_seconds=10)
+
+# 2. 전체 세션 관리자 (Manager)
+class SessionManager:
+    def __init__(self):
+        # Key: client_id (int), Value: SessionAIState
+        self._active_sessions: dict[int, SessionAIState] = {}
+
+    def add_session(self, client_id: int) -> SessionAIState:
+        """새로운 세션을 생성하고 저장소에 등록"""
+        # 초기 session_id는 임시로 부여, 이후 프레임 수신 시 업데이트 가능
+        state = SessionAIState(session_id=f"temp_{client_id}")
+        self._active_sessions[client_id] = state
+        return state
+
+    def remove_session(self, client_id: int):
+        """세션 종료 및 정리"""
+        if client_id in self._active_sessions:
+            del self._active_sessions[client_id]
+
+    def get_session(self, client_id: int) -> SessionAIState:
+        """특정 클라이언트의 상태 조회"""
+        return self._active_sessions.get(client_id)
+
+    def get_all_session_stats(self) -> list:
+        """모니터링용: 모든 세션의 요약 정보 반환"""
+        stats = []
+        for cid, state in self._active_sessions.items():
+            stats.append({
+                "client_id": cid,
+                "session_id": state.session_id,
+                "buffer_size": len(state.frame_buffer),
+                "status": state.current_status,
+                "is_theft": state.is_theft,
+                "person_detected": state.is_person_detected
+            })
+        return stats
+
+    def get_active_count(self) -> int:
+        return len(self._active_sessions)
+
+# 3. 싱글톤 인스턴스 생성
+# (다른 파일에서는 이 변수를 import해서 사용)
+session_manager = SessionManager()
