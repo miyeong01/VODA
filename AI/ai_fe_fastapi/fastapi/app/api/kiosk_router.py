@@ -124,3 +124,69 @@ async def analyze_products(request: KioskAnalyzeRequest):
         # 에러 발생 시 빈 리스트 반환 (BE는 빈 리스트도 정상 처리)
         return KioskAnalyzeResponse(items=[])
 
+
+class VideoRecordRequest(BaseModel):
+    """
+    녹화 제어 요청 모델
+    
+    BE AiVideoRecordRequest와 동일한 스펙:
+    - sessionId: 세션 ID
+    - cameraRoles: 카메라 역할 리스트 ["KIOSK", "MAIN_HALL"]
+    - action: 명령어 ("STOP")
+    """
+    sessionId: str
+    cameraRoles: List[str]
+    action: str
+
+
+@router.post("/video/record", status_code=204)
+async def control_video_recording(request: VideoRecordRequest):
+    """
+    녹화 중단 API
+    
+    BE에서 호출하는 엔드포인트입니다.
+    
+    Request Body:
+    ```json
+    {
+        "sessionId": "store_105",
+        "cameraRoles": ["KIOSK", "MAIN_HALL"],
+        "action": "STOP"
+    }
+    ```
+    
+    Flow:
+    1. 녹화 중단 명령 수신
+    2. FullSessionRecorder.stop_recording() 호출
+    3. S3 업로드 (recording_service에서 자동 처리)
+    4. BE 콜백 전송 (영상 URL 전달)
+    
+    Response: 204 No Content
+    """
+    from app.services.session_manager import session_manager
+    
+    logger.info(f"[API] 녹화 제어 요청: sessionId={request.sessionId}, action={request.action}")
+    
+    if request.action != "STOP":
+        logger.warning(f"[API] 지원하지 않는 action: {request.action}")
+        return
+    
+    try:
+        # 세션에서 recorder 가져오기
+        ai_state = session_manager.get_or_create_session(request.sessionId)
+        
+        if ai_state.recorder and ai_state.recorder.is_recording:
+            # 녹화 중단 (S3 업로드는 stop_recording 내부에서 자동 처리)
+            video_path, json_path = ai_state.recorder.stop_recording()
+            logger.info(f"[API] 녹화 종료 완료: {video_path}")
+        else:
+            logger.warning(f"[API] 녹화 중이 아닙니다: {request.sessionId}")
+        
+        # 204 No Content 반환
+        return
+        
+    except Exception as e:
+        logger.error(f"[API] 녹화 중단 실패: {e}", exc_info=True)
+        # 에러가 발생해도 204 반환 (BE는 응답을 기대하지 않음)
+        return
+

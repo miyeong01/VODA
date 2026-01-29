@@ -41,11 +41,11 @@ public class AiAnalysisService {
 		// 2. Request Body 생성
 		// Store에서 sessionId를 꺼내고, Camera 리스트에서 Role 이름만 추출합니다.
 		AiAnalysisStartRequest requestDto = AiAnalysisStartRequest.builder()
-			.sessionId(store.getSessionId()) // [질문하신 부분] 여기서 꺼냅니다!
-			.cameras(cameras.stream()
-				.map(camera -> camera.getRole().name()) // "KIOSK", "MAIN_HALL"
-				.collect(Collectors.toList()))
-			.build();
+				.sessionId(store.getSessionId()) // [질문하신 부분] 여기서 꺼냅니다!
+				.cameras(cameras.stream()
+						.map(camera -> camera.getRole().name()) // "KIOSK", "MAIN_HALL"
+						.collect(Collectors.toList()))
+				.build();
 
 		// 3. Header 설정
 		HttpHeaders headers = new HttpHeaders();
@@ -75,14 +75,13 @@ public class AiAnalysisService {
 		String apiUrl = aiServerUrl + "/kiosk/analyze";
 
 		List<String> cameraRoles = Arrays.asList(
-			CameraRole.KIOSK.name(),
-			CameraRole.MAIN_HALL.name()
-		);
+				CameraRole.KIOSK.name(),
+				CameraRole.MAIN_HALL.name());
 
 		AiProductAnalysisRequest requestDto = AiProductAnalysisRequest.builder()
-			.sessionId(sessionId)
-			.cameraRoles(cameraRoles)
-			.build();
+				.sessionId(sessionId)
+				.cameraRoles(cameraRoles)
+				.build();
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
@@ -91,7 +90,7 @@ public class AiAnalysisService {
 		try {
 			log.info("AI 서버로 상품 분석 및 녹화 시작 요청: sessionId={}, cameras={}", sessionId, cameraRoles);
 			AiProductAnalysisResponse response = restTemplate.postForObject(
-				apiUrl, requestEntity, AiProductAnalysisResponse.class);
+					apiUrl, requestEntity, AiProductAnalysisResponse.class);
 			log.info("AI 상품 분석 및 녹화 시작 완료: items={}", response != null ? response.getItems().size() : 0);
 			return response;
 		} catch (Exception e) {
@@ -106,25 +105,24 @@ public class AiAnalysisService {
 	 * /ai/events/mismatch/end 콜백으로 전달합니다.
 	 */
 	public void stopVideoRecording(String sessionId) {
-//		String apiUrl = aiServerUrl + "/video/record";
-//
-//		List<String> cameraRoles = Arrays.asList(
-//			CameraRole.KIOSK.name(),
-//			CameraRole.MAIN_HALL.name()
-//		);
-//
-//		AiVideoRecordRequest requestDto = AiVideoRecordRequest.stop(sessionId, cameraRoles);
-//
-//		HttpHeaders headers = new HttpHeaders();
-//		headers.setContentType(MediaType.APPLICATION_JSON);
-//		HttpEntity<AiVideoRecordRequest> requestEntity = new HttpEntity<>(requestDto, headers);
-//
-//		try {
-//			log.info("AI 서버로 영상 녹화 종료 요청: sessionId={}, cameras={}", sessionId, cameraRoles);
-//			restTemplate.postForObject(apiUrl, requestEntity, String.class);
-//			log.info("영상 녹화 종료 명령 전송 완료");
-//		} catch (Exception e) {
-//			log.error("영상 녹화 종료 요청 실패: {}", e.getMessage());
-//		}
+		String apiUrl = aiServerUrl + "/video/record";
+
+		List<String> cameraRoles = Arrays.asList(
+				CameraRole.KIOSK.name(),
+				CameraRole.MAIN_HALL.name());
+
+		AiVideoRecordRequest requestDto = AiVideoRecordRequest.stop(sessionId, cameraRoles);
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		HttpEntity<AiVideoRecordRequest> requestEntity = new HttpEntity<>(requestDto, headers);
+
+		try {
+			log.info("AI 서버로 영상 녹화 종료 요청: sessionId={}, cameras={}", sessionId, cameraRoles);
+			restTemplate.postForObject(apiUrl, requestEntity, Void.class);
+			log.info("영상 녹화 종료 명령 전송 완료");
+		} catch (Exception e) {
+			log.error("영상 녹화 종료 요청 실패: {}", e.getMessage());
+		}
 	}
 }
