@@ -27,7 +27,7 @@ public class VideoController {
   private final VideoService videoService;
 
   /**
-   * 영상 기록 목록 조회 API
+   *  영상 기록 목록 조회 API
    */
   @GetMapping("/stores/{storeId}")
   public ResTemplate<VideoListResponse> getVideoRecords(

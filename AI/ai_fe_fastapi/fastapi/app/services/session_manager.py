@@ -11,9 +11,9 @@ class SessionAIState:
         self.session_id = session_id
         
         # AI 분석용 버퍼
-        self.frame_buffer = deque(maxlen=8)
-        self.bbox_buffer = deque(maxlen=8)
-        self.inference_history = deque(maxlen=10)
+        self.frame_buffer = deque(maxlen=150)
+        self.bbox_buffer = deque(maxlen=150)
+        self.inference_history = deque(maxlen=20)
         
         # 상태 변수
         self.frame_cnt = 0
@@ -23,6 +23,10 @@ class SessionAIState:
         self.THEFT_THRESHOLD = 0.6
         self.current_status = "Initializing"
         self.is_theft = False
+        
+        # FPS 측정용 (실시간 계산)
+        self.last_frame_time = None  # 마지막 프레임 수신 시각
+        self.fps_samples = deque(maxlen=30)  # 최근 30개 프레임 기준 FPS 계산
         
         # ==========================================
         # [녹화 시스템] Dual Recorder 초기화

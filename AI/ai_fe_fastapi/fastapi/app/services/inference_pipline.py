@@ -3,6 +3,7 @@ import numpy as np
 import cv2
 import sys
 import logging
+import time
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -41,6 +42,23 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     if GLOBAL_AI_SERVICE is None:
         return {"status": "Error", "message": "AI Model not loaded"}
 
+    # ---------------------------------------------------------
+    # [Step] 실시간 FPS 측정 (배속 문제 해결)
+    # ---------------------------------------------------------
+    current_time = time.time()
+    if state.last_frame_time is not None:
+        frame_interval = current_time - state.last_frame_time
+        if frame_interval > 0:
+            instant_fps = 1.0 / frame_interval
+            state.fps_samples.append(instant_fps)
+    
+    state.last_frame_time = current_time
+    
+    # 평균 FPS 계산 (최근 30개 샘플 기준)
+    if len(state.fps_samples) > 0:
+        measured_fps = sum(state.fps_samples) / len(state.fps_samples)
+    else:
+        measured_fps = 30.0  # 기본값 (첫 프레임)
 
     # 프레임 정보 추출
     h, w = image.shape[:2]
@@ -62,15 +80,25 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     # ---------------------------------------------------------
     bbox = GLOBAL_AI_SERVICE.detect_person(image)
 
+    h_orig, w_orig = image.shape[:2]
     if bbox is not None:
+        x1, y1, x2, y2 = bbox
+        x1 = max(0, min(x1, w_orig))
+        y1 = max(0, min(y1, h_orig))
+        x2 = max(0, min(x2, w_orig))
+        y2 = max(0, min(y2, h_orig))
+        valid_bbox = [x1, y1, x2, y2]
+
         state.person_patience = state.MAX_PATIENCE
         state.is_person_detected = True
 
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
         if not state.full_recorder.is_recording:
-            state.full_recorder.start_recording(width=w, height=h)
+            state.full_recorder.start_recording(width=w_orig, height=h_orig, fps=measured_fps)
 
     else:
+        valid_bbox = None
+
         # 사람이 안보이는 경우
         if state.person_patience > 0:
             state.person_patience -= 1 
@@ -86,34 +114,68 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 state.frame_buffer.clear()
                 state.inference_history.clear()
 
-            
-    # ---------------------------------------------------------
-    # [Step] AI 버퍼링 및 TSM 추론(사람이 있을때만)
-    # ---------------------------------------------------------
-    current_alert_url = None    # 이번 프래임에 생성된 알림 영상 URL
 
+    # ---------------------------------------------------------
+    # [Step] 전처리(Crop & Resize) 후 버퍼링
+    # ---------------------------------------------------------
     if state.is_person_detected:
-        state.frame_buffer.append(image)
-        safe_bbox = bbox if bbox is not None else [0, 0, 0, 0]
-        state.bbox_buffer.append(safe_bbox)
+        # 1. Crop 수행
+        if valid_bbox is not None:
+            x1, y1, x2, y2 = valid_bbox
+            # 박스 크기가 유효한 경우에만 자름
+            if x2 > x1 and y2 > y1:
+                crop_img = image[y1:y2, x1:x2]
+            else:
+                crop_img = image # 예외 시 원본 사용
+        else:
+            # YOLO가 놓쳤지만 patience로 버티는 중 -> 원본 전체 사용 (혹은 이전 bbox 사용 가능)
+            crop_img = state.frame_buffer[-1] if len(state.frame_buffer) > 0 else image 
 
-        if len(state.frame_buffer) == 8 and state.frame_cnt % 4 == 0:
-            result = GLOBAL_AI_SERVICE.predict_with_crop(list(state.frame_buffer), list(state.bbox_buffer))     # TSM 결과
+        # 2. Resize (224x224) - 모델 입력 규격에 맞춤
+        # 여기서 줄여서 버퍼에 넣으므로 메모리 효율 + 학습 데이터 정합성 확보
+        final_input = cv2.resize(crop_img, (224, 224))
+        
+        state.frame_buffer.append(final_input)
+        
+        # 참고: 이제 버퍼에 이미 Crop된 이미지가 있으므로 bbox_buffer는 추론 단계에서 필요 없을 수 있으나,
+        # 코드 호환성을 위해 더미값이라도 넣어둡니다.
+        state.bbox_buffer.append(valid_bbox if valid_bbox is not None else [0,0,0,0])
 
-            is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
-            state.inference_history.append(1 if is_current_theft else 0)
 
-            # [Event_log] 순간적인 도난 의심이 감지되면 메타데이터에 기록
-            if is_current_theft:
-                state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
+
+    # ---------------------------------------------------------
+    # [Step] TSM 추론 (입력: 이미 Crop된 224 이미지들)
+    # ---------------------------------------------------------
+    # 150장 중 8장 샘플링
+    if len(state.frame_buffer) >= 8 and state.frame_cnt % 10 == 0:
+        indices = np.linspace(0, len(state.frame_buffer) - 1, 8, dtype=int)
+        
+        # 이미 224x224로 Crop된 이미지들을 꺼냄
+        input_frames = [state.frame_buffer[i] for i in indices]
+        
+        # AI 서비스 호출
+        result = GLOBAL_AI_SERVICE.predict_pre_cropped(input_frames)
+
+        is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
+        state.inference_history.append(1 if is_current_theft else 0)
+
+        # [Event_log] 순간적인 도난 의심이 감지되면 메타데이터에 기록
+        if is_current_theft:
+            state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
+
+
+        print(f"[AI Result] {result['label']} {result['confidence']}")       # 디버깅용 print문, 서버 배포시 삭제
+
     else:
-        if state.frame_cnt % 4 == 0:
+        if state.frame_cnt % 10 == 0:
             state.inference_history.append(0)
 
 
     # ---------------------------------------------------------
     # 최종 판단 (Voting) 및 클립 생성
     # ---------------------------------------------------------
+    current_alert_url = None    # 이번 프래임에 생성된 알림 영상 URL
+
     if len(state.inference_history) > 0:
         confidence = sum(state.inference_history) / len(state.inference_history)
         
@@ -144,6 +206,6 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         "status": state.current_status,
         "is_theft": state.is_theft,
         "confidence" : round(confidence * 100, 1),
-        "alert_video": current_alert_url, # 값이 있으면 프론트에서 알림 띄움
-        "person_detected": state.is_person_detected
+        "alert_video" : current_alert_url, # 값이 있으면 프론트에서 알림 띄움
+        "person_detected" : state.is_person_detected
     }
