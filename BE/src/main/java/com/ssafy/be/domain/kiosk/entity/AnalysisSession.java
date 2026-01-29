@@ -23,6 +23,8 @@ public class AnalysisSession {
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
 
+  private Long videoId;
+
   @Column(columnDefinition = "TEXT")
   private String aiDetectedItems;
 
@@ -32,9 +34,22 @@ public class AnalysisSession {
   @Column(columnDefinition = "TEXT")
   private String mismatchResult;
 
+  @Column(length = 1023)
+  private String thumbnailUrl;
+
+  @Column(length = 1023)
+  private String hallClipUrl;
+
+  @Column(length = 1023)
+  private String kioskClipUrl;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private AnalysisStatus status;
+
+  private LocalDateTime startDateTime;
+
+  private LocalDateTime endDateTime;
 
   @Column(nullable = false)
   private LocalDateTime createdAt;
@@ -43,21 +58,22 @@ public class AnalysisSession {
   private LocalDateTime expiresAt;
 
   @Builder
-  private AnalysisSession(String sessionId, Store store, String aiDetectedItems,
-      AnalysisStatus status, LocalDateTime createdAt, LocalDateTime expiresAt) {
+  private AnalysisSession(String sessionId, Store store, Long videoId, String aiDetectedItems,
+      AnalysisStatus status, LocalDateTime startDateTime, LocalDateTime createdAt, LocalDateTime expiresAt) {
     this.sessionId = sessionId;
     this.store = store;
+    this.videoId = videoId;
     this.aiDetectedItems = aiDetectedItems;
     this.status = status;
+    this.startDateTime = startDateTime;
     this.createdAt = createdAt;
     this.expiresAt = expiresAt;
   }
 
-  public static AnalysisSession create(String sessionId, Store store, String aiDetectedItems) {
+  public static AnalysisSession create(String sessionId, Store store) {
     return AnalysisSession.builder()
         .sessionId(sessionId)
         .store(store)
-        .aiDetectedItems(aiDetectedItems)
         .status(AnalysisStatus.PENDING)
         .createdAt(LocalDateTime.now())
         .expiresAt(LocalDateTime.now().plusMinutes(10))
@@ -80,5 +96,26 @@ public class AnalysisSession {
     this.customerItems = customerItems;
     this.mismatchResult = mismatchResult;
     this.status = AnalysisStatus.PAYMENT_CHECKED;
+  }
+
+  public void updateAiDetection(Long videoId, String aiDetectedItems, LocalDateTime startDateTime) {
+    this.videoId = videoId;
+    this.aiDetectedItems = aiDetectedItems;
+    this.startDateTime = startDateTime;
+  }
+
+  public void updateCustomerItems(String customerItems) {
+    this.customerItems = customerItems;
+  }
+
+  public void saveMismatchResult(String mismatchResult) {
+    this.mismatchResult = mismatchResult;
+  }
+
+  public void updateClipUrls(String hallClipUrl, String kioskClipUrl, LocalDateTime endDateTime, String thumbnailUrl) {
+    this.hallClipUrl = hallClipUrl;
+    this.kioskClipUrl = kioskClipUrl;
+    this.endDateTime = endDateTime;
+    this.thumbnailUrl = thumbnailUrl;
   }
 }

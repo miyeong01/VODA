@@ -12,38 +12,51 @@
   --record-detail-video-width: 820px;
 }
 
-/* 뒤로 가기 링크 wrapper */
-.btn-back-wrapper {
-  width: 100%;
-  margin: 0 0 16px;
+/* 영상 정보 영역 (버튼 + 박스) */
+.record-info-wrapper {
+  position: relative;
+  max-width: var(--record-detail-max-width);
+  margin: 0 auto 24px;
 }
 
-.btn-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  background: none;
+/* 뒤로가기 버튼 */
+.record-detail-page .btn-back {
+  position: absolute;
+  left: -60px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #fff;
   border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   color: #666;
-  font-size: 14px;
+  font-size: 16px;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
-.btn-back-link:hover {
-  color: #333;
+.record-detail-page .btn-back:hover {
+  background: #6366f1;
+  color: #fff;
+  transform: translateY(-50%);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
-/* 영상 정보 헤더 */
-.record-info-header {
+/* 영상 정보 박스 */
+.record-info-box {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
-  max-width: var(--record-detail-max-width);
-  margin-left: auto;
-  margin-right: auto;
+  padding: 20px 24px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .record-meta {
@@ -52,17 +65,13 @@
   gap: 12px;
 }
 
+.record-duration,
 .record-timestamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
   color: #666;
-}
-
-.record-duration {
-  font-size: 14px;
-  color: #666;
-  padding: 4px 10px;
-  background-color: #f0f0f0;
-  border-radius: 4px;
 }
 
 /* 범례 */
@@ -186,6 +195,40 @@
   gap: 8px;
 }
 
+/* 이벤트 행 (재생버튼 + 카드) */
+.event-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+/* 클립 이동 버튼 (재생 버튼) - 사각형 */
+.event-seek-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  border: none;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #634a4a;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.event-seek-btn:hover {
+  background: rgb(255, 255, 255);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.event-seek-btn:active {
+  transform: scale(0.98);
+}
+
+/* 이벤트 카드 */
 .event-item {
   display: flex;
   align-items: center;
@@ -194,16 +237,27 @@
   background: #fff;
   border: none;
   border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.15s ease;
   text-align: left;
-  width: 100%;
+  flex: 1;
+  cursor: pointer;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: all 0.15s ease;
 }
 
 .event-item:hover {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   transform: translateY(-1px);
+}
+
+/* 상세보기 화살표 */
+.event-item-arrow {
+  color: #999;
+  font-size: 12px;
+  transition: color 0.15s ease;
+}
+
+.event-item:hover .event-item-arrow {
+  color: #6366f1;
 }
 
 .event-item-dot {
@@ -233,14 +287,6 @@
   color: #333;
 }
 
-.event-item-arrow {
-  color: #999;
-  font-size: 12px;
-}
-
-.event-item:hover .event-item-arrow {
-  color: #6366f1;
-}
 
 /* 반응형 */
 @media (max-width: 768px) {
@@ -254,6 +300,14 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
+  }
+
+  .event-row {
+    gap: 6px;
+  }
+
+  .event-seek-btn {
+    width: 48px;
   }
 
   .event-item {

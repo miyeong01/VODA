@@ -4,20 +4,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.be.domain.aianalysis.service.AiAnalysisService;
-import com.ssafy.be.domain.alarm.service.AlarmService;
-import com.ssafy.be.domain.event.entity.AiDetectionItem;
-import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventType;
-import com.ssafy.be.domain.event.repository.AiDetectionRepository;
-import com.ssafy.be.domain.event.repository.EventRepository;
-import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;
-import com.ssafy.be.domain.kiosk.dto.request.CustomerItemDto;
+import com.ssafy.be.domain.kiosk.dto.request.KioskItemDto;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
-import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.DetectedItemDto;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
+import com.ssafy.be.domain.kiosk.dto.response.ProductSearchItemDto;
+import com.ssafy.be.domain.kiosk.dto.response.ProductSearchResponse;
 import com.ssafy.be.domain.kiosk.entity.AnalysisSession;
 import com.ssafy.be.domain.kiosk.entity.AnalysisStatus;
 import com.ssafy.be.domain.kiosk.exception.AnalysisSessionExpiredException;
@@ -30,12 +24,18 @@ import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -47,57 +47,59 @@ public class KioskService {
 
   private final StoreRepository storeRepository;
   private final AnalysisSessionRepository analysisSessionRepository;
-  private final EventRepository eventRepository;
-  private final AiDetectionRepository aiDetectionRepository;
   private final ProductRepository productRepository;
   private final AiAnalysisService aiAnalysisService;
   private final NotificationService notificationService;
-  private final AlarmService alarmService;
   private final ObjectMapper objectMapper;
+
+  @PersistenceContext
+  private EntityManager entityManager;
+
+  private static final int AI_RESULT_POLL_INTERVAL_MS = 500;
+  private static final int AI_RESULT_MAX_WAIT_MS = 30_000;
 
   /**
    * 상품 분석 시작
-   * 1. AI 서버로 사진 촬영 및 상품 인식 요청 (KIOSK, MAIN_HALL 녹화 시작 포함)
-   * 2. 분석 결과를 AnalysisSession에 저장
+   * - AI로 상품 사진 촬영 및 분석 시작 요청만 보냄
+   * - 실제 분석 결과는 AI 콜백(/ai/events/mismatch)으로 저장됨
    */
   @Transactional
-  public AnalysisStartResponse startAnalysis(Long storeId) {
-    // 1. Store 조회
+  public void startAnalysis(Long storeId) {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
     String sessionId = store.getSessionId();
 
-    // 2. AI 서버에 상품 분석 및 영상 녹화 시작 요청
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
+    // AI 분석 시작 요청
+    aiAnalysisService.analyzeProducts(sessionId);
 
-    // 3. 분석 결과를 JSON으로 변환
-    String aiDetectedItemsJson = convertToJson(aiResponse.getItems());
+    log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
+  }
 
-    // 4. AnalysisSession 생성 및 저장
-    String analysisSessionId = UUID.randomUUID().toString();
-    AnalysisSession session = AnalysisSession.create(analysisSessionId, store, aiDetectedItemsJson);
-    analysisSessionRepository.save(session);
+  /**
+   * 상품 검색 (Slice 기반 페이징)
+   */
+  public ProductSearchResponse searchProducts(String keyword, int page, int size) {
+    PageRequest pageRequest = PageRequest.of(page, size);
+    Slice<Product> productSlice = productRepository.findByNameContaining(keyword, pageRequest);
 
-    log.info("상품 분석 세션 생성: sessionId={}, storeId={}, itemCount={}",
-        analysisSessionId, storeId, aiResponse.getItems().size());
-
-    // 5. 응답 생성
-    List<DetectedItemDto> detectedItems = aiResponse.getItems().stream()
-        .map(item -> new DetectedItemDto(item.getName(), item.getCount()))
+    List<ProductSearchItemDto> items = productSlice.getContent().stream()
+        .map(product -> new ProductSearchItemDto(product.getBarcode(), product.getName()))
         .collect(Collectors.toList());
 
-    return AnalysisStartResponse.builder()
-        .analysisSessionId(analysisSessionId)
-        .detectedItems(detectedItems)
+    return ProductSearchResponse.builder()
+        .items(items)
+        .hasNext(productSlice.hasNext())
         .build();
   }
 
   /**
-   * 결제하기 - 불일치 여부 확인 (Event 저장 X)
-   * 1. AI 인식 결과와 고객 입력 비교
-   * 2. 불일치 결과를 세션에 저장
-   * 3. 불일치 응답 반환
+   * 결제하기
+   * 1. 고객 상품 목록을 세션에 저장
+   * 2. AI 인식 결과가 아직 없으면 대기 (최대 30초)
+   * 3. AI 인식 결과와 고객 입력 비교
+   * 4. 불일치 시 WS 알림 전송
+   * 5. 비교 결과 반환
    */
   @Transactional
   public PaymentResponse processPayment(PaymentRequest request) {
@@ -105,23 +107,39 @@ public class KioskService {
     AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
         .orElseThrow(() -> new AnalysisSessionNotFoundException(request.getAnalysisSessionId()));
 
-    // 2. 세션 만료 확인
     if (session.isExpired()) {
       throw new AnalysisSessionExpiredException(request.getAnalysisSessionId());
     }
 
-    // 3. AI 인식 결과 파싱
-    List<DetectedItemDto> aiItems = parseAiDetectedItems(session.getAiDetectedItems());
+    // 2. 고객 상품 목록을 세션에 저장
+    String customerItemsJson = convertKioskItemsToJson(request.getCustomerItems());
+    session.updateCustomerItems(customerItemsJson);
+    analysisSessionRepository.saveAndFlush(session);
 
-    // 4. 고객 입력과 비교하여 불일치 항목 추출
-    List<PaymentResponse.MismatchItemDto> mismatchItems = findMismatchItems(aiItems, request.getCustomerItems());
+    log.info("고객 상품 저장 완료: sessionId={}, itemCount={}",
+        request.getAnalysisSessionId(), request.getCustomerItems().size());
+
+    // 3. AI 인식 결과가 아직 없으면 대기
+    if (!hasAiResults(session)) {
+      log.info("AI 인식 결과 대기 시작: sessionId={}", request.getAnalysisSessionId());
+      session = waitForAiResults(request.getAnalysisSessionId());
+    }
+
+    // 4. 비교
+    List<DetectedItemDto> aiItems = parseAiDetectedItems(session.getAiDetectedItems());
+    List<CustomerItemForComparison> customerItems = parseCustomerItems(session.getCustomerItems());
+    List<PaymentResponse.MismatchItemDto> mismatchItems = findMismatchItems(aiItems, customerItems);
 
     boolean hasMismatch = !mismatchItems.isEmpty();
 
-    // 5. 고객 입력과 불일치 결과를 세션에 저장 (결제확인에서 사용)
-    String customerItemsJson = convertCustomerItemsToJson(request.getCustomerItems());
+    // 5. 결과를 세션에 저장
     String mismatchResultJson = convertMismatchItemsToJson(mismatchItems);
-    session.savePaymentInfo(customerItemsJson, mismatchResultJson);
+    session.savePaymentInfo(session.getCustomerItems(), mismatchResultJson);
+
+    // 6. 불일치 시 WS 알림 전송
+    if (hasMismatch) {
+      sendMismatchNotification(session, mismatchItems);
+    }
 
     log.info("결제하기 완료: sessionId={}, hasMismatch={}, mismatchCount={}",
         request.getAnalysisSessionId(), hasMismatch, mismatchItems.size());
@@ -129,87 +147,108 @@ public class KioskService {
     return PaymentResponse.builder()
         .success(true)
         .hasMismatch(hasMismatch)
-        .eventId(null)  // Event는 결제확인에서 생성
         .mismatchItems(mismatchItems)
         .build();
   }
 
   /**
-   * 결제확인 - Event, AiDetectionItem 테이블 저장 + 알림 전송
-   * 1. 세션에서 불일치 결과 조회
-   * 2. 불일치 존재 시 Event/AiDetectionItem 저장
-   * 3. 영상 녹화 종료 명령 전송 (clipUrl은 FastAPI 콜백으로 수신)
-   * 4. Kiosk/Owner에게 알림 전송
+   * 결제확인 - Event 테이블 저장 및 알림 전송
+   * - owner 대시보드에 WS로 불일치 메시지 알림
    */
   @Transactional
   public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
-    // 1. AnalysisSession 조회
     AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
         .orElseThrow(() -> new AnalysisSessionNotFoundException(request.getAnalysisSessionId()));
 
-    // 2. 세션 상태 확인 (PAYMENT_CHECKED 상태여야 함)
     if (session.getStatus() != AnalysisStatus.PAYMENT_CHECKED) {
       throw new IllegalStateException("결제하기를 먼저 진행해주세요.");
     }
 
-    Store store = session.getStore();
-    String sessionId = store.getSessionId();
-
-    // 3. 불일치 결과 파싱
     List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());
+    boolean hasMismatch = !mismatchItems.isEmpty();
 
     Long eventId = null;
-    boolean hasMismatch = !mismatchItems.isEmpty();
-    String message;
-
-    // 4. 불일치 존재 시 이벤트 생성 + 알림 전송
     if (hasMismatch) {
-      eventId = createMismatchEventWithNotification(store, mismatchItems);
-      message = "상품 불일치가 감지되어 이벤트가 생성되었습니다.";
+      // TODO: event 테이블 필드 확정 후 AnalysisSession 기반으로 Event 테이블에 저장 로직 구현
+      eventId = createMismatchEvent(session, mismatchItems);
       log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
-    } else {
-      message = "결제가 정상적으로 완료되었습니다.";
     }
 
-    // 5. 영상 녹화 종료 명령 전송 (clipUrl은 /ai/events/mismatch/end 콜백으로 수신)
-    aiAnalysisService.stopVideoRecording(sessionId);
-
-    // 6. 세션 완료 처리
     session.complete();
 
     return PaymentConfirmResponse.builder()
         .success(true)
         .eventId(eventId)
-        .message(message)
         .build();
   }
 
   /**
-   * AI 인식 결과와 고객 입력을 비교하여 불일치 항목 추출
+   * TODO: event 테이블 필드 확정 후 구현
+   * AnalysisSession 기반으로 Event 테이블에 저장
    */
+  private Long createMismatchEvent(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
+    // TODO: event 테이블 필드 확정 후 구현
+    return null;
+  }
+
+  // ==================== AI 결과 대기 ====================
+
+  private boolean hasAiResults(AnalysisSession session) {
+    String ai = session.getAiDetectedItems();
+    return ai != null && !ai.isEmpty() && !ai.equals("[]");
+  }
+
+  /**
+   * AI 인식 결과가 세션에 저장될 때까지 폴링 (최대 30초)
+   * JPA 1차 캐시를 clear하여 다른 트랜잭션(AI 콜백)의 커밋을 읽을 수 있게 함
+   */
+  private AnalysisSession waitForAiResults(String sessionId) {
+    int maxAttempts = AI_RESULT_MAX_WAIT_MS / AI_RESULT_POLL_INTERVAL_MS;
+
+    for (int i = 0; i < maxAttempts; i++) {
+      try {
+        Thread.sleep(AI_RESULT_POLL_INTERVAL_MS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException("AI 인식 결과 대기 중 인터럽트 발생");
+      }
+
+      entityManager.clear();
+      AnalysisSession session = analysisSessionRepository.findBySessionId(sessionId)
+          .orElseThrow(() -> new AnalysisSessionNotFoundException(sessionId));
+
+      if (hasAiResults(session)) {
+        log.info("AI 인식 결과 수신 완료: sessionId={}, 대기시간={}ms",
+            sessionId, (i + 1) * AI_RESULT_POLL_INTERVAL_MS);
+        return session;
+      }
+    }
+
+    throw new IllegalStateException("AI 인식 결과 대기 시간이 초과되었습니다. (최대 " + AI_RESULT_MAX_WAIT_MS / 1000 + "초)");
+  }
+
+  // ==================== 불일치 비교 ====================
+
   private List<PaymentResponse.MismatchItemDto> findMismatchItems(
       List<DetectedItemDto> aiItems,
-      List<CustomerItemDto> customerItems) {
+      List<CustomerItemForComparison> customerItems) {
 
-    // AI 인식 결과를 Map으로 변환 (name -> count)
     Map<String, Integer> aiItemMap = aiItems.stream()
         .collect(Collectors.toMap(
             DetectedItemDto::getName,
             DetectedItemDto::getCount,
-            (existing, replacement) -> existing + replacement
+            Integer::sum
         ));
 
-    // 고객 입력을 Map으로 변환 (name -> count)
     Map<String, Integer> customerItemMap = customerItems.stream()
         .collect(Collectors.toMap(
-            CustomerItemDto::getName,
-            CustomerItemDto::getCount,
-            (existing, replacement) -> existing + replacement
+            CustomerItemForComparison::getName,
+            CustomerItemForComparison::getCount,
+            Integer::sum
         ));
 
     List<PaymentResponse.MismatchItemDto> mismatchItems = new ArrayList<>();
 
-    // 모든 상품명 수집 (AI + 고객)
     Set<String> allProductNames = new HashSet<>();
     allProductNames.addAll(aiItemMap.keySet());
     allProductNames.addAll(customerItemMap.keySet());
@@ -230,72 +269,29 @@ public class KioskService {
     return mismatchItems;
   }
 
-  /**
-   * MISMATCH 이벤트 생성 + 알림 전송
-   * clipUrl은 이벤트 생성 시점에는 없으며, FastAPI가 S3 업로드 완료 후
-   * /ai/events/mismatch/end 콜백으로 전달합니다.
-   */
-  private Long createMismatchEventWithNotification(Store store, List<PaymentResponse.MismatchItemDto> mismatchItems) {
-    String aiMessage = generateMismatchMessage(mismatchItems);
+  // ==================== WS 알림 ====================
 
-    // 1. Event 생성 (clipUrl은 콜백에서 업데이트)
-    Event event = Event.builder()
-        .category(EventType.MISMATCH)
-        .aiScore(calculateMismatchScore(mismatchItems))
-        .aiMessage(aiMessage)
-        .startDateTime(LocalDateTime.now())
-        .store(store)
-        .build();
+  private void sendMismatchNotification(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
+    List<String> mismatchNames = mismatchItems.stream()
+        .map(PaymentResponse.MismatchItemDto::getName)
+        .collect(Collectors.toList());
 
-    eventRepository.save(event);
-
-    // 2. AiDetectionItem 저장
-    for (PaymentResponse.MismatchItemDto mismatchItem : mismatchItems) {
-      Product product = productRepository.findByName(mismatchItem.getName()).orElse(null);
-
-      AiDetectionItem detectionItem = AiDetectionItem.builder()
-          .productName(mismatchItem.getName())
-          .count(mismatchItem.getCustomerCount())
-          .aiCount(mismatchItem.getAiCount())
-          .product(product)
-          .event(event)
-          .build();
-
-      aiDetectionRepository.save(detectionItem);
-      event.addAiDetectionItem(detectionItem);
+    String aiMessage;
+    if (mismatchNames.size() == 1) {
+      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.", mismatchNames.get(0));
+    } else {
+      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.",
+          String.join(", ", mismatchNames));
     }
 
-    // 3. Kiosk에 불일치 알림 전송
-    KioskNotification kioskNotification = KioskNotification.ofMismatch(event.getEventId(), aiMessage);
+    Store store = session.getStore();
+    KioskNotification kioskNotification = KioskNotification.ofMismatch(null, aiMessage);
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
-    // 4. Owner에게 알림 전송 + Alarm 테이블 저장
-    alarmService.createAlarm(store, event, aiMessage);
-
-    return event.getEventId();
+    log.info("불일치 감지 → WS 알림 전송: storeId={}, mismatchCount={}", store.getStoreId(), mismatchNames.size());
   }
 
-  private int calculateMismatchScore(List<PaymentResponse.MismatchItemDto> mismatchItems) {
-    // 불일치 개수에 따른 점수 계산 (예: 불일치 개수 * 20, 최대 100)
-    return Math.min(mismatchItems.size() * 20, 100);
-  }
-
-  private String generateMismatchMessage(List<PaymentResponse.MismatchItemDto> mismatchItems) {
-    int totalDiff = mismatchItems.stream()
-        .mapToInt(item -> Math.abs(item.getAiCount() - item.getCustomerCount()))
-        .sum();
-    return String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (불일치 항목: %d개, 총 차이: %d개)",
-        mismatchItems.size(), totalDiff);
-  }
-
-  private String convertToJson(List<AiProductAnalysisResponse.DetectedProduct> items) {
-    try {
-      return objectMapper.writeValueAsString(items);
-    } catch (JsonProcessingException e) {
-      log.error("JSON 변환 실패", e);
-      return "[]";
-    }
-  }
+  // ==================== JSON 변환 헬퍼 ====================
 
   private List<DetectedItemDto> parseAiDetectedItems(String json) {
     try {
@@ -303,20 +299,36 @@ public class KioskService {
       return items.stream()
           .map(item -> new DetectedItemDto(
               (String) item.get("name"),
-              (Integer) item.get("count")
+              item.get("count") != null ? ((Number) item.get("count")).intValue() :
+                  (item.get("aiCount") != null ? ((Number) item.get("aiCount")).intValue() : 0)
           ))
           .collect(Collectors.toList());
     } catch (JsonProcessingException e) {
-      log.error("JSON 파싱 실패", e);
+      log.error("AI Items JSON 파싱 실패", e);
       return Collections.emptyList();
     }
   }
 
-  private String convertCustomerItemsToJson(List<CustomerItemDto> items) {
+  private List<CustomerItemForComparison> parseCustomerItems(String json) {
+    try {
+      List<Map<String, Object>> items = objectMapper.readValue(json, new TypeReference<>() {});
+      return items.stream()
+          .map(item -> new CustomerItemForComparison(
+              (String) item.get("name"),
+              item.get("count") != null ? ((Number) item.get("count")).intValue() : 0
+          ))
+          .collect(Collectors.toList());
+    } catch (JsonProcessingException e) {
+      log.error("CustomerItems JSON 파싱 실패", e);
+      return Collections.emptyList();
+    }
+  }
+
+  private String convertKioskItemsToJson(List<KioskItemDto> items) {
     try {
       return objectMapper.writeValueAsString(items);
     } catch (JsonProcessingException e) {
-      log.error("CustomerItems JSON 변환 실패", e);
+      log.error("KioskItems JSON 변환 실패", e);
       return "[]";
     }
   }
@@ -347,5 +359,10 @@ public class KioskService {
       log.error("MismatchResult JSON 파싱 실패", e);
       return Collections.emptyList();
     }
+  }
+
+  private record CustomerItemForComparison(String name, int count) {
+    public String getName() { return name; }
+    public int getCount() { return count; }
   }
 }

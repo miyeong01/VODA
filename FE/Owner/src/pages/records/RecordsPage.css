@@ -127,3 +127,22 @@
 .records-list::-webkit-scrollbar {
   display: none;
 }
+
+.records-loading {
+  text-align: center;
+  padding: 20px;
+  color: #6B7280;
+  font-size: 14px;
+}
+
+.records-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #9CA3AF;
+  font-size: 14px;
+}
+
+.records-scroll-trigger {
+  height: 1px;
+  width: 100%;
+}

@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.alarm.repository;
 
 import com.ssafy.be.domain.alarm.entity.Alarm;
+import java.time.LocalDateTime;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,11 +17,11 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
   @Query("SELECT a FROM Alarm a " +
       "WHERE a.store.storeId = :storeId " +
       "AND a.isRead = false " +
-      "AND (:lastAlarmId IS NULL OR a.alarmId < :lastAlarmId) " +
-      "ORDER BY a.alarmId DESC")
+      "AND (CAST(:lastAlarmTime AS timestamp) IS NULL OR a.time < :lastAlarmTime) " +
+      "ORDER BY a.time DESC")
   Slice<Alarm> findAlarms(
       @Param("storeId") Long storeId,
-      @Param("lastAlarmId") Long lastAlarmId,
+      @Param("lastAlarmTime") LocalDateTime lastAlarmTime,
       Pageable pageable
   );
 

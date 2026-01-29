@@ -146,8 +146,8 @@ public class StoreService {
     // 3. 저장 및 반환
     Store savedStore = storeRepository.save(store);
 
-    Camera kioskCam = Camera.create(savedStore, CameraRole.KIOSK, "키오스크 카메라");
-    Camera mainHallCam = Camera.create(savedStore, CameraRole.MAIN_HALL, "매장 전체 카메라");
+      Camera kioskCam = Camera.create(savedStore, CameraRole.KIOSK, "키오스크 카메라");
+      Camera mainHallCam = Camera.create(savedStore, CameraRole.MAIN_HALL, "매장 전체 카메라");
     cameraRepository.saveAll(List.of(kioskCam, mainHallCam));
 
     // 4. 저장 후 AI 분석 요청

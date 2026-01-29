@@ -36,3 +36,12 @@ export const getEventList = async (storeId, { type, startDate, endDate, lastEven
   const response = await api.get(`/events/stores/${storeId}`, { params })
   return response.data.data
 }
+
+/**
+ * 품목 대조 결과 조회 (MISMATCH 사건용)
+ * GET /events/{eventId}/mismatch
+ */
+export const getMismatchDetail = async (eventId) => {
+  const response = await api.get(`/events/${eventId}/mismatch`)
+  return response.data
+}

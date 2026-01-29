@@ -14,8 +14,12 @@ function EventCard({ event, showDate = false, onClick }) {
       <div className="event-card-content">
         <div className="event-card-header">
           <span className={`event-card-title event-card-title--${event.type}`}>{event.title}</span>
-          <span className="event-card-separator">|</span>
-          <span className="event-card-score">점수 {event.score}</span>
+          {event.score != null && (
+            <>
+              <span className="event-card-separator">|</span>
+              <span className="event-card-score">점수 {event.score}</span>
+            </>
+          )}
         </div>
         <div className="event-card-ai-note">
           {event.aiMessage}

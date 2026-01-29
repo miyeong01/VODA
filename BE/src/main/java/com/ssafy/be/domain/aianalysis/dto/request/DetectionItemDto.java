@@ -9,7 +9,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class DetectionItemDto {
 
-  private String barcode;
-  private Integer count;
+  private String name;
   private Integer aiCount;
 }
