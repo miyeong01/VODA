@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { useVideoControls } from '../hooks/useVideoControls';
 import { usePictureInPicture } from '../hooks/usePictureInPicture';
 import ProgressBar from './ProgressBar';
@@ -11,8 +11,9 @@ import './VideoPlayer.css';
  * @param {Array} timePoints - 타임포인트 배열 [{ time: 123, label: '절도 의심', type: 'theft' }]
  * @param {function} onTimePointClick - 타임포인트 클릭 콜백 (optional)
  * @param {string} poster - 썸네일 이미지 URL (optional)
+ * @param {React.Ref} ref - 외부에서 seekTo 메서드 접근용 ref
  */
-function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
+const VideoPlayer = forwardRef(function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }, ref) {
   const videoRef = useRef(null);
 
   // src 변경 시 비디오 다시 로드
@@ -39,6 +40,11 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
   // PIP 제어
   const { isPiPActive, isSupported: isPiPSupported, togglePiP } =
     usePictureInPicture(videoRef);
+
+  // 외부에서 seekTo 메서드 접근 가능하게 노출
+  useImperativeHandle(ref, () => ({
+    seekTo,
+  }), [seekTo]);
 
   // 재생바 클릭 시 시크
   const handleSeek = (progressPercent) => {
@@ -115,6 +121,6 @@ function VideoPlayer({ src, timePoints = [], onTimePointClick, poster }) {
       </div>
     </div>
   );
-}
+});
 
 export default VideoPlayer;
