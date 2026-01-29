@@ -55,4 +55,19 @@ export const usePublishStore = create((set, get) => ({
         },
       },
     })),
+
+  // 모든 활성 세션 정리 (앱 종료 시 사용)
+  cleanupAllSessions: () => {
+    const { cameras } = get();
+    Object.entries(cameras).forEach(([cameraId, camera]) => {
+      if (camera.session) {
+        camera.session.disconnect();
+      }
+      // 전역 video element 제거
+      const videoElement = document.getElementById(`openvidu-publisher-${cameraId}`);
+      if (videoElement) {
+        videoElement.remove();
+      }
+    });
+  },
 }));
