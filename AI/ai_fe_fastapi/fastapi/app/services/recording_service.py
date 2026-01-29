@@ -148,3 +148,4 @@ class RealTimeClipRecorder:
         print(f"🚨 [Clip] 긴급 알림 영상 생성: {filepath}")
         
         # [TODO] S3 업로드 및 Push 알림 발송
+        # [TODO] 썸네일용 이미지도 같이 생성해야 함
