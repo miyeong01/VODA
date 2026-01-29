@@ -21,7 +21,9 @@ export const connectSession = async (session, token, callbacks = {}) => {
 
   session.on('streamCreated', (event) => {
     const subscriber = session.subscribe(event.stream, undefined);
-    const name = parseConnectionData(event.stream.connection.data);
+    const rawData = event.stream.connection.data;
+    const name = parseConnectionData(rawData);
+    console.log('[OpenVidu] 스트림 수신 - raw:', rawData, '/ parsed name:', name);
     onStreamCreated?.({ streamManager: subscriber, name });
   });
 
@@ -47,8 +49,30 @@ const parseConnectionData = (data) => {
   if (!data) return '알 수 없음';
 
   try {
-    const parsed = JSON.parse(data);
-    return parsed.name || parsed.clientData || '알 수 없음';
+    // OpenVidu는 clientData와 serverData를 %/% 로 구분
+    // 예: {"clientData":"CAM1"}%/%{"cameraRole":"UNKNOWN"}
+    const clientPart = data.split('%/%')[0];
+    const parsed = JSON.parse(clientPart);
+
+    // clientData 필드에서 값 추출
+    if (parsed.clientData) {
+      // clientData가 JSON 문자열인 경우 (예: "{\"name\":\"CAM1\"}")
+      if (typeof parsed.clientData === 'string') {
+        try {
+          const innerParsed = JSON.parse(parsed.clientData);
+          return innerParsed.name || innerParsed.clientData || parsed.clientData;
+        } catch {
+          // JSON이 아닌 단순 문자열이면 그대로 반환 (예: "CAM1")
+          return parsed.clientData;
+        }
+      }
+      // clientData가 객체인 경우
+      if (typeof parsed.clientData === 'object') {
+        return parsed.clientData.name || parsed.clientData.clientData || '알 수 없음';
+      }
+    }
+
+    return parsed.name || '알 수 없음';
   } catch {
     return data || '알 수 없음';
   }
