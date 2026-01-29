@@ -17,7 +17,7 @@ services:
       test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${POSTGRES_DB}" ]
       interval: 5s   # 5초마다 체크
       timeout: 5s    # 5초 안에 응답 없으면 실패
-      retries: 10    # 10번까지 시도
+      retries: 20    # 20번까지 시도
       start_period: 10s # 초기 구동 시 10초간은 체크 유예 (DB 부팅 시간 확보)
 
   # ================================
