@@ -89,82 +89,46 @@ class TheftDetectionService:
             return None
         return results[0].boxes.data[0].cpu().numpy()[:4].astype(int)
 
-    def predict_with_crop(self, frame_buffer, bbox_buffer):
-        """Crop 후 TSM 추론 (v1.x 파이프라인 적용)"""
+    def predict_pre_cropped(self, frame_buffer):
+        """
+        이미 Crop 및 Resize(224x224) 완료된 프레임들을 받아 추론
+        (pipeline에서 전처리를 마친 상태)
+        """
         if len(frame_buffer) != 8:
             return {'label': 'Error', 'confidence': 0.0}
 
-        cropped_imgs = []
-        last_valid_bbox = None
-
-        # --- 1. 전처리 (Crop & Resize) ---
-        for i, frame in enumerate(frame_buffer):
-            bbox = bbox_buffer[i]
-            
-            # BBox 보간 (놓친 프레임 채우기)
-            if bbox is not None:
-                last_valid_bbox = bbox
-            elif last_valid_bbox is not None:
-                bbox = last_valid_bbox
-            else:
-                h, w = frame.shape[:2]
-                bbox = [0, 0, w, h]
-
-            x1, y1, x2, y2 = bbox
-            h, w = frame.shape[:2]
-            x1, x2 = np.clip([x1, x2], 0, w)
-            y1, y2 = np.clip([y1, y2], 0, h)
-
-            # Crop
-            if x2 > x1 and y2 > y1:
-                crop = frame[y1:y2, x1:x2]
-            else:
-                crop = frame
-
-            # [중요] OpenCV(BGR) -> RGB 변환
-            # crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-            crop_resized = cv2.resize(crop, (224, 224))     # Resize (224x224)
-            cropped_imgs.append(crop_resized)
-
-        # --- 2. 텐서 변환 및 수동 정규화 (이게 빠져서 문제가 된 것입니다!) ---
+        # tensor 변환 및 정규화
         try:
-            # (1) Numpy 변환 [Time, Height, Width, Channel]
-            imgs_np = np.array(cropped_imgs, dtype=np.float32)
+            # Numpy 변환
+            imgs_np = np.array(frame_buffer, dtype=np.float32)
 
-            # (2) [핵심] 정규화 (Normalization)
-            # 입력값을 0~255에서 -2~2 범위로 압축합니다.
+            # 정규화 (Normalization)
             mean = np.array([123.675, 116.28, 103.53], dtype=np.float32)
             std = np.array([58.395, 57.12, 57.375], dtype=np.float32)
             imgs_np = (imgs_np - mean) / std
 
-            # 0:Time(8), 3:Channel(3), 1:Height(224), 2:Width(224)  (Time, Channel, Height, Width)
+            # 차원 변경 [T, H, W, C] -> [T, C, H, W]
             imgs_np = imgs_np.transpose(0, 3, 1, 2)
 
-            # (4) 텐서 변환 및 배치 추가
+            # GPU 텐서 변환
             imgs_tensor = torch.from_numpy(imgs_np).float().unsqueeze(0).to(self.device)
 
         except Exception as e:
             print(f"❌ 전처리 에러: {e}")
             return {'status': 'error', 'label': 'Error'}
         
-        # 3. 메타데이터 생성 (v1.x 필수)
-        # 모델이 추론 시 이미지 크기 정보를 필요로 하므로 더미 데이터를 만들어줍니다.
+        # --- 메타데이터 및 추론 ---
         data_sample = ActionDataSample()
         data_sample.set_metainfo(dict(img_shape=(224, 224)))
         data_samples = [data_sample]
 
-        # 4. 추론 (Inference)
         try:
             with torch.no_grad():
-                # MMAction2 v1.x 호출 규격: (inputs, data_samples, mode='predict')
                 result = self.tsm_model(imgs_tensor, data_samples, mode='predict')
 
-            # 결과 추출
             scores = result[0].pred_score
             probs = scores.cpu().numpy()
             
-            # --- 결과 포맷팅 ---
-            # 학습할 때 사용한 클래스 순서와 일치해야 합니다. (예: 0:Normal, 1:Theft)
             classes = ['Normal', 'Theft']
             pred_idx = np.argmax(probs)
             
@@ -177,6 +141,4 @@ class TheftDetectionService:
 
         except Exception as e:
             print(f"❌ 추론 에러: {e}")
-            import traceback
-            traceback.print_exc()
             return {'status': 'error', 'label': 'Error'}

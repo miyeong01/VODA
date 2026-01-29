@@ -79,8 +79,6 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 loop = asyncio.get_event_loop()
                 ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
 
-                print(f"[AI Result] {ai_result}")       # 디버깅용 print문, 서버 배포시 삭제
-
                 # 결과 전송
                 response = {
                     "sessionId": current_state.session_id,
