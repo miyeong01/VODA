@@ -23,6 +23,15 @@
   transform: scale(0.95);
 }
 
+.control-btn svg {
+  color: #fff !important;
+}
+
+.control-btn svg path {
+  stroke: currentColor !important;
+  fill: currentColor !important;
+}
+
 /* 마이크 버튼 */
 .call-controls .mic-btn {
   background: linear-gradient(135deg, #10b981, #059669) !important;

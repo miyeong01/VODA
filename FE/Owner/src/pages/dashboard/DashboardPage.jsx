@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { CameraTab, CameraCard } from '@/shared/ui';
-import { CallControls } from '@/widgets/call-controls';
 import { useCallStore, useBidirectionalStore } from '@/features/voice-call';
 import { useVideoStream } from '@/features/video-stream';
 import './DashboardPage.css';
@@ -28,9 +27,6 @@ function DashboardPage() {
   // 통화 상태 관리 (단방향 + 양방향)
   const isInCallUnidirectional = useCallStore((state) => state.isInCall);
   const isInCallBidirectional = useBidirectionalStore((state) => state.isInCall);
-  const isInCall = isInCallUnidirectional || isInCallBidirectional; // 둘 중 하나라도 통화 중이면 표시
-
-  const eventId = useBidirectionalStore((state) => state.eventId) || useCallStore((state) => state.eventId);
 
   // 단방향/양방향 통화 제어
   const startCall = useCallStore((state) => state.startCall);
@@ -119,18 +115,6 @@ function DashboardPage() {
             ))
           )}
         </div>
-
-        {/* 통화 컨트롤 (통화 중일 때만 표시) */}
-        {isInCall && (
-          <div className="call-controls-overlay">
-            <CallControls
-              eventId={eventId}
-              onVideoClick={() => {
-                console.log('비디오 보기:', eventId);
-              }}
-            />
-          </div>
-        )}
       </main>
     </div>
   );

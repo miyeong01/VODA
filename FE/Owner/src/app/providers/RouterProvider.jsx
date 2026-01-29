@@ -3,8 +3,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from '../routes';
 import { useAuthStore } from '@/features/auth/model/useAuthStore';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
+import { CallControls } from '@/widgets/call-controls';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
+import { useBidirectionalStore } from '@/features/voice-call';
 import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
@@ -24,6 +26,10 @@ function RouterContent() {
   // 통화 요청 모달 상태
   const [callRequest, setCallRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // 양방향 통화 상태
+  const isInCall = useBidirectionalStore((state) => state.isInCall);
+  const eventId = useBidirectionalStore((state) => state.eventId);
 
   // 양방향 통화 훅
   const { connect, disconnect } = useBidirectionalCall();
@@ -140,6 +146,29 @@ function RouterContent() {
           onAccept={handleAccept}
           onReject={handleReject}
         />
+      )}
+
+      {/* 통화 컨트롤 (양방향 통화 중일 때만 표시) */}
+      {isAuthenticated && isInCall && (
+        <div style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          background: 'linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.6) 70%, transparent 100%)',
+          padding: '40px 20px 20px',
+          display: 'flex',
+          justifyContent: 'center',
+          zIndex: 100,
+        }}>
+          <CallControls
+            eventId={eventId}
+            onVideoClick={() => {
+              console.log('[RouterProvider] 비디오 보기:', eventId);
+              // TODO: 비디오 뷰어 페이지로 이동
+            }}
+          />
+        </div>
       )}
     </>
   );

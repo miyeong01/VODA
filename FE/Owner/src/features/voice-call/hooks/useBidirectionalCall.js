@@ -19,6 +19,7 @@ export const useBidirectionalCall = () => {
     setSubscriber,
     setSession,
     setConnectionState,
+    setBidirectionalInstance,
     isMuted,
     setMuted,
   } = useBidirectionalStore();
@@ -55,6 +56,9 @@ export const useBidirectionalCall = () => {
           setConnectionState('connected');
           setPublisher(bidirectionalRef.current.publisher);
           setSession(bidirectionalRef.current.session);
+
+          // OpenVidu 인스턴스를 store에 저장 (전역 공유)
+          setBidirectionalInstance(bidirectionalRef.current);
 
           // 통화 시작 상태 업데이트 (callId 포함)
           startCall({ callId, eventId, callType, cameraId });

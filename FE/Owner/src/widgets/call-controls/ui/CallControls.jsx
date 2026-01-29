@@ -3,14 +3,17 @@ import { useBidirectionalStore } from '@/features/voice-call';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
 
 function CallControls({ eventId, onVideoClick }) {
-  // 양방향 통화 상태에서 마이크 음소거 상태 가져오기
+  // 양방향 통화 상태
   const isMuted = useBidirectionalStore((state) => state.isMuted);
+  const toggleMute = useBidirectionalStore((state) => state.toggleMute);
 
-  // 양방향 통화 훅
-  const { toggleMute, disconnect } = useBidirectionalCall();
+  // 통화 종료 훅 (disconnect는 여전히 훅에서 필요)
+  const { disconnect } = useBidirectionalCall();
 
   const handleMuteToggle = () => {
-    toggleMute();
+    console.log('[CallControls] 음소거 버튼 클릭 - 현재 상태:', isMuted);
+    toggleMute(); // store의 toggleMute 직접 호출
+    console.log('[CallControls] toggleMute 호출 완료');
   };
 
   const handleEndCall = async () => {
