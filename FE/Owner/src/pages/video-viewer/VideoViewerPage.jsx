@@ -3,6 +3,7 @@ import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { VideoPlayer } from '@/widgets/video-player';
+import { PaymentDetailModal } from '@/widgets/payment-detail-modal';
 import { useEventDetail } from '@/features/event';
 import { formatDateDisplay } from '@/shared/lib';
 import './VideoViewerPage.css';
@@ -19,10 +20,16 @@ const getEventColor = (type) => {
   }
 };
 
-// 카메라 역할 → 한글 라벨
-const cameraLabels = {
-  MAIN_HALL: '홀',
-  KIOSK: '키오스크',
+// 카메라 역할 → 탭 라벨
+const cameraTabLabels = {
+  MAIN_HALL: 'Hall 카메라',
+  KIOSK: 'Kiosk 카메라',
+};
+
+// 카메라 역할 → 비디오 헤더 라벨
+const cameraHeaderLabels = {
+  MAIN_HALL: 'HALL 카메라',
+  KIOSK: 'KIOSK 카메라',
 };
 
 function VideoViewerPage() {
@@ -32,6 +39,9 @@ function VideoViewerPage() {
 
   // 카메라 탭 상태 ('all' | 'HALL' | 'KIOSK')
   const [selectedCamera, setSelectedCamera] = useState('all');
+
+  // 결제 내역 모달 상태
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   // 타임라인에서 전달받은 event 데이터 (state로 전달)
   const stateEvent = location.state?.event;
@@ -115,7 +125,6 @@ function VideoViewerPage() {
 
   const duration = stateEvent ? stateEvent.duration : '';
   const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventInfo.startDateTime);
-  const aiScore = stateEvent ? stateEvent.score : eventInfo.aiScore;
   const aiMessage = stateEvent ? stateEvent.aiMessage : eventInfo.aiMessage;
 
   // 다운로드 핸들러
@@ -137,28 +146,37 @@ function VideoViewerPage() {
           <span>목록으로</span>
         </button>
 
-        {/* 이벤트 정보 카드 */}
-        <div className="event-info-card">
-          <div className="event-header">
-            <div className="event-meta">
-              <span
-                className="event-badge"
-                style={{ backgroundColor: getEventColor(eventType) }}
-              >
-                {eventLabel}
+        {/* 이벤트 정보 헤더 */}
+        <div className="event-info-header">
+          <div className="event-meta">
+            <span
+              className="event-badge"
+              style={{ backgroundColor: getEventColor(eventType) }}
+            >
+              {eventLabel}
+            </span>
+            {duration && (
+              <span className="event-duration">
+                <i className="fa-regular fa-clock"></i> {duration}
               </span>
-              {duration && <span className="event-duration">{duration}</span>}
-              <span className="event-timestamp">{timestamp}</span>
-            </div>
-            <div className="event-score">
-              <span>AI 점수: {aiScore}</span>
-            </div>
+            )}
+            <span className="event-timestamp">
+              <i className="fa-regular fa-calendar"></i> {timestamp}
+            </span>
           </div>
-
-          <div className="event-summary">
-            <p>{aiMessage}</p>
-          </div>
+          {/* MISMATCH일 경우에만 결제 내역 버튼 표시 */}
+          {eventType === 'mismatch' && (
+            <button
+              className="btn-payment"
+              onClick={() => setIsPaymentModalOpen(true)}
+            >
+              결제 내역
+            </button>
+          )}
         </div>
+
+        {/* AI 메시지 */}
+        <p className="event-ai-message">{aiMessage}</p>
 
         {/* 카메라 탭 - 영상이 2개 이상일 때만 표시 */}
         {videos.length > 1 && (
@@ -175,7 +193,7 @@ function VideoViewerPage() {
                 className={`camera-tab ${selectedCamera === video.cameraRole ? 'active' : ''}`}
                 onClick={() => setSelectedCamera(video.cameraRole)}
               >
-                {cameraLabels[video.cameraRole] || video.cameraRole}
+                {cameraTabLabels[video.cameraRole] || video.cameraRole}
               </button>
             ))}
           </div>
@@ -191,7 +209,7 @@ function VideoViewerPage() {
                   <div className="video-header">
                     <div className="video-info">
                       <span className="video-title">
-                        {cameraLabels[video.cameraRole] || video.cameraRole}
+                        {cameraHeaderLabels[video.cameraRole] || video.cameraRole}
                       </span>
                     </div>
                   </div>
@@ -213,6 +231,13 @@ function VideoViewerPage() {
           </div>
         </div>
       </main>
+
+      {/* 결제 내역 모달 */}
+      <PaymentDetailModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        eventId={eventId}
+      />
     </div>
   );
 }

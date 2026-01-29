@@ -72,7 +72,7 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
-    LocalDate targetDate = request.getSearchDate();
+    LocalDate targetDate = request.getSearchDate() != null ? request.getSearchDate() : LocalDate.now();
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
 
@@ -88,6 +88,13 @@ public class EventService {
         endOfDay,
         pageRequest
     );
+
+    Long nextCursor = null;
+    if (eventSlice.hasContent()) {
+      nextCursor = eventSlice.getContent()
+          .get(eventSlice.getContent().size() - 1)
+          .getEventId();
+    }
 
     // 2. DTO 변환 및 Slice 메서드 활용
     List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
