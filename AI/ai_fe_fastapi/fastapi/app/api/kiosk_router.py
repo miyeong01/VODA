@@ -17,6 +17,9 @@ from typing import List
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/kiosk", tags=["kiosk"])
 
+# 키오스크 거래용 녹화 인스턴스 저장소 (sessionId -> recorder)
+_kiosk_recorders = {}
+
 
 class KioskAnalyzeRequest(BaseModel):
     """
@@ -77,40 +80,35 @@ async def analyze_products(request: KioskAnalyzeRequest):
         kiosk_buffer = get_or_create_buffer(request.sessionId, "KIOSK")
         recent_frames = kiosk_buffer.get_recent_frames(count=5)  # 최근 5개 프레임
         
-        if not recent_frames:
+        detected_items = []
+        
+        # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
+        if recent_frames:
+            latest_frame = recent_frames[-1]
+            
+            # TODO: 상품 인식 AI 모델 연동 필요
+            # 임시: 하드코딩된 응답
+            logger.info(f"[API] KIOSK 프레임 획득: {latest_frame.image.shape}")
+            
+            detected_items = [
+                DetectedProduct(name="새우깡", count=2),
+                DetectedProduct(name="포카칩", count=1)
+            ]
+        else:
             logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
-            # 프레임이 없어도 빈 리스트 반환 (에러 아님)
-            return KioskAnalyzeResponse(items=[])
         
-        # 2. AI 모델로 상품 인식 (가장 최근 프레임 사용)
-        latest_frame = recent_frames[-1]
-        
-        # TODO: 상품 인식 AI 모델 연동 필요
-        # 현재 프로젝트에는 도난 감지용 TSM 모델만 있고, 상품 인식 모델이 없음
-        # 옵션:
-        # 1. YOLO 기반 객체 감지 모델 추가
-        # 2. Product Recognition 전용 모델 학습/연동
-        # 3. OCR + 바코드 인식
-        #
-        # 임시: 프레임이 존재하는지만 검증 후 하드코딩된 응답 반환
-        logger.info(f"[API] KIOSK 프레임 획득: {latest_frame.image.shape}")
-        
-        detected_items = [
-            DetectedProduct(name="새우깡", count=2),
-            DetectedProduct(name="포카칩", count=1)
-        ]
-        
-        # 3. 녹화 시작 (KIOSK + MAIN_HALL)
-        # 세션 매니저에 녹화 인스턴스 등록
-        ai_state = session_manager.get_or_create_session(request.sessionId)
-        
-        if not ai_state.recorder:
-            # 녹화가 시작되지 않았으면 시작
+        # 3. 녹화 시작 (프레임 유무와 관계없이 항상 시작)
+        if request.sessionId not in _kiosk_recorders:
             recorder = FullSessionRecorder(request.sessionId)
-            # 프레임 크기는 최근 프레임에서 가져오기
-            h, w = latest_frame.image.shape[:2]
-            recorder.start_recording(width=w, height=h, fps=30.0)
-            ai_state.recorder = recorder
+            # 프레임이 있으면 프레임 크기 사용, 없으면 기본값
+            if recent_frames:
+                h, w = recent_frames[-1].image.shape[:2]
+                recorder.start_recording(width=w, height=h, fps=30.0, request_video_id=False)
+            else:
+                # 기본 해상도 (나중에 프레임 수신 시 자동 조정됨)
+                recorder.start_recording(width=1280, height=720, fps=30.0, request_video_id=False)
+            
+            _kiosk_recorders[request.sessionId] = recorder
             logger.info(f"[API] 녹화 시작: sessionId={request.sessionId}")
         else:
             logger.info(f"[API] 이미 녹화 중: sessionId={request.sessionId}")
@@ -163,8 +161,6 @@ async def control_video_recording(request: VideoRecordRequest):
     
     Response: 204 No Content
     """
-    from app.services.session_manager import session_manager
-    
     logger.info(f"[API] 녹화 제어 요청: sessionId={request.sessionId}, action={request.action}")
     
     if request.action != "STOP":
@@ -173,11 +169,13 @@ async def control_video_recording(request: VideoRecordRequest):
     
     try:
         # 세션에서 recorder 가져오기
-        ai_state = session_manager.get_or_create_session(request.sessionId)
+        recorder = _kiosk_recorders.get(request.sessionId)
         
-        if ai_state.recorder and ai_state.recorder.is_recording:
+        if recorder and recorder.is_recording:
             # 녹화 중단 (S3 업로드는 stop_recording 내부에서 자동 처리)
-            video_path, json_path = ai_state.recorder.stop_recording()
+            video_path, json_path = recorder.stop_recording()
+            # 녹화 종료 후 딕셔너리에서 제거
+            del _kiosk_recorders[request.sessionId]
             logger.info(f"[API] 녹화 종료 완료: {video_path}")
         else:
             logger.warning(f"[API] 녹화 중이 아닙니다: {request.sessionId}")
