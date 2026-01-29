@@ -24,41 +24,48 @@
 }
 
 /* 마이크 버튼 */
-.mic-btn {
-  background-color: #6b7280;
-  color: #fff;
+.call-controls .mic-btn {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #fff !important;
 }
 
-.mic-btn:hover {
-  background-color: #4b5563;
+.call-controls .mic-btn:hover {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4) !important;
 }
 
-.mic-btn.muted {
-  background-color: #ef4444;
+.call-controls .mic-btn.muted {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
 }
 
-.mic-btn.muted:hover {
-  background-color: #dc2626;
+.call-controls .mic-btn.muted:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4) !important;
 }
 
 /* 통화 종료 버튼 */
-.end-call-btn {
-  background-color: #ef4444;
-  color: #fff;
+.call-controls .end-call-btn {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  color: #fff !important;
+  font-weight: 600;
 }
 
-.end-call-btn:hover {
-  background-color: #dc2626;
+.call-controls .end-call-btn:hover {
+  background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.5) !important;
+  transform: scale(1.05);
 }
 
 /* 비디오 버튼 */
-.video-btn {
-  background-color: #6366f1;
-  color: #fff;
+.call-controls .video-btn {
+  background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
+  color: #fff !important;
 }
 
-.video-btn:hover {
-  background-color: #4f46e5;
+.call-controls .video-btn:hover {
+  background: linear-gradient(135deg, #4f46e5, #4338ca) !important;
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4) !important;
+  transform: scale(1.05);
 }
 
 /* 반응형 */

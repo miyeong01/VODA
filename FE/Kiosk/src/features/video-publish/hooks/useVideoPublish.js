@@ -16,10 +16,11 @@ export const useVideoPublish = (cameraId, sessionId) => {
 
   const initCamera = async (videoSource = undefined) => {
     try {
-      // 기존 세션이 있다면 먼저 정리
+      // 기존 세션이 있다면 먼저 정리하고 완료를 기다림
       if (cameraState?.session) {
         console.log(`[${cameraId}] 기존 세션 정리 중...`);
-        disconnectSession(cameraState.session, cameraId);
+        await disconnectSession(cameraState.session, cameraId);
+        console.log(`[${cameraId}] 기존 세션 정리 완료`);
       }
 
       setCameraState(cameraId, { error: null });
@@ -58,10 +59,10 @@ export const useVideoPublish = (cameraId, sessionId) => {
     }
   };
 
-  const stopPublish = () => {
+  const stopPublish = async () => {
     console.log(`[${cameraId}] 송출 중지...`);
     const { session } = cameraState;
-    disconnectSession(session, cameraId);
+    await disconnectSession(session, cameraId);
     resetCamera(cameraId);
     console.log(`[${cameraId}] 송출 중지 완료`);
   };

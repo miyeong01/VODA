@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { CameraTab, CameraCard } from '@/shared/ui';
@@ -33,17 +33,18 @@ function DashboardPage() {
   const eventId = useBidirectionalStore((state) => state.eventId) || useCallStore((state) => state.eventId);
 
   // 단방향/양방향 통화 제어
-  const { startCall, endCall: endUnidirectionalCall } = useCallStore();
-  const { endCall: endBidirectionalCall } = useBidirectionalStore();
+  const startCall = useCallStore((state) => state.startCall);
+  const endUnidirectionalCall = useCallStore((state) => state.endCall);
+  const endBidirectionalCall = useBidirectionalStore((state) => state.endCall);
 
-  // 통화 종료 핸들러 (양방향 우선)
-  const handleEndCall = () => {
+  // 통화 종료 핸들러 (양방향 우선) - useCallback으로 메모이제이션
+  const handleEndCall = useCallback(() => {
     if (isInCallBidirectional) {
       endBidirectionalCall();
     } else if (isInCallUnidirectional) {
       endUnidirectionalCall();
     }
-  };
+  }, [isInCallBidirectional, isInCallUnidirectional, endBidirectionalCall, endUnidirectionalCall]);
 
   // 개발 모드: 브라우저 콘솔에서 테스트 함수 노출
   useEffect(() => {

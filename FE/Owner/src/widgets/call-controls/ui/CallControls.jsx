@@ -34,6 +34,12 @@ function CallControls({ eventId, onVideoClick }) {
         className={`control-btn mic-btn ${isMuted ? 'muted' : ''}`}
         onClick={handleMuteToggle}
         aria-label={isMuted ? '마이크 켜기' : '마이크 끄기'}
+        style={{
+          background: isMuted
+            ? 'linear-gradient(135deg, #ef4444, #dc2626)'
+            : 'linear-gradient(135deg, #10b981, #059669)',
+          color: '#fff',
+        }}
       >
         {isMuted ? (
           // 마이크 꺼짐 아이콘
@@ -84,6 +90,11 @@ function CallControls({ eventId, onVideoClick }) {
         className="control-btn end-call-btn"
         onClick={handleEndCall}
         aria-label="통화 종료"
+        style={{
+          background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+          color: '#fff',
+          fontWeight: '600',
+        }}
       >
         <svg
           width="24"
@@ -106,6 +117,10 @@ function CallControls({ eventId, onVideoClick }) {
           className="control-btn video-btn"
           onClick={handleVideoClick}
           aria-label="비디오 보기"
+          style={{
+            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+            color: '#fff',
+          }}
         >
           <svg
             width="24"
