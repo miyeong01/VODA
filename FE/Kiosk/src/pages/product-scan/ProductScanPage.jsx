@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
 import { processPayment } from '@/features/payment';
@@ -8,6 +8,8 @@ import styles from './ProductScanPage.module.css';
 
 export function ProductScanPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const analysisSessionId = location.state?.analysisSessionId;
   const [inputValue, setInputValue] = useState('');
   const [cartItems, setCartItems] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
@@ -129,10 +131,7 @@ export function ProductScanPage() {
         name: item.name,
         count: item.quantity,
       }));
-  
-      // TODO: analysisSessionId는 결제시작확인 API 응답에서 받아와야 함
-      const analysisSessionId = 1; // 임시값
-  
+
       const response = await processPayment(analysisSessionId, customerItems);
 
       if (response.data.hasMismatch) {
