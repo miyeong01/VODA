@@ -35,13 +35,12 @@ public class Event extends BaseEntity {
   @Column(nullable = false)
   private EventType category;
 
-  @Column(nullable = false, length = 500)
+  @Column(length = 500)
   private String aiMessage;
 
   @Column
   private Integer aiScore;
 
-  @Column(nullable = false)
   private LocalDateTime startDateTime;
 
   @Column

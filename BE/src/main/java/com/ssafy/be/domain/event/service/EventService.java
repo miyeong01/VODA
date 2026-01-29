@@ -2,8 +2,6 @@ package com.ssafy.be.domain.event.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
-import com.ssafy.be.domain.aianalysis.dto.request.AiTheftEventRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiEventEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiMismatchEventRequest;
@@ -34,6 +32,8 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import com.ssafy.be.domain.video.entity.Video;
+import com.ssafy.be.domain.video.repository.VideoRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -61,6 +61,7 @@ public class EventService {
   private final NotificationService notificationService;
   private final AlarmService alarmService;
   private final AnalysisSessionRepository analysisSessionRepository;
+  private final VideoRepository videoRepository;
   private final ObjectMapper objectMapper;
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
@@ -99,6 +100,11 @@ public class EventService {
     List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
         .map(EventSummaryResponse::of)
         .collect(Collectors.toList());
+
+    // 3. nextCursor 계산 (마지막 이벤트의 ID)
+    Long nextCursor = eventSlice.hasNext() && !eventSlice.getContent().isEmpty()
+        ? eventSlice.getContent().get(eventSlice.getContent().size() - 1).getEventId()
+        : null;
 
     return EventListResponse.of(eventDtos, nextCursor, eventSlice.hasNext());
   }
@@ -187,17 +193,24 @@ public class EventService {
     Store store = findStoreBySession(request.getSessionId());
     String aiMessage = generateAiMessage(EventType.THEFT, request.getAiScore());
 
+    // videoId로 Video 엔티티 조회 (nullable)
+    Video video = null;
+    if (request.getVideoId() != null) {
+      video = videoRepository.findById(request.getVideoId()).orElse(null);
+    }
+
     Event event = Event.builder()
         .category(EventType.THEFT)
         .aiScore(request.getAiScore())
         .aiMessage(aiMessage)
         .startDateTime(request.getStartDateTime())
-        .thumbnailUrl(request.getThumbnailUrl())
         .store(store)
+        .video(video)
         .build();
 
     eventRepository.save(event);
-    log.info("도난 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+    log.info("도난 이벤트 생성 완료: eventId={}, storeId={}, videoId={}",
+        event.getEventId(), store.getStoreId(), request.getVideoId());
 
     // 1. Kiosk에 절도 의심 음성 URL 전송
     KioskNotification kioskNotification = KioskNotification.ofTheft(
@@ -225,10 +238,10 @@ public class EventService {
 
     // AI 인식 항목을 JSON으로 변환하여 세션에 저장
     String aiDetectedItemsJson = convertDetectionItemsToJson(request.getItems());
-    session.updateAiDetection(aiDetectedItemsJson, request.getThumbnailUrl());
+    session.updateAiDetection(request.getVideoId(), aiDetectedItemsJson, request.getStartDateTime());
 
-    log.info("AI 인식 결과 세션 저장 완료: sessionId={}, storeId={}, itemCount={}",
-        session.getSessionId(), store.getStoreId(),
+    log.info("AI 인식 결과 세션 저장 완료: sessionId={}, storeId={}, videoId={}, itemCount={}",
+        session.getSessionId(), store.getStoreId(), request.getVideoId(),
         request.getItems() != null ? request.getItems().size() : 0);
 
     return session.getSessionId();
@@ -255,17 +268,18 @@ public class EventService {
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {
-    Event event = eventRepository.findById(request.getEventId())
-        .orElseThrow(EventNotFoundException::new);
+    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
+        .orElseThrow(() -> new InvalidSessionException(request.getAnalysisSessionId()));
 
-    event.updateMismatchEndInfo(request.getHallClipUrl(), request.getKioskClipUrl(), request.getEndDateTime());
+    session.updateClipUrls(
+        request.getHallClipUrl(),
+        request.getKioskClipUrl(),
+        request.getEndDateTime(),
+        request.getThumbnailUrl()
+    );
 
-    if (request.getThumbnailUrl() != null) {
-      event.updateThumbnail(request.getThumbnailUrl());
-    }
-
-    log.info("불일치 이벤트 종료 처리 완료: eventId={}, hallClipUrl={}, kioskClipUrl={}",
-        event.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
+    log.info("AI 상품 인식 이벤트 종료 처리 완료: analysisSessionId={}, hallClipUrl={}, kioskClipUrl={}",
+        request.getAnalysisSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
   }
 
   public void saveDetectionItems(Event event, List<DetectionItemDto> items) {

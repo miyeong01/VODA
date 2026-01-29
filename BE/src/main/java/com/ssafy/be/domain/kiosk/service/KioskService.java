@@ -4,17 +4,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.be.domain.aianalysis.service.AiAnalysisService;
-import com.ssafy.be.domain.alarm.service.AlarmService;
-import com.ssafy.be.domain.event.entity.AiDetectionItem;
-import com.ssafy.be.domain.event.entity.Event;
-import com.ssafy.be.global.common.enums.EventType;
-import com.ssafy.be.domain.event.repository.AiDetectionRepository;
-import com.ssafy.be.domain.event.repository.EventRepository;
-import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;
 import com.ssafy.be.domain.kiosk.dto.request.KioskItemDto;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
-import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.DetectedItemDto;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
@@ -32,6 +24,9 @@ import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +36,6 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -53,12 +47,9 @@ public class KioskService {
 
   private final StoreRepository storeRepository;
   private final AnalysisSessionRepository analysisSessionRepository;
-  private final EventRepository eventRepository;
-  private final AiDetectionRepository aiDetectionRepository;
   private final ProductRepository productRepository;
   private final AiAnalysisService aiAnalysisService;
   private final NotificationService notificationService;
-  private final AlarmService alarmService;
   private final ObjectMapper objectMapper;
 
   @PersistenceContext
@@ -69,33 +60,20 @@ public class KioskService {
 
   /**
    * 상품 분석 시작
+   * - AI로 상품 사진 촬영 및 분석 시작 요청만 보냄
+   * - 실제 분석 결과는 AI 콜백(/ai/events/mismatch)으로 저장됨
    */
   @Transactional
-  public AnalysisStartResponse startAnalysis(Long storeId) {
+  public void startAnalysis(Long storeId) {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
     String sessionId = store.getSessionId();
 
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
+    // AI 분석 시작 요청
+    aiAnalysisService.analyzeProducts(sessionId);
 
-    String aiDetectedItemsJson = convertToJson(aiResponse.getItems());
-
-    String analysisSessionId = UUID.randomUUID().toString();
-    AnalysisSession session = AnalysisSession.create(analysisSessionId, store, aiDetectedItemsJson);
-    analysisSessionRepository.save(session);
-
-    log.info("상품 분석 세션 생성: sessionId={}, storeId={}, itemCount={}",
-        analysisSessionId, storeId, aiResponse.getItems().size());
-
-    List<DetectedItemDto> detectedItems = aiResponse.getItems().stream()
-        .map(item -> new DetectedItemDto(item.getName(), item.getCount()))
-        .collect(Collectors.toList());
-
-    return AnalysisStartResponse.builder()
-        .analysisSessionId(analysisSessionId)
-        .detectedItems(detectedItems)
-        .build();
+    log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
   }
 
   /**
@@ -169,13 +147,13 @@ public class KioskService {
     return PaymentResponse.builder()
         .success(true)
         .hasMismatch(hasMismatch)
-        .eventId(null)
         .mismatchItems(mismatchItems)
         .build();
   }
 
   /**
-   * 결제확인 - Event, AiDetectionItem 테이블 저장 + 알림 전송
+   * 결제확인 - Event 테이블 저장 및 알림 전송
+   * - owner 대시보드에 WS로 불일치 메시지 알림
    */
   @Transactional
   public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
@@ -186,31 +164,31 @@ public class KioskService {
       throw new IllegalStateException("결제하기를 먼저 진행해주세요.");
     }
 
-    Store store = session.getStore();
-    String sessionId = store.getSessionId();
-
     List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());
+    boolean hasMismatch = !mismatchItems.isEmpty();
 
     Long eventId = null;
-    boolean hasMismatch = !mismatchItems.isEmpty();
-    String message;
-
     if (hasMismatch) {
-      eventId = createMismatchEventWithNotification(store, session, mismatchItems);
-      message = "상품 불일치가 감지되어 이벤트가 생성되었습니다.";
+      // TODO: event 테이블 필드 확정 후 AnalysisSession 기반으로 Event 테이블에 저장 로직 구현
+      eventId = createMismatchEvent(session, mismatchItems);
       log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
-    } else {
-      message = "결제가 정상적으로 완료되었습니다.";
     }
 
-    aiAnalysisService.stopVideoRecording(sessionId);
     session.complete();
 
     return PaymentConfirmResponse.builder()
         .success(true)
         .eventId(eventId)
-        .message(message)
         .build();
+  }
+
+  /**
+   * TODO: event 테이블 필드 확정 후 구현
+   * AnalysisSession 기반으로 Event 테이블에 저장
+   */
+  private Long createMismatchEvent(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
+    // TODO: event 테이블 필드 확정 후 구현
+    return null;
   }
 
   // ==================== AI 결과 대기 ====================
@@ -313,83 +291,7 @@ public class KioskService {
     log.info("불일치 감지 → WS 알림 전송: storeId={}, mismatchCount={}", store.getStoreId(), mismatchNames.size());
   }
 
-  // ==================== Event 생성 ====================
-
-  private Long createMismatchEventWithNotification(Store store, AnalysisSession session,
-      List<PaymentResponse.MismatchItemDto> mismatchItems) {
-
-    List<String> mismatchNames = mismatchItems.stream()
-        .map(PaymentResponse.MismatchItemDto::getName)
-        .collect(Collectors.toList());
-
-    String aiMessage;
-    if (mismatchNames.size() == 1) {
-      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.", mismatchNames.get(0));
-    } else {
-      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.",
-          String.join(", ", mismatchNames));
-    }
-
-    Event event = Event.builder()
-        .category(EventType.MISMATCH)
-        .aiScore(null)
-        .aiMessage(aiMessage)
-        .startDateTime(LocalDateTime.now())
-        .thumbnailUrl(session.getThumbnailUrl())
-        .store(store)
-        .build();
-
-    eventRepository.save(event);
-
-    // AiDetectionItem 저장: AI(aiCount) + 고객(count) merge
-    List<DetectedItemDto> aiItems = parseAiDetectedItems(session.getAiDetectedItems());
-    List<CustomerItemForComparison> customerItems = parseCustomerItems(session.getCustomerItems());
-
-    Map<String, Integer> aiCountMap = aiItems.stream()
-        .collect(Collectors.toMap(DetectedItemDto::getName, DetectedItemDto::getCount, Integer::sum));
-    Map<String, Integer> customerCountMap = customerItems.stream()
-        .collect(Collectors.toMap(CustomerItemForComparison::getName, CustomerItemForComparison::getCount, Integer::sum));
-
-    Set<String> allNames = new HashSet<>();
-    allNames.addAll(aiCountMap.keySet());
-    allNames.addAll(customerCountMap.keySet());
-
-    for (String name : allNames) {
-      int aiCount = aiCountMap.getOrDefault(name, 0);
-      int customerCount = customerCountMap.getOrDefault(name, 0);
-
-      Product product = productRepository.findByName(name).orElse(null);
-
-      AiDetectionItem detectionItem = AiDetectionItem.builder()
-          .productName(name)
-          .count(customerCount)
-          .aiCount(aiCount)
-          .product(product)
-          .event(event)
-          .build();
-
-      aiDetectionRepository.save(detectionItem);
-      event.addAiDetectionItem(detectionItem);
-    }
-
-    KioskNotification kioskNotification = KioskNotification.ofMismatch(event.getEventId(), aiMessage);
-    notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
-
-    alarmService.createAlarm(store, event, aiMessage);
-
-    return event.getEventId();
-  }
-
   // ==================== JSON 변환 헬퍼 ====================
-
-  private String convertToJson(List<AiProductAnalysisResponse.DetectedProduct> items) {
-    try {
-      return objectMapper.writeValueAsString(items);
-    } catch (JsonProcessingException e) {
-      log.error("JSON 변환 실패", e);
-      return "[]";
-    }
-  }
 
   private List<DetectedItemDto> parseAiDetectedItems(String json) {
     try {
