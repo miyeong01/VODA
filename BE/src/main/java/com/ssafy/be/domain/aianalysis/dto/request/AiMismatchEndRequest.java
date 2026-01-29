@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.request;
+package com.ssafy.be.domain.aianalysis.dto.request;
 
 import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AiMismatchEndRequest {
 
-  private Long eventId;
+  private String analysisSessionId;
   private String hallClipUrl;
   private String kioskClipUrl;
   private LocalDateTime endDateTime;

@@ -1,29 +1,66 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
+import { processPayment } from '@/features/payment';
+import { searchItems } from '@/features/item-search/api/searchItems';
 import styles from './ProductScanPage.module.css';
 
 export function ProductScanPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const analysisSessionId = location.state?.analysisSessionId;
   const [inputValue, setInputValue] = useState('');
   const [cartItems, setCartItems] = useState([]);
+  const [searchResults, setSearchResults] = useState([]);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [showDropdown, setShowDropdown] = useState(false);
 
   // TODO: 관리자와 대화중 상태 (RTC 연동 후 구현)
   const [isConnectedToAdmin, setIsConnectedToAdmin] = useState(false);
+
+  // 입력값 변경 시 상품 검색 API 호출
+  useEffect(() => {
+    if (!inputValue.trim()) {
+      setSearchResults([]);
+      setShowDropdown(false);
+      return;
+    }
+
+    const fetchItems = async () => {
+      try {
+        const response = await searchItems(inputValue.trim());
+        setSearchResults(response.data.items || []);
+        setShowDropdown(true);
+      } catch (error) {
+        console.error('상품 검색 실패:', error);
+        setSearchResults([]);
+      }
+    };
+
+    const debounceTimer = setTimeout(fetchItems, 300);
+    return () => clearTimeout(debounceTimer);
+  }, [inputValue]);
 
   // 불일치 모달 상태
   const [showMismatchModal, setShowMismatchModal] = useState(false);
   // TODO: AI 분석 데이터 연동하여 실제 누락 상품 정보 받아오기
   const [mismatchedProduct, setMismatchedProduct] = useState({ name: '월드콘', quantity: 1 });
 
+  // 드롭다운에서 상품 선택
+  const handleSelectItem = (item) => {
+    setSelectedItem(item);
+    setInputValue(item.name);
+    setShowDropdown(false);
+  };
+
   // 장바구니에 상품 추가
   const handleAddItem = () => {
-    if (!inputValue.trim()) return;
+    if (!selectedItem) return;
 
     // 이미 있는 상품인지 확인
     const existingIndex = cartItems.findIndex(
-      (item) => item.name === inputValue.trim()
+      (item) => item.name === selectedItem.name
     );
 
     if (existingIndex !== -1) {
@@ -33,20 +70,20 @@ export function ProductScanPage() {
       setCartItems(newItems);
     } else {
       // 새 상품 추가
-      // TODO: API에서 상품 정보 조회 (상품 번호 -> 명칭, 가격, 이미지)
       setCartItems([
         ...cartItems,
         {
           id: Date.now(),
-          name: inputValue.trim(),
+          name: selectedItem.name,
+          barcode: selectedItem.barcode,
           quantity: 1,
-          // TODO: 실제 상품 이미지 URL
           image: null,
         },
       ]);
     }
 
     setInputValue('');
+    setSelectedItem(null);
   };
 
   // Enter 키로 추가
@@ -86,19 +123,30 @@ export function ProductScanPage() {
     navigate('/');
   };
 
-  // 결제하기
-  const handlePayment = () => {
-    // TODO: AI 분석 결과와 장바구니 비교 로직 구현
-    // 현재는 테스트를 위해 항상 불일치 모달 표시
-    const hasMismatch = true; // TODO: 실제 비교 로직으로 대체
+  // 결제 처리
+  const handlePayment = async () => {
+    try {
+      // cartItems를 API 형식으로 변환: {name, count}
+      const customerItems = cartItems.map((item) => ({
+        name: item.name,
+        count: item.quantity,
+      }));
 
-    if (hasMismatch) {
-      // TODO: AI에서 받아온 누락 상품 정보로 설정
-      // setMismatchedProduct({ name: '누락상품명', quantity: 누락수량 });
-      setShowMismatchModal(true);
-    } else {
-      // 일치 시 결제완료 페이지로 이동
-      navigate('/payment-complete'); // TODO: 결제완료 페이지 경로 확인
+      const response = await processPayment(analysisSessionId, customerItems);
+
+      if (response.data.hasMismatch) {
+        // 불일치 시 mismatchItems로 모달 데이터 설정
+        if (response.data.mismatchItems && response.data.mismatchItems.length > 0) {
+          const firstMismatch = response.data.mismatchItems[0];
+          setMismatchedProduct({ name: firstMismatch.name, quantity: firstMismatch.aiCount });
+        }
+        setShowMismatchModal(true);
+      } else {
+        // 일치 시 결제완료 페이지로 이동
+        navigate('/payment-complete');
+      }
+    } catch (error) {
+      console.error('결제 처리 실패:', error);
     }
   };
 
@@ -147,14 +195,32 @@ export function ProductScanPage() {
         <div className={styles.cartWrapper}>
           {/* 입력 영역 - 장바구니 위 별도 공간 */}
           <div className={styles.inputArea}>
-            <input
-              type="text"
-              className={styles.input}
-              placeholder="상품명 입력"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-            />
+            <div className={styles.inputWrapper}>
+              <input
+                type="text"
+                className={styles.input}
+                placeholder="상품명 입력"
+                value={inputValue}
+                onChange={(e) => {
+                  setInputValue(e.target.value);
+                  setSelectedItem(null);
+                }}
+                onKeyDown={handleKeyDown}
+              />
+              {showDropdown && searchResults.length > 0 && (
+                <ul className={styles.dropdown}>
+                  {searchResults.map((item) => (
+                    <li
+                      key={item.barcode}
+                      className={styles.dropdownItem}
+                      onClick={() => handleSelectItem(item)}
+                    >
+                      {item.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <button className={styles.addButton} onClick={handleAddItem}>
               추가
             </button>

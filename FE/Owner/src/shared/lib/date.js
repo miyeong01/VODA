@@ -50,3 +50,27 @@ export const formatDateToApi = (date) => {
   const day = String(d.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
+
+/**
+ * 알림 시간 포맷 (datetime → HH:mm)
+ */
+export const formatAlarmTime = (datetime) => {
+  if (!datetime) return ''
+  const date = new Date(datetime)
+  return date.toLocaleTimeString('ko-KR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
+/**
+ * 알림 날짜 포맷 (datetime → M월 D일)
+ */
+export const formatAlarmDate = (datetime) => {
+  if (!datetime) return ''
+  const date = new Date(datetime)
+  const month = date.getMonth() + 1
+  const day = date.getDate()
+  return `${month}월 ${day}일`
+}

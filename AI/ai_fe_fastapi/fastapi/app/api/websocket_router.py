@@ -3,46 +3,61 @@ WebSocket 프레임 수신 라우터
 
 AI Viewer에서 전송한 프레임을 수신하고 처리합니다.
 """
+import asyncio
 import json
 import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from app.services.frame_processor import process_frame, get_buffer_stats
 
-logger = logging.getLogger(__name__)
+from app.core.utils import base64_to_cv2
+from app.services.session_manager import session_manager
+from app.services.inference_pipline import run_ai_pipeline, initialize_ai_model
+
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
-# 활성 WebSocket 연결 관리
-_active_connections: dict = {}
+# 라우터 로드시 모델 초기화 시도
+if __name__ != "__main__":
+    initialize_ai_model()
 
 
+# =================================================================
+# Frame 처리 엔드포인트
+# =================================================================
 @router.websocket("/ws/frame")
 async def websocket_frame_endpoint(websocket: WebSocket):
     """
-    Step 2: WebSocket 프레임 수신 엔드포인트
+    Step 2: 실시간 AI 분석 WebSocket 엔드포인트
 
-    AI Viewer에서 캡처한 프레임을 실시간으로 수신합니다.
+    AI Viewer(Client)에서 전송한 프레임을 수신하고, 
+    서버의 AI 파이프라인(YOLO + TSM)을 통해 도난/이상 행동을 분석합니다.
+
+    [핵심 로직]
+    1. **세션 격리 (Session Isolation)**: 연결된 클라이언트마다 `SessionAIState`를 생성하여 버퍼와 상태를 독립적으로 관리합니다.
+    2. **비동기 처리 (Non-blocking)**: CPU/GPU 연산이 무거운 AI 추론 로직을 `run_in_executor`로 실행하여 WebSocket 통신이 끊기지 않도록 처리합니다.
 
     Expected JSON Format:
     ```json
     {
         "sessionId": "store-123-uuid",
-        "cameraRole": "KIOSK" | "MAIN_HALL",
         "timestamp": 1706284800000,
         "image": "data:image/jpeg;base64,/9j/4AAQ..."
     }
     ```
 
     Flow:
-    1. WebSocket 연결 수락 (Accept)
-    2. JSON 데이터 수신
-    3. cameraRole과 image(Base64) 파싱
-    4. Base64 -> OpenCV 이미지 변환
-    5. 카메라별 처리 함수 호출
-    6. 프레임 버퍼에 저장
+    1. **Connection**: WebSocket 연결 수락 및 고유 세션 상태(`SessionAIState`) 초기화
+    2. **Receive**: JSON 데이터 수신 (Base64 이미지 포함)
+    3. **Preprocessing**: Base64 문자열 -> OpenCV 이미지(Numpy) 변환
+    4. **AI Inference (Async)**: 
+       - 별도 스레드풀에서 `run_ai_pipeline` 실행
+       - YOLO(사람 감지) -> Frame Buffer(저장) -> TSM(행동 인식) -> Voting(결과 판단)
+    5. **Response**: 분석 결과(도난 여부, 신뢰도, 상태 메시지)를 클라이언트로 JSON 전송
     """
     await websocket.accept()
     client_id = id(websocket)
-    _active_connections[client_id] = websocket
+
+    # 세션 상태 생성
+    current_state = session_manager.add_session(client_id)
 
     logger.info(f"[WebSocket] 연결 수락: client_id={client_id}")
 
@@ -55,35 +70,42 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 # JSON 파싱
                 frame_data = json.loads(data)
 
-                # 프레임 처리 (파싱 -> 변환 -> 라우팅)
-                result = process_frame(frame_data)
+                # image 디코딩
+                image = base64_to_cv2(frame_data.get("image"))
+                if image is None:
+                    continue
 
-                if result is None:
-                    # 처리 실패 시 에러 응답
-                    await websocket.send_json({
-                        "status": "error",
-                        "message": "Frame processing failed"
-                    })
-                else:
-                    # 성공 응답 (선택적 - 클라이언트가 확인 필요 시)
-                    # 매 프레임마다 응답하면 부하가 크므로 생략 가능
-                    pass
+                # AI 파이프라인 실행(비동기 래핑), gpu 사용해야함.
+                loop = asyncio.get_event_loop()
+                ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
 
-            except json.JSONDecodeError as e:
-                logger.warning(f"[WebSocket] JSON 파싱 오류: {e}")
-                await websocket.send_json({
-                    "status": "error",
-                    "message": "Invalid JSON format"
-                })
+                print(f"[AI Result] {ai_result}")       # 디버깅용 print문, 서버 배포시 삭제
+
+                # 결과 전송
+                response = {
+                    "sessionId": current_state.session_id,
+                    "timestamp": frame_data.get("timestamp"),
+                    "status": ai_result["status"],
+                    "isTheft": ai_result["is_theft"],
+                    "confidence": ai_result["confidence"],
+                    # 필요하다면 박스 좌표도 리턴
+                    # "bbox": list(current_state.bbox_buffer[-1]) if current_state.bbox_buffer[-1] is not None else []
+                }
+                
+                await websocket.send_json(response)
+
+            except json.JSONDecodeError:
+                continue
+            except Exception as e:
+                logger.error(f"[Frame Error] {e}")
+                # 에러 발생 시에도 연결 유지 시도
 
     except WebSocketDisconnect:
         logger.info(f"[WebSocket] 연결 종료: client_id={client_id}")
     except Exception as e:
-        logger.error(f"[WebSocket] 예외 발생: {e}")
+        logger.error(f"[WebSocket] 치명적 오류: {e}")
     finally:
-        # 연결 제거
-        if client_id in _active_connections:
-            del _active_connections[client_id]
+        session_manager.remove_session(client_id)
 
 
 @router.websocket("/ws/status")
@@ -99,22 +121,19 @@ async def websocket_status_endpoint(websocket: WebSocket):
     try:
         while True:
             # 버퍼 상태 전송
-            stats = get_buffer_stats()
+            stats = session_manager.get_all_session_stats()
+            active_count = session_manager.get_active_count()
+
             await websocket.send_json({
                 "type": "status",
-                "data": stats
+                "data": stats,
+                "count" : active_count
             })
 
             # 1초 대기
-            import asyncio
             await asyncio.sleep(1)
 
     except WebSocketDisconnect:
         logger.info("[WebSocket] 상태 모니터링 연결 종료")
     except Exception as e:
         logger.error(f"[WebSocket] 상태 모니터링 오류: {e}")
-
-
-def get_active_connections_count() -> int:
-    """활성 WebSocket 연결 수 반환"""
-    return len(_active_connections)

@@ -24,7 +24,12 @@ class OpenViduBidirectional {
 
       // 상대방 스트림 수신 이벤트
       this.session.on('streamCreated', (event) => {
-        console.log('[OpenViduBidirectional] 상대방 스트림 생성:', event.stream);
+        console.log('[OpenViduBidirectional] 🎵 상대방 스트림 생성:', {
+          streamId: event.stream.streamId,
+          hasAudio: event.stream.hasAudio,
+          hasVideo: event.stream.hasVideo,
+          connection: event.stream.connection.connectionId
+        });
 
         if (event.stream.hasAudio) {
           if (!this.audioElement) {
@@ -35,9 +40,11 @@ class OpenViduBidirectional {
           }
 
           this.subscriber = this.session.subscribe(event.stream, 'remote-audio-bidirectional');
-          console.log('[OpenViduBidirectional] 상대방 오디오 구독');
+          console.log('[OpenViduBidirectional] ✅ 상대방 오디오 구독 완료');
 
           if (onStreamCreated) onStreamCreated(this.subscriber);
+        } else {
+          console.warn('[OpenViduBidirectional] ⚠️ 수신된 스트림에 오디오가 없습니다');
         }
       });
 
@@ -50,14 +57,25 @@ class OpenViduBidirectional {
       await this.session.connect(token);
 
       // 내 오디오 발행 (양방향이므로 바로 publish)
+      console.log('[OpenViduBidirectional] 🎤 마이크 권한 요청 중...');
       this.publisher = await this.OV.initPublisherAsync(undefined, {
         audioSource: undefined,
         videoSource: false,
         publishAudio: true,
         publishVideo: false,
       });
+      console.log('[OpenViduBidirectional] ✅ 마이크 권한 허용됨');
 
       await this.session.publish(this.publisher);
+
+      // 🔍 Publisher 오디오 트랙 확인
+      const audioTrack = this.publisher.stream.getMediaStream().getAudioTracks()[0];
+      console.log('[OpenViduBidirectional] 🔊 로컬 오디오 발행:', {
+        hasAudio: this.publisher.stream.hasAudio,
+        audioEnabled: audioTrack?.enabled,
+        audioLabel: audioTrack?.label,
+        readyState: audioTrack?.readyState
+      });
 
       this.connectionState = 'connected';
       console.log('[OpenViduBidirectional] 양방향 연결 완료');
@@ -65,6 +83,20 @@ class OpenViduBidirectional {
       return true;
     } catch (error) {
       this.connectionState = 'failed';
+
+      // 마이크 권한 에러 처리
+      if (error.name === 'DEVICE_ACCESS_DENIED' || error.name === 'NotAllowedError') {
+        console.error('[OpenViduBidirectional] ❌ 마이크 권한이 거부되었습니다:', error);
+        const permissionError = new Error('마이크 권한이 필요합니다.');
+        permissionError.name = 'MICROPHONE_PERMISSION_DENIED';
+        permissionError.originalError = error;
+
+        if (onError) {
+          onError(permissionError);
+        }
+        throw permissionError;
+      }
+
       console.error('[OpenViduBidirectional] 연결 실패:', error);
       if (onError) onError(error);
       throw error;

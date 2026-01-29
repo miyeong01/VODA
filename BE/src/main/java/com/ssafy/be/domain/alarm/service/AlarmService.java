@@ -13,6 +13,7 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -64,19 +65,36 @@ public class AlarmService {
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
+    LocalDateTime lastAlarmTime = null;
+    if (request.getLastAlarmId() != null) {
+      // "마지막으로 본 알림이 200번이야? 걔가 언제 왔던 애인지 확인해보자"
+      Alarm lastAlarm = alarmRepository.findById(request.getLastAlarmId()).orElse(null);
+      if (lastAlarm != null) {
+        lastAlarmTime = lastAlarm.getTime();
+      }
+    }
+
     // Slice로 데이터 조회 (안 읽은 것만)
     Slice<Alarm> alarmSlice = alarmRepository.findAlarms(
         store.getStoreId(),
-        request.getLastAlarmId(),
+        lastAlarmTime,
         pageRequest
     );
+
+    // nextCursor 계산 (Slice 목록의 맨 마지막 ID)
+    Long nextCursor = null;
+    if (!alarmSlice.getContent().isEmpty()) {
+      nextCursor = alarmSlice.getContent()
+          .get(alarmSlice.getContent().size() - 1)
+          .getAlarmId();
+    }
 
     // DTO 변환
     List<AlarmResponse> alarmDtos = alarmSlice.getContent().stream()
         .map(AlarmResponse::of)
         .collect(Collectors.toList());
 
-    return AlarmListResponse.of(alarmDtos, alarmSlice.hasNext());
+    return AlarmListResponse.of(alarmDtos, nextCursor, alarmSlice.hasNext());
   }
 
   /**
@@ -93,7 +111,7 @@ public class AlarmService {
   @Transactional
   public void markAsRead(Long userId, Long alarmId) {
     Alarm alarm = alarmRepository.findById(alarmId)
-        .orElseThrow(() -> new AlarmNotFoundException());
+        .orElseThrow(AlarmNotFoundException::new);
 
     // 알림의 주인(점포)이 맞는지 검증
     validateStoreAndAccess(alarm.getStore().getStoreId(), userId);
@@ -115,7 +133,7 @@ public class AlarmService {
    */
   private Store validateStoreAndAccess(Long storeId, Long userId) {
     Store store = storeRepository.findById(storeId)
-        .orElseThrow(() -> new StoreNotFoundException());
+        .orElseThrow(StoreNotFoundException::new);
 
     if (!store.getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();

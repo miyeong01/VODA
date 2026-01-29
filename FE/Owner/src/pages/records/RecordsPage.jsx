@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react'
+import { useMemo, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -100,6 +100,31 @@ function RecordsPage() {
   // 로딩 상태
   const isLoading = statsLoading || recordsLoading
 
+  // 무한 스크롤: Intersection Observer
+  const observerRef = useRef(null)
+  const listRef = useRef(null)
+  const lastElementRef = useCallback(
+    (node) => {
+      if (isFetchingNextPage) return
+      if (observerRef.current) observerRef.current.disconnect()
+
+      observerRef.current = new IntersectionObserver(
+        (entries) => {
+          if (entries[0].isIntersecting && hasNextPage) {
+            fetchNextPage()
+          }
+        },
+        {
+          root: listRef.current, // 스크롤 컨테이너를 root로 지정
+          rootMargin: '100px', // 바닥에서 100px 전에 미리 로드
+        }
+      )
+
+      if (node) observerRef.current.observe(node)
+    },
+    [isFetchingNextPage, hasNextPage, fetchNextPage]
+  )
+
   return (
     <div className="records-page">
       <Header />
@@ -129,7 +154,7 @@ function RecordsPage() {
           </div>
         </div>
 
-        <div className="records-list">
+        <div className="records-list" ref={listRef}>
           {isLoading ? (
             <div className="records-loading">로딩 중...</div>
           ) : records.length === 0 ? (
@@ -143,14 +168,10 @@ function RecordsPage() {
                   onClick={() => navigate(`/records/${record.videoId}`, { state: { record } })}
                 />
               ))}
-              {hasNextPage && (
-                <button
-                  className="records-load-more"
-                  onClick={() => fetchNextPage()}
-                  disabled={isFetchingNextPage}
-                >
-                  {isFetchingNextPage ? '로딩 중...' : '더 보기'}
-                </button>
+              {/* 무한 스크롤 감지 요소 */}
+              <div ref={lastElementRef} className="records-scroll-trigger" />
+              {isFetchingNextPage && (
+                <div className="records-loading">로딩 중...</div>
               )}
             </>
           )}

@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.request;
+package com.ssafy.be.domain.aianalysis.dto.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -9,7 +9,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class DetectionItemDto {
 
-  private String barcode;
-  private Integer count;
+  private String name;
   private Integer aiCount;
 }

@@ -28,13 +28,11 @@ function ProgressBar({ progress, onSeek, timePoints = [], duration, onMarkerClic
   const getMarkerColor = (type) => {
     switch (type) {
       case 'theft':
-        return '#ef4444'; // 빨강
-      case 'entry':
-        return '#3b82f6'; // 파랑
-      case 'payment':
-        return '#22c55e'; // 초록
+        return '#ef4444'; // 빨강 (절도 의심)
+      case 'mismatch':
+        return '#3b82f6'; // 파랑 (결제 불일치)
       default:
-        return '#f59e0b'; // 주황
+        return '#6b7280'; // 회색 (일반)
     }
   };
 

@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.request;
+package com.ssafy.be.domain.aianalysis.dto.request;
 
 import java.time.LocalDateTime;
 import lombok.Getter;
@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class AiTheftEventRequest extends AiEventBaseRequest {
 
-  public AiTheftEventRequest(String sessionId, String cameraRole, Integer aiScore, LocalDateTime startDateTime, String thumbnailUrl) {
-    super(sessionId, cameraRole, aiScore, startDateTime, thumbnailUrl);
+  public AiTheftEventRequest(Long videoId, String sessionId, String cameraRole, Integer aiScore, LocalDateTime startDateTime) {
+    super(videoId, sessionId, cameraRole, aiScore, startDateTime);
   }
 }

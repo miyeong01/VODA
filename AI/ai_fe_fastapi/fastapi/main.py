@@ -1,25 +1,20 @@
-"""
-AI Frame Analysis FastAPI Server
-
-OpenVidu 세션의 영상 프레임을 수신하고 분석하는 서버입니다.
-
-실행 방법:
-    uvicorn main:app --reload --host 0.0.0.0 --port 8000
-
-테스트:
-    1. POST /analysis/start로 분석 시작
-    2. WebSocket ws://localhost:8000/ws/frame 로 프레임 수신
-    3. GET /analysis/status로 상태 확인
-"""
 import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+
+# [변경] 모듈 임포트 경로 수정
 from app.api import analysis_router, websocket_router
-from app.services.browser_service import stop_all_browsers
+from app.services.browser_service import stop_all_browsers, get_active_browsers
 from app.core.config import get_settings
+
+# [신규] 리팩토링된 서비스 모듈 임포트
+from app.services.session_manager import session_manager
+from app.services.inference_pipline import initialize_ai_model
+
+
 
 # 로깅 설정
 logging.basicConfig(
@@ -33,11 +28,8 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """
     애플리케이션 라이프사이클 관리
-
-    - startup: 서버 시작 시 초기화
-    - shutdown: 서버 종료 시 정리
     """
-    # Startup
+    # 1. Startup
     settings = get_settings()
     logger.info("=" * 50)
     logger.info("AI Frame Analysis Server Starting...")
@@ -46,9 +38,13 @@ async def lifespan(app: FastAPI):
     logger.info(f"Backend URL: {settings.BACKEND_URL}")
     logger.info("=" * 50)
 
+    # [변경] AI 모델 초기화 (경로 검증 로직은 initialize_ai_model 내부로 이동됨)
+    logger.info("[System] AI 모델 초기화 시도...")
+    initialize_ai_model()
+    
     yield
 
-    # Shutdown
+    # 2. Shutdown
     logger.info("Server shutting down...")
     stop_all_browsers()
     logger.info("All browsers stopped. Goodbye!")
@@ -65,7 +61,7 @@ app = FastAPI(
 # CORS 설정
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 개발 중에는 모든 origin 허용
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -75,7 +71,7 @@ app.add_middleware(
 app.include_router(analysis_router.router)
 app.include_router(websocket_router.router)
 
-# Static 파일 서빙 (Docker/RunPod 환경에서 React 빌드 결과물 서빙)
+# Static 파일 서빙
 static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir, html=True), name="static")
@@ -102,15 +98,12 @@ async def root():
 @app.get("/health")
 async def health_check():
     """헬스 체크 엔드포인트"""
-    from app.api.websocket_router import get_active_connections_count
-    from app.services.browser_service import get_active_browsers
-    from app.services.frame_processor import get_buffer_stats
-
+    # [변경] session_manager를 통해 상태 조회
     return {
         "status": "healthy",
         "activeBrowsers": len(get_active_browsers()),
-        "activeWebsockets": get_active_connections_count(),
-        "bufferStats": get_buffer_stats()
+        "activeWebsockets": session_manager.get_active_count(),
+        "sessions": session_manager.get_all_session_stats()  # 상세 세션 정보
     }
 
 

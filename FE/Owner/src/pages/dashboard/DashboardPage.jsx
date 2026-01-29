@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { CameraTab, CameraCard } from '@/shared/ui';
-import { CallControls } from '@/widgets/call-controls';
-import { useCallStore } from '@/features/voice-call';
+import { useCallStore, useBidirectionalStore } from '@/features/voice-call';
 import { useVideoStream } from '@/features/video-stream';
 import './DashboardPage.css';
 
@@ -25,10 +24,23 @@ function DashboardPage() {
   // WebRTC 영상 스트리밍
   const { subscribers, isConnected, error } = useVideoStream('store_105');
 
-  // 통화 상태 관리
-  const isInCall = useCallStore((state) => state.isInCall);
-  const eventId = useCallStore((state) => state.eventId);
-  const { startCall, endCall } = useCallStore();
+  // 통화 상태 관리 (단방향 + 양방향)
+  const isInCallUnidirectional = useCallStore((state) => state.isInCall);
+  const isInCallBidirectional = useBidirectionalStore((state) => state.isInCall);
+
+  // 단방향/양방향 통화 제어
+  const startCall = useCallStore((state) => state.startCall);
+  const endUnidirectionalCall = useCallStore((state) => state.endCall);
+  const endBidirectionalCall = useBidirectionalStore((state) => state.endCall);
+
+  // 통화 종료 핸들러 (양방향 우선) - useCallback으로 메모이제이션
+  const handleEndCall = useCallback(() => {
+    if (isInCallBidirectional) {
+      endBidirectionalCall();
+    } else if (isInCallUnidirectional) {
+      endUnidirectionalCall();
+    }
+  }, [isInCallBidirectional, isInCallUnidirectional, endBidirectionalCall, endUnidirectionalCall]);
 
   // 개발 모드: 브라우저 콘솔에서 테스트 함수 노출
   useEffect(() => {
@@ -36,7 +48,7 @@ function DashboardPage() {
       window.testCall = {
         start: () => startCall({ callType: 'customer-request' }),
         startWithEvent: (eventId) => startCall({ eventId, callType: 'theft-detection' }),
-        end: endCall,
+        end: handleEndCall,
       };
       console.log('통화 테스트: window.testCall.start() / .end()');
     }
@@ -46,7 +58,7 @@ function DashboardPage() {
         delete window.testCall;
       }
     };
-  }, [startCall, endCall]);
+  }, [startCall, handleEndCall]);
 
   // 탭 목록 (전체 + 각 카메라)
   const tabs = [
@@ -103,19 +115,6 @@ function DashboardPage() {
             ))
           )}
         </div>
-
-        {/* 통화 컨트롤 (통화 중일 때만 표시) */}
-        {isInCall && (
-          <div className="call-controls-overlay">
-            <CallControls
-              eventId={eventId}
-              onEndCall={endCall}
-              onVideoClick={() => {
-                console.log('비디오 보기:', eventId);
-              }}
-            />
-          </div>
-        )}
       </main>
     </div>
   );

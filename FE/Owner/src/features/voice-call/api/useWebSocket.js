@@ -11,9 +11,11 @@ export const useWebSocket = (onCallRequest, onCallStatus) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
-    // WebSocket 서버 URL - 백엔드에 직접 연결 (프록시 우회)
-    const backendUrl = import.meta.env.VITE_API_TARGET || 'https://vodaa.shop:8080';
-    const wsUrl = `${backendUrl}/ws`;
+    // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
+    // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
+    // - Docker/배포: /ws → Nginx 프록시 → backend:8080/ws
+    const wsPath = import.meta.env.VITE_WS_URL || '/ws';
+    const wsUrl = `${window.location.origin}${wsPath}`;
 
     // STOMP 클라이언트 생성
     const client = new Client({

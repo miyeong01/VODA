@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.video.service;
 
-import com.ssafy.be.domain.ainalysis.dto.request.AiVideoEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiVideoEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiVideoStartRequest;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.exception.CameraNotFoundException;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
@@ -11,12 +12,16 @@ import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.video.dto.request.VideoListRequest;
+import com.ssafy.be.domain.video.dto.response.VideoDetailResponse;
 import com.ssafy.be.domain.video.dto.response.VideoListResponse;
 import com.ssafy.be.domain.video.dto.response.VideoResponse;
 import com.ssafy.be.domain.video.dto.response.VideoStatsResponse;
 import com.ssafy.be.domain.video.entity.Video;
+import com.ssafy.be.domain.video.exception.VideoNotFoundException;
 import com.ssafy.be.domain.video.repository.VideoRepository;
 import com.ssafy.be.global.common.enums.CameraRole;
+import com.ssafy.be.global.common.enums.EventType;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -54,15 +59,33 @@ public class VideoService {
         ? request.getEndDate().atTime(23, 59, 59)
         : LocalDateTime.now();
 
-    String type = request.getType() != null ? request.getType() : "ALL";
-    String categoryName = (type.equals("ALL") || type.equals("NORMAL")) ? null : type;
+    EventType category = null;
+    if (request.getType() != null) {
+      category = EventType.from(request.getType());
+    }
+
+    LocalDateTime lastVideoStartTime = null;
+    if (request.getLastVideoId() != null) {
+      // "마지막으로 본 비디오가 200번이야? 걔가 언제 찍힌 건지 확인해보자"
+      Video lastVideo = videoRepository.findById(request.getLastVideoId()).orElse(null);
+      if (lastVideo != null) {
+        lastVideoStartTime = lastVideo.getStartDateTime();
+      }
+    }
 
     // 3. Slice 조회 (size만 넘기면 알아서 size+1을 조회함)
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
     Slice<Video> videoSlice = videoRepository.findVideosWithSlice(
-        storeId, type, categoryName, start, end, request.getLastVideoId(), pageRequest
+        storeId, category, start, end, lastVideoStartTime, pageRequest
     );
+
+    Long nextCursor = null;
+    if (videoSlice.hasContent()) {
+      nextCursor = videoSlice.getContent()
+          .get(videoSlice.getContent().size() - 1)
+          .getVideoId();
+    }
 
     // 4. DTO 변환 (Setter 대신 정적 팩토리 메서드 사용)
     List<VideoResponse> videoDtos = videoSlice.getContent().stream()
@@ -71,18 +94,14 @@ public class VideoService {
               .map(e -> e.getCategory().name())
               .distinct()
               .toList();
-
-          // 대표 썸네일 추출: 연결된 이벤트 중 첫 번째의 썸네일 사용
-          String repThumbnail = v.getEvents().isEmpty() ? null : v.getEvents().get(0).getThumbnailUrl();
-
-          return VideoResponse.of(v, categories, repThumbnail);
+          return VideoResponse.of(v, categories);
         })
         .toList();
 
-    return VideoListResponse.of(videoDtos, videoSlice.hasNext());
+    return VideoListResponse.of(videoDtos, nextCursor, videoSlice.hasNext());
   }
 
-  public VideoStatsResponse getVideoStats(Long userId, Long storeId) {
+  public VideoStatsResponse getVideoStats(Long userId, Long storeId, LocalDate startDate, LocalDate endDate) {
     // 1. 권한 체크
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
@@ -90,8 +109,16 @@ public class VideoService {
       throw new StoreAccessDeniedException();
     }
 
+    LocalDateTime start = (startDate != null)
+        ? startDate.atStartOfDay()
+        : LocalDateTime.of(2000, 1, 1, 0, 0);
+
+    LocalDateTime end = (endDate != null)
+        ? endDate.atTime(23, 59, 59)
+        : LocalDateTime.now();
+
     // 2. 결과 조회
-    List<Object[]> results = videoRepository.findStatsByStore(storeId);
+    List<Object[]> results = videoRepository.findStatsByStore(storeId, start, end);
     Object[] result = (results != null && !results.isEmpty()) ? results.get(0) : new Object[]{0L, 0L, 0L, 0L, 0L};
 
     // 3. 데이터 추출
@@ -113,35 +140,58 @@ public class VideoService {
     return VideoStatsResponse.of(allCount, stats);
   }
 
+  public VideoDetailResponse getVideoDetail(Long userId, Long videoId) {
+    Video video = videoRepository.findVideoWithEvents(videoId)
+        .orElseThrow(VideoNotFoundException::new);
+
+    Long ownerId = video.getCamera().getStore().getUser().getUserId();
+    if (!ownerId.equals(userId)) {
+      throw new StoreAccessDeniedException();
+    }
+
+    return VideoDetailResponse.of(video);
+  }
+
+  /**
+   * Video 엔티티 생성
+   * - 객체 감지해서 영상 녹화 시작할 때 호출
+   * - sessionId로 Store 찾고, Store + cameraRole로 Camera 찾아서 연결
+   */
   @Transactional
-  public Long saveVideoFromAi(AiVideoEndRequest request) {
-    // 1. Camera 조회
+  public Long createVideo(AiVideoStartRequest request) {
     CameraRole role = CameraRole.valueOf(request.getCameraRole());
+
+    // sessionId와 cameraRole로 Camera 조회
     Camera camera = cameraRepository.findByStore_SessionIdAndRole(request.getSessionId(), role)
         .orElseThrow(() -> new CameraNotFoundException(
             "세션 ID와 역할에 해당하는 카메라를 찾을 수 없습니다: sessionId=" + request.getSessionId() + ", role=" + role));
 
-    // 2. 중복 체크
-    if (videoRepository.findByVideoUrl(request.getVideoUrl()).isPresent()) {
-      log.warn("이미 존재하는 영상입니다: videoUrl={}", request.getVideoUrl());
-      return null;
-    }
-
-    // 3. Video 저장
     Video video = Video.builder()
-        .videoUrl(request.getVideoUrl())
         .startDateTime(request.getStartDateTime())
-        .duration(request.getDuration())
         .camera(camera)
         .build();
 
     videoRepository.save(video);
-    log.info("AI 영상 저장 완료: videoId={}, cameraId={}", video.getVideoId(), camera.getCameraId());
-
-    // 4. 해당 시간대 Event들에 Video 연결
-    linkEventsToVideo(video, camera.getStore().getStoreId(), request.getStartDateTime(), request.getDuration());
+    log.info("Video 엔티티 생성 완료: videoId={}, cameraId={}",
+        video.getVideoId(), camera.getCameraId());
 
     return video.getVideoId();
+  }
+
+  /**
+   * Video 엔티티 업데이트
+   * - AI 영상 녹화 완료 시 호출
+   * - videoUrl, duration 업데이트
+   */
+  @Transactional
+  public void updateVideo(AiVideoEndRequest request) {
+    Video video = videoRepository.findById(request.getVideoId())
+        .orElseThrow(VideoNotFoundException::new);
+
+    video.updateVideoInfo(request.getVideoUrl(), request.getDuration());
+
+    log.info("Video 엔티티 업데이트 완료: videoId={}, videoUrl={}, duration={}",
+        video.getVideoId(), request.getVideoUrl(), request.getDuration());
   }
 
   private void linkEventsToVideo(Video video, Long storeId, LocalDateTime startDateTime, int duration) {

@@ -17,7 +17,7 @@ services:
       test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${POSTGRES_DB}" ]
       interval: 5s   # 5초마다 체크
       timeout: 5s    # 5초 안에 응답 없으면 실패
-      retries: 10    # 10번까지 시도
+      retries: 20    # 20번까지 시도
       start_period: 10s # 초기 구동 시 10초간은 체크 유예 (DB 부팅 시간 확보)
 
   # ================================
@@ -59,6 +59,13 @@ services:
     build:
       context: ./FE/Kiosk
       dockerfile: Dockerfile
+      args:
+
+        VITE_API_TARGET: ${VITE_API_TARGET:-}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-/ws}
+        VITE_STORE_ID: ${VITE_STORE_ID:-1}
+        VITE_KIOSK_ID: ${VITE_KIOSK_ID:-KIOSK_001}
     container_name: voda-fe-kiosk
     ports:
       - "3000:80"  # localhost:3000 접속 시 -> 키오스크
@@ -73,6 +80,11 @@ services:
     build:
       context: ./FE/Owner
       dockerfile: Dockerfile
+      args:
+        VITE_API_TARGET: ${VITE_API_TARGET:-}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-/ws}
+        VITE_STORE_ID: ${VITE_STORE_ID:-1}
     container_name: voda-fe-owner
     ports:
       - "3001:80"  # localhost:3001 접속 시 -> 점주 관리자

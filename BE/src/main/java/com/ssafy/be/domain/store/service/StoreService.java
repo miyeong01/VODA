@@ -1,6 +1,6 @@
 package com.ssafy.be.domain.store.service;
 
-import com.ssafy.be.domain.ainalysis.service.AiAnalysisService;
+import com.ssafy.be.domain.aianalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.auth.exception.UserNotFoundException;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
@@ -187,9 +187,9 @@ public class StoreService {
     }
 
     return StoreVoiceStatusResponse.builder()
-        .greetingVoiceUrl(store.getGreetingVoiceUrl())
-        .suspiciousVoiceUrl(store.getSuspiciousVoiceUrl())
-        .longTermStayVoiceUrl(store.getLongTermStayVoiceUrl())
+        .greetingVoiceUrl(makeFullUrl(store.getGreetingVoiceUrl()))
+        .suspiciousVoiceUrl(makeFullUrl(store.getSuspiciousVoiceUrl()))
+        .longTermStayVoiceUrl(makeFullUrl(store.getLongTermStayVoiceUrl()))
         .build();
   }
 

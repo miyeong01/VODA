@@ -32,23 +32,24 @@ function Sidebar() {
 
   const isSettingsActive = location.pathname.startsWith('/settings')
 
-  // OpenVidu 연결 (컴포넌트 마운트 시)
-  useEffect(() => {
-    const initConnection = async () => {
-      try {
-        await connect('kiosk-session-1', 'OWNER')
-        console.log('[Sidebar] OpenVidu 연결 완료')
-      } catch (error) {
-        console.error('[Sidebar] OpenVidu 연결 실패:', error)
-      }
-    }
+  // 🔥 자동 연결 제거: 양방향 통화와 충돌 방지
+  // OpenVidu 연결은 handleToggleCall에서 필요할 때만 수행
+  // useEffect(() => {
+  //   const initConnection = async () => {
+  //     try {
+  //       await connect('kiosk-session-1', 'OWNER')
+  //       console.log('[Sidebar] OpenVidu 연결 완료')
+  //     } catch (error) {
+  //       console.error('[Sidebar] OpenVidu 연결 실패:', error)
+  //     }
+  //   }
 
-    initConnection()
+  //   initConnection()
 
-    return () => {
-      disconnect()
-    }
-  }, [connect, disconnect])
+  //   return () => {
+  //     disconnect()
+  //   }
+  // }, [connect, disconnect])
 
   // Toggle 방식 핸들러
   const handleToggleCall = async () => {

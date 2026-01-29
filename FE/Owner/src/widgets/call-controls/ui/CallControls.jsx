@@ -1,22 +1,25 @@
 import './CallControls.css';
-import useCallStore from '@/features/voice-call/model/useCallStore';
+import { useBidirectionalStore } from '@/features/voice-call';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
 
-function CallControls({ eventId, onEndCall, onVideoClick }) {
-  // 전역 상태에서 마이크 음소거 상태 가져오기
-  const isMuted = useCallStore((state) => state.isMuted);
+function CallControls({ eventId, onVideoClick }) {
+  // 양방향 통화 상태
+  const isMuted = useBidirectionalStore((state) => state.isMuted);
+  const toggleMute = useBidirectionalStore((state) => state.toggleMute);
 
-  // 양방향 통화 훅
-  const { toggleMute, disconnect } = useBidirectionalCall();
+  // 통화 종료 훅 (disconnect는 여전히 훅에서 필요)
+  const { disconnect } = useBidirectionalCall();
 
   const handleMuteToggle = () => {
-    toggleMute();
+    console.log('[CallControls] 음소거 버튼 클릭 - 현재 상태:', isMuted);
+    toggleMute(); // store의 toggleMute 직접 호출
+    console.log('[CallControls] toggleMute 호출 완료');
   };
 
   const handleEndCall = async () => {
     try {
       await disconnect();
-      onEndCall?.();
+      console.log('[CallControls] 통화 종료 완료');
     } catch (error) {
       console.error('[CallControls] 통화 종료 실패:', error);
     }
@@ -34,6 +37,12 @@ function CallControls({ eventId, onEndCall, onVideoClick }) {
         className={`control-btn mic-btn ${isMuted ? 'muted' : ''}`}
         onClick={handleMuteToggle}
         aria-label={isMuted ? '마이크 켜기' : '마이크 끄기'}
+        style={{
+          background: isMuted
+            ? 'linear-gradient(135deg, #ef4444, #dc2626)'
+            : 'linear-gradient(135deg, #10b981, #059669)',
+          color: '#fff',
+        }}
       >
         {isMuted ? (
           // 마이크 꺼짐 아이콘
@@ -84,6 +93,11 @@ function CallControls({ eventId, onEndCall, onVideoClick }) {
         className="control-btn end-call-btn"
         onClick={handleEndCall}
         aria-label="통화 종료"
+        style={{
+          background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+          color: '#fff',
+          fontWeight: '600',
+        }}
       >
         <svg
           width="24"
@@ -106,6 +120,10 @@ function CallControls({ eventId, onEndCall, onVideoClick }) {
           className="control-btn video-btn"
           onClick={handleVideoClick}
           aria-label="비디오 보기"
+          style={{
+            background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+            color: '#fff',
+          }}
         >
           <svg
             width="24"

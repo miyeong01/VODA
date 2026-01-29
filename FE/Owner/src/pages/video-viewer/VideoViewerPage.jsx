@@ -3,6 +3,7 @@ import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 import { VideoPlayer } from '@/widgets/video-player';
+import { PaymentDetailModal } from '@/widgets/payment-detail-modal';
 import { useEventDetail } from '@/features/event';
 import { formatDateDisplay } from '@/shared/lib';
 import './VideoViewerPage.css';
@@ -19,10 +20,16 @@ const getEventColor = (type) => {
   }
 };
 
-// 카메라 역할 → 한글 라벨
-const cameraLabels = {
-  HALL: '홀',
-  KIOSK: '키오스크',
+// 카메라 역할 → 탭 라벨
+const cameraTabLabels = {
+  MAIN_HALL: 'Hall 카메라',
+  KIOSK: 'Kiosk 카메라',
+};
+
+// 카메라 역할 → 비디오 헤더 라벨
+const cameraHeaderLabels = {
+  MAIN_HALL: 'HALL 카메라',
+  KIOSK: 'KIOSK 카메라',
 };
 
 function VideoViewerPage() {
@@ -32,6 +39,9 @@ function VideoViewerPage() {
 
   // 카메라 탭 상태 ('all' | 'HALL' | 'KIOSK')
   const [selectedCamera, setSelectedCamera] = useState('all');
+
+  // 결제 내역 모달 상태
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   // 타임라인에서 전달받은 event 데이터 (state로 전달)
   const stateEvent = location.state?.event;
@@ -50,14 +60,14 @@ function VideoViewerPage() {
     }
     // API 데이터의 단일 clipUrl
     if (apiEventData?.clipUrl) {
-      return [{ cameraRole: 'HALL', clipUrl: apiEventData.clipUrl }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: apiEventData.clipUrl }];
     }
     // 로딩 중이거나 API 실패 시 stateEvent에서 thumbnail 사용
     if (stateEvent?.thumbnail) {
-      return [{ cameraRole: 'HALL', clipUrl: stateEvent.thumbnail }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.thumbnail }];
     }
     if (stateEvent?.videoUrl) {
-      return [{ cameraRole: 'HALL', clipUrl: stateEvent.videoUrl }];
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.videoUrl }];
     }
     return [];
   }, [apiEventData, stateEvent]);
@@ -115,7 +125,6 @@ function VideoViewerPage() {
 
   const duration = stateEvent ? stateEvent.duration : '';
   const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventInfo.startDateTime);
-  const aiScore = stateEvent ? stateEvent.score : eventInfo.aiScore;
   const aiMessage = stateEvent ? stateEvent.aiMessage : eventInfo.aiMessage;
 
   // 다운로드 핸들러
@@ -131,32 +140,46 @@ function VideoViewerPage() {
       <Sidebar />
 
       <main className="video-viewer-content">
-        {/* 목록으로 버튼 */}
-        <button className="btn-back-link" onClick={() => navigate(-1)}>
-          <i className="fa-solid fa-arrow-left"></i>
-          <span>목록으로</span>
-        </button>
+        {/* 이벤트 정보 영역 */}
+        <div className="event-info-wrapper">
+          {/* 뒤로가기 버튼 */}
+          <button className="btn-back" onClick={() => navigate(-1)}>
+            <i className="fa-solid fa-arrow-left"></i>
+          </button>
 
-        {/* 이벤트 정보 카드 */}
-        <div className="event-info-card">
-          <div className="event-header">
-            <div className="event-meta">
-              <span
-                className="event-badge"
-                style={{ backgroundColor: getEventColor(eventType) }}
-              >
-                {eventLabel}
-              </span>
-              {duration && <span className="event-duration">{duration}</span>}
-              <span className="event-timestamp">{timestamp}</span>
+          {/* 이벤트 정보 박스 */}
+          <div className="event-info-box">
+            {/* 이벤트 정보 헤더 */}
+            <div className="event-info-header">
+              <div className="event-meta">
+                <span
+                  className="event-badge"
+                  style={{ backgroundColor: getEventColor(eventType) }}
+                >
+                  {eventLabel}
+                </span>
+                {duration && (
+                  <span className="event-duration">
+                    <i className="fa-regular fa-clock"></i> {duration}
+                  </span>
+                )}
+                <span className="event-timestamp">
+                  <i className="fa-regular fa-calendar"></i> {timestamp}
+                </span>
+              </div>
+              {/* MISMATCH일 경우에만 결제 내역 버튼 표시 */}
+              {eventType === 'mismatch' && (
+                <button
+                  className="btn-payment"
+                  onClick={() => setIsPaymentModalOpen(true)}
+                >
+                  결제 내역
+                </button>
+              )}
             </div>
-            <div className="event-score">
-              <span>AI 점수: {aiScore}</span>
-            </div>
-          </div>
 
-          <div className="event-summary">
-            <p>{aiMessage}</p>
+            {/* AI 메시지 */}
+            <p className="event-ai-message">{aiMessage}</p>
           </div>
         </div>
 
@@ -175,7 +198,7 @@ function VideoViewerPage() {
                 className={`camera-tab ${selectedCamera === video.cameraRole ? 'active' : ''}`}
                 onClick={() => setSelectedCamera(video.cameraRole)}
               >
-                {cameraLabels[video.cameraRole] || video.cameraRole}
+                {cameraTabLabels[video.cameraRole] || video.cameraRole}
               </button>
             ))}
           </div>
@@ -191,7 +214,7 @@ function VideoViewerPage() {
                   <div className="video-header">
                     <div className="video-info">
                       <span className="video-title">
-                        {cameraLabels[video.cameraRole] || video.cameraRole}
+                        {cameraHeaderLabels[video.cameraRole] || video.cameraRole}
                       </span>
                     </div>
                   </div>
@@ -213,6 +236,13 @@ function VideoViewerPage() {
           </div>
         </div>
       </main>
+
+      {/* 결제 내역 모달 */}
+      <PaymentDetailModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        eventId={eventId}
+      />
     </div>
   );
 }

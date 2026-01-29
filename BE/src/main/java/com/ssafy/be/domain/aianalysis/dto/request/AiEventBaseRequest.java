@@ -1,4 +1,4 @@
-package com.ssafy.be.domain.ainalysis.dto.request;
+package com.ssafy.be.domain.aianalysis.dto.request;
 
 import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
@@ -10,9 +10,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public abstract class AiEventBaseRequest {
 
+  private Long videoId;
   private String sessionId;
   private String cameraRole;
   private Integer aiScore;
   private LocalDateTime startDateTime;
-  private String thumbnailUrl;
 }

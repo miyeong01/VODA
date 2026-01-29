@@ -29,20 +29,26 @@ public class Video extends BaseEntity {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long videoId;
 
-  @Column(nullable = false)
+  @Column(length = 1023)
   private String videoUrl;
 
-  @Column(nullable = false)
-  private int duration;
+  @Column(length = 1023)
+  private String thumbnailUrl;
 
-  @Column(nullable = false)
+  private Integer duration;
+
   private LocalDateTime startDateTime;
 
   @ManyToOne(fetch = FetchType.LAZY)
-  @JoinColumn(name = "camera_id", nullable = false)
+  @JoinColumn(name = "camera_id")
   private Camera camera;
 
   @Builder.Default
   @OneToMany(mappedBy = "video", cascade = CascadeType.ALL)
   private List<Event> events = new ArrayList<>();
+
+  public void updateVideoInfo(String videoUrl, Integer duration) {
+    this.videoUrl = videoUrl;
+    this.duration = duration;
+  }
 }
