@@ -166,30 +166,36 @@ function RecordDetailPage() {
       <Sidebar />
 
       <main className="record-detail-content">
-        {/* 뒤로 가기 버튼 */}
-        <div className="btn-back-wrapper">
-          <button className="btn-back-link" onClick={handleBack}>
+        {/* 영상 정보 영역 */}
+        <div className="record-info-wrapper">
+          {/* 뒤로가기 버튼 */}
+          <button className="btn-back" onClick={handleBack}>
             <i className="fa-solid fa-arrow-left"></i>
-            <span>목록으로</span>
           </button>
-        </div>
 
-        {/* 영상 정보 헤더 */}
-        <div className="record-info-header">
-          <div className="record-meta">
-            {duration && <span className="record-duration">{duration}</span>}
-            <span className="record-timestamp">{timestamp}</span>
-          </div>
-          {/* 범례 */}
-          <div className="record-legend">
-            <span className="legend-item">
-              <span className="legend-dot" style={{ backgroundColor: '#ef4444' }} />
-              절도
-            </span>
-            <span className="legend-item">
-              <span className="legend-dot" style={{ backgroundColor: '#3b82f6' }} />
-              결제 불일치
-            </span>
+          {/* 영상 정보 박스 */}
+          <div className="record-info-box">
+            <div className="record-meta">
+              {duration && (
+                <span className="record-duration">
+                  <i className="fa-regular fa-clock"></i> {duration}
+                </span>
+              )}
+              <span className="record-timestamp">
+                <i className="fa-regular fa-calendar"></i> {timestamp}
+              </span>
+            </div>
+            {/* 범례 */}
+            <div className="record-legend">
+              <span className="legend-item">
+                <span className="legend-dot" style={{ backgroundColor: '#ef4444' }} />
+                절도
+              </span>
+              <span className="legend-item">
+                <span className="legend-dot" style={{ backgroundColor: '#3b82f6' }} />
+                결제 불일치
+              </span>
+            </div>
           </div>
         </div>
 

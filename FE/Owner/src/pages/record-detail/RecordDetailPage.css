@@ -12,38 +12,51 @@
   --record-detail-video-width: 820px;
 }
 
-/* 뒤로 가기 링크 wrapper */
-.btn-back-wrapper {
-  width: 100%;
-  margin: 0 0 16px;
+/* 영상 정보 영역 (버튼 + 박스) */
+.record-info-wrapper {
+  position: relative;
+  max-width: var(--record-detail-max-width);
+  margin: 0 auto 24px;
 }
 
-.btn-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-  background: none;
+/* 뒤로가기 버튼 */
+.record-detail-page .btn-back {
+  position: absolute;
+  left: -60px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #fff;
   border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   color: #666;
-  font-size: 14px;
+  font-size: 16px;
   cursor: pointer;
-  transition: color 0.2s;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
-.btn-back-link:hover {
-  color: #333;
+.record-detail-page .btn-back:hover {
+  background: #6366f1;
+  color: #fff;
+  transform: translateY(-50%);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
 }
 
-/* 영상 정보 헤더 */
-.record-info-header {
+/* 영상 정보 박스 */
+.record-info-box {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
-  max-width: var(--record-detail-max-width);
-  margin-left: auto;
-  margin-right: auto;
+  padding: 20px 24px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .record-meta {
@@ -52,17 +65,13 @@
   gap: 12px;
 }
 
+.record-duration,
 .record-timestamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 14px;
   color: #666;
-}
-
-.record-duration {
-  font-size: 14px;
-  color: #666;
-  padding: 4px 10px;
-  background-color: #f0f0f0;
-  border-radius: 4px;
 }
 
 /* 범례 */
