@@ -21,40 +21,46 @@ RUN npm run build
 # ==========================================
 FROM pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime
 
-# [핵심 수정 1] ENV로 설정하여 빌드 전체에 적용
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Seoul
 
-# [핵심 수정 2] apt-get 실행 전, timezone 설정 파일을 강제로 미리 생성
-# 이렇게 하면 설치 과정에서 물어보지 않고 넘어갑니다.
+# 1. Timezone 설정 미리 적용 (멈춤 방지)
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
-# [핵심 수정 3] 패키지 설치 명령어 분리 및 구체화
-# 1. 패키지 목록 업데이트
-# 2. 필수 유틸리티 및 tzdata 설치 (설정 파일이 있어 안 물어봄)
-# 3. Chrome 저장소 추가 및 설치
+# 2. 시스템 패키지 설치
+# [수정] openssh-server 추가
 RUN apt-get update && \
     apt-get install -y -q --no-install-recommends \
-    gnupg curl wget unzip libgl1-mesa-glx tzdata && \
+    gnupg curl wget unzip libgl1-mesa-glx tzdata openssh-server && \
     wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - && \
     sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list' && \
     apt-get update && \
     apt-get install -y google-chrome-stable && \
     rm -rf /var/lib/apt/lists/*
 
+# [신규] SSH 설정 (Root 로그인 허용)
+# RunPod은 root 계정을 사용하므로 필수 설정입니다.
+RUN mkdir -p /var/run/sshd && \
+    sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && \
+    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
+
 WORKDIR /app
 
-# 2. Python 의존성 설치
+# 3. Python 의존성 설치
 COPY ai_fe_fastapi/fastapi/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 3. 소스 코드 복사
+# 4. 소스 코드 복사
 COPY ai_fe_fastapi/fastapi .
 COPY ai_model_test /app/ai_model_test
-
-# 4. React 빌드 결과물 복사
 COPY --from=builder /app/fe/build /app/app/static
 
-# 5. 실행
-EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# [신규] 시작 스크립트 복사 및 권한 부여
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
+
+# 5. 포트 노출 (SSH: 22, HTTP: 8000)
+EXPOSE 8000 22
+
+# [수정] 실행 명령어를 스크립트로 변경
+CMD ["/start.sh"]
