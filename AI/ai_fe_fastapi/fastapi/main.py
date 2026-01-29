@@ -13,6 +13,7 @@ from app.core.config import get_settings
 # [신규] 리팩토링된 서비스 모듈 임포트
 from app.services.session_manager import session_manager
 from app.services.inference_pipline import initialize_ai_model
+from app.services.s3_service import init_s3_client
 
 
 
@@ -41,6 +42,10 @@ async def lifespan(app: FastAPI):
     # [변경] AI 모델 초기화 (경로 검증 로직은 initialize_ai_model 내부로 이동됨)
     logger.info("[System] AI 모델 초기화 시도...")
     initialize_ai_model()
+    
+    # S3 클라이언트 초기화
+    logger.info("[System] S3 클라이언트 초기화 시도...")
+    init_s3_client()
     
     yield
 
