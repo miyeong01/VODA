@@ -24,10 +24,15 @@ class FullSessionRecorder:
         self.event_logs = [] # 메타데이터 저장소
         self.start_time = 0.0
         self.video_path = ""
+        self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
+        self.fps = 30.0       # [추가] FPS 저장
 
     def start_recording(self, width, height, fps=30.0):
         if self.is_recording:
             return
+        
+        self.fps = fps
+        self.frame_count = 0  # 시작할 때 0으로 초기화
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
@@ -47,15 +52,23 @@ class FullSessionRecorder:
     def write_frame(self, frame):
         if self.is_recording and self.writer is not None:
             self.writer.write(frame)
+            self.frame_count += 1
 
     def add_event(self, event_type, metadata=None):
         """도난 등 이벤트 발생 시 메타데이터에 기록"""
         if not self.is_recording:
             return
+        
+
+        # 현재까지 쌓인 프레임 수 기준으로 초(second) 계산
+        if self.fps > 0:
+            video_relative_time = self.frame_count / self.fps
+        else:
+            video_relative_time = 0.0
             
         event_record = {
             "type": event_type,
-            "relative_time": round(time.time() - self.start_time, 2), # 영상 시작 후 몇 초 시점인지
+            "relative_time": round(video_relative_time, 2), # 영상 시작 후 몇 초 시점인지
             "absolute_time": time.time(),
             "details": metadata or {}
         }
@@ -75,10 +88,15 @@ class FullSessionRecorder:
         
         # 메타데이터 JSON 파일 저장
         json_path = self.video_path.replace(".mp4", ".json")
+    
+        video_duration = 0.0
+        if self.fps > 0:
+            video_duration = self.frame_count / self.fps
+
         meta_content = {
             "session_id": self.session_id,
             "start_time": self.start_time,
-            "duration": round(time.time() - self.start_time, 2),
+            "duration": round(video_duration, 2), # [수정] 실제 영상 길이 저장 (예: 21.0초)
             "events": self.event_logs
         }
         
