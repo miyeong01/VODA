@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from '../routes';
-import { useAuthStore } from '@/features/auth/model/useAuthStore';
+import { useAuthStore, useTokenValidator } from '@/features/auth';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
@@ -15,11 +15,11 @@ function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
 
 // 실제 로직을 담당할 내부 컴포넌트 분리
 function RouterContent() {
+  // 토큰 유효성 검증 (앱 시작 시 1회)
+  const { isValidating } = useTokenValidator();
+
   // 인증 상태 확인
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-
-  // 🔍 디버깅: 인증 상태 확인
-  console.log('[RouterProvider] 인증 상태:', isAuthenticated);
 
   // 통화 요청 모달 상태
   const [callRequest, setCallRequest] = useState(null);
@@ -117,8 +117,14 @@ function RouterContent() {
     }
   }, [callRequest]);
 
-  // 🔍 디버깅: 웹소켓 연결 시도 여부
-  console.log('[RouterProvider] 웹소켓 연결 조건:', { isAuthenticated });
+  // 토큰 검증 중일 때 로딩 표시
+  if (isValidating) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <span>로딩 중...</span>
+      </div>
+    );
+  }
 
   return (
     <>
