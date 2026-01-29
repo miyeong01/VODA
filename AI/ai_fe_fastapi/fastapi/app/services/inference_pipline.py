@@ -3,6 +3,7 @@ import numpy as np
 import cv2
 import sys
 import logging
+import time
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -41,6 +42,23 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     if GLOBAL_AI_SERVICE is None:
         return {"status": "Error", "message": "AI Model not loaded"}
 
+    # ---------------------------------------------------------
+    # [Step] 실시간 FPS 측정 (배속 문제 해결)
+    # ---------------------------------------------------------
+    current_time = time.time()
+    if state.last_frame_time is not None:
+        frame_interval = current_time - state.last_frame_time
+        if frame_interval > 0:
+            instant_fps = 1.0 / frame_interval
+            state.fps_samples.append(instant_fps)
+    
+    state.last_frame_time = current_time
+    
+    # 평균 FPS 계산 (최근 30개 샘플 기준)
+    if len(state.fps_samples) > 0:
+        measured_fps = sum(state.fps_samples) / len(state.fps_samples)
+    else:
+        measured_fps = 30.0  # 기본값 (첫 프레임)
 
     # 프레임 정보 추출
     h, w = image.shape[:2]
@@ -76,7 +94,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
 
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
         if not state.full_recorder.is_recording:
-            state.full_recorder.start_recording(width=w_orig, height=h_orig)
+            state.full_recorder.start_recording(width=w_orig, height=h_orig, fps=measured_fps)
 
     else:
         valid_bbox = None
@@ -146,7 +164,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
 
 
-        print(f"[AI Result] {result}")       # 디버깅용 print문, 서버 배포시 삭제
+        print(f"[AI Result] {result['label']} {result['confidence']}")       # 디버깅용 print문, 서버 배포시 삭제
 
     else:
         if state.frame_cnt % 10 == 0:

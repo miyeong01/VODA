@@ -24,6 +24,10 @@ class SessionAIState:
         self.current_status = "Initializing"
         self.is_theft = False
         
+        # FPS 측정용 (실시간 계산)
+        self.last_frame_time = None  # 마지막 프레임 수신 시각
+        self.fps_samples = deque(maxlen=30)  # 최근 30개 프레임 기준 FPS 계산
+        
         # ==========================================
         # [녹화 시스템] Dual Recorder 초기화
         # ==========================================
