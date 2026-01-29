@@ -117,7 +117,7 @@ public class EventService {
         .collect(Collectors.toList());
 
     // 3. nextCursor 계산 (마지막 이벤트의 ID)
-    Long nextCursor = eventSlice.hasNext() && !eventSlice.getContent().isEmpty()
+    nextCursor = eventSlice.hasNext() && !eventSlice.getContent().isEmpty()
         ? eventSlice.getContent().get(eventSlice.getContent().size() - 1).getEventId()
         : null;
 
