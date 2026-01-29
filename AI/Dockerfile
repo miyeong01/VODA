@@ -12,7 +12,11 @@ COPY ai_fe_fastapi/fe/ .
 ARG VITE_WS_URL="ws://localhost:8000/ws/frame"
 ENV VITE_WS_URL=$VITE_WS_URL
 ARG VITE_API_URL="http://localhost:8000"
+ARG VITE_API_URL="http://localhost:8000"
 ENV VITE_API_URL=$VITE_API_URL
+
+# [CRA] Static Resource 경로 수정 (FastAPI의 /static 마운트와 일치시키기 위함)
+ENV PUBLIC_URL=/static
 
 RUN npm run build
 
@@ -23,6 +27,8 @@ FROM pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Seoul
+ENV PROJECT_ROOT=/app
+ENV AI_VIEWER_URL="http://localhost:8000/static"
 
 # 1. Timezone 및 시스템 패키지 설치
 # [수정] libglib2.0-0 추가 (OpenCV 에러 방지용 필수 패키지)
@@ -47,12 +53,24 @@ WORKDIR /app
 COPY ai_fe_fastapi/fastapi/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# [추가] MMCV 및 MMEngine 설치 (PyTorch 2.1.0, CUDA 11.8 호환 버전)
+# NumPy 2.x 호환성 문제 해결: 모든 단계에서 numpy<2.0.0 유지
+RUN pip install --no-cache-dir "numpy<2.0.0" mmengine && \
+    pip install --no-cache-dir "mmcv>=2.0.0,<2.2.0" "numpy<2.0.0" -f https://download.openmmlab.com/mmcv/dist/cu118/torch2.1.0/index.html
+
+# [추가] MMAction2 의존성 설치 (decord, einops, scipy, matplotlib, importlib-metadata)
+RUN pip install --no-cache-dir "numpy<2.0.0" decord einops scipy matplotlib importlib-metadata
+
 # 4. 소스 코드 복사 (루트에 풀기)
 COPY ai_fe_fastapi/fastapi /app
+RUN rm -f /app/.env  # [Conflict 방지] 이미지 내부의 .env 제거 -> 무조건 환경변수 사용
 
 # AI 모델 및 정적 파일 복사
 COPY ai_model_test /app/ai_model_test
 COPY --from=builder /app/fe/build /app/static
+
+# [검증] 빌드 시점에 AI Service 임포트 테스트 (실패 시 빌드 중단됨)
+RUN python -c "import sys; sys.path.append('/app'); from app.services.ai_service import TheftDetectionService; print('✅ AI Service Import Success')"
 
 # 5. start.sh 복사 및 윈도우 줄바꿈 제거
 COPY start.sh /start.sh

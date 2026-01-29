@@ -43,11 +43,12 @@ async def get_openvidu_token(session_id: str, role: str = "SUBSCRIBER") -> str:
             session_data = {"customSessionId": session_id}
 
             logger.info(f"[OpenVidu] 세션 생성 시도: {session_id}")
+            
             session_resp = await client.post(
                 session_url,
                 json=session_data,
                 headers=headers,
-                timeout=10.0
+                timeout=30.0
             )
 
             if session_resp.status_code == 200:
@@ -69,7 +70,7 @@ async def get_openvidu_token(session_id: str, role: str = "SUBSCRIBER") -> str:
                 connection_url,
                 json=connection_data,
                 headers=headers,
-                timeout=10.0
+                timeout=30.0
             )
 
             if conn_resp.status_code == 200:
