@@ -63,11 +63,20 @@ public class VideoService {
       category = EventType.from(request.getType());
     }
 
+    LocalDateTime lastVideoStartTime = null;
+    if (request.getLastVideoId() != null) {
+      // "마지막으로 본 비디오가 200번이야? 걔가 언제 찍힌 건지 확인해보자"
+      Video lastVideo = videoRepository.findById(request.getLastVideoId()).orElse(null);
+      if (lastVideo != null) {
+        lastVideoStartTime = lastVideo.getStartDateTime();
+      }
+    }
+
     // 3. Slice 조회 (size만 넘기면 알아서 size+1을 조회함)
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
     Slice<Video> videoSlice = videoRepository.findVideosWithSlice(
-        storeId, category, start, end, request.getLastVideoId(), pageRequest
+        storeId, category, start, end, lastVideoStartTime, pageRequest
     );
 
     Long nextCursor = null;

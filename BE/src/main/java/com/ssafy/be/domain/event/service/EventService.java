@@ -71,9 +71,24 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
+    // ▼▼▼▼▼ [여기 3줄 추가] 서버 콘솔에 범인을 출력합니다 ▼▼▼▼▼
+    System.out.println("================= [403 추적] =================");
+    System.out.println("👉 내 토큰 ID: " + userId + " (타입: " + userId.getClass().getSimpleName() + ")");
+    System.out.println("👉 점포 주인 ID: " + store.getUser().getUserId() + " (타입: " + store.getUser().getUserId().getClass().getSimpleName() + ")");
+    System.out.println("==============================================");
+    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+
     LocalDate targetDate = request.getSearchDate() != null ? request.getSearchDate() : LocalDate.now();
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
+
+    LocalDateTime lastEventTime = null;
+    if (request.getLastEventId() != null) {
+      Event lastEvent = eventRepository.findById(request.getLastEventId()).orElse(null);
+      if (lastEvent != null) {
+        lastEventTime = lastEvent.getStartDateTime();
+      }
+    }
 
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
@@ -82,7 +97,7 @@ public class EventService {
     Slice<Event> eventSlice = eventRepository.findEventsWithFilters(
         storeId,
         request.getType(),
-        request.getLastEventId(),
+        lastEventTime,
         startOfDay,
         endOfDay,
         pageRequest

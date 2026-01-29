@@ -23,19 +23,19 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
         "JOIN FETCH v.camera c " +
         "WHERE c.store.storeId = :storeId " +
         "AND v.startDateTime >= :start AND v.startDateTime <= :end " +
-        "AND (:lastVideoId IS NULL OR v.videoId < :lastVideoId) " +
+        "AND (CAST(:lastVideoStartTime AS timestamp) IS NULL OR v.startDateTime < :lastVideoStartTime) " +
         "AND (" +
-        "   :category IS NULL " +  // 1. ALL (null일 때)
-        "   OR (:category = com.ssafy.be.global.common.enums.EventType.NORMAL AND e.eventId IS NULL) " + // 2. NORMAL일 때
-        "   OR (e.category = :category) " + // 3. 나머지 (THEFT, MISMATCH 등)
+        "   :category IS NULL " +
+        "   OR (:category = com.ssafy.be.global.common.enums.EventType.NORMAL AND e.eventId IS NULL) " +
+        "   OR (e.category = :category) " +
         ") " +
-        "ORDER BY v.videoId DESC")
+        "ORDER BY v.startDateTime DESC")
     Slice<Video> findVideosWithSlice(
         @Param("storeId") Long storeId,
         @Param("category") EventType category,
         @Param("start") LocalDateTime start,
         @Param("end") LocalDateTime end,
-        @Param("lastVideoId") Long lastVideoId,
+        @Param("lastVideoStartTime") LocalDateTime lastVideoStartTime, // ID 대신 시간을 받음
         Pageable pageable
     );
 
