@@ -4,6 +4,8 @@ import { Sidebar } from '@/widgets/sidebar';
 import { CameraTab, CameraCard } from '@/shared/ui';
 import { useCallStore, useBidirectionalStore } from '@/features/voice-call';
 import { useVideoStream } from '@/features/video-stream';
+import { useGetCameraList } from '@/features/camera';
+import { useSelectedStore } from '@/features/store';
 import './DashboardPage.css';
 
 function VideoElement({ streamManager }) {
@@ -21,8 +23,17 @@ function VideoElement({ streamManager }) {
 function DashboardPage() {
   const [activeTab, setActiveTab] = useState('all');
 
+  // 선택된 매장의 등록된 카메라 목록
+  const selectedStoreId = useSelectedStore((state) => state.selectedStoreId);
+  const { data: cameras = [] } = useGetCameraList(selectedStoreId);
+
   // WebRTC 영상 스트리밍
   const { subscribers, isConnected, error } = useVideoStream('store_105');
+
+  // 등록된 카메라와 스트림 매칭 함수
+  const findMatchingStream = useCallback((camera) => {
+    return subscribers.find((sub) => sub.name === camera.customName);
+  }, [subscribers]);
 
   // 통화 상태 관리 (단방향 + 양방향)
   const isInCallUnidirectional = useCallStore((state) => state.isInCall);
@@ -60,20 +71,20 @@ function DashboardPage() {
     };
   }, [startCall, handleEndCall]);
 
-  // 탭 목록 (전체 + 각 카메라)
+  // 탭 목록 (전체 + 등록된 카메라)
   const tabs = [
     { id: 'all', label: '전체' },
-    ...subscribers.map((sub, idx) => ({
-      id: `camera${idx}`,
-      label: sub.name || `카메라 ${idx + 1}`,
+    ...cameras.map((camera) => ({
+      id: `camera-${camera.cameraId}`,
+      label: camera.customName,
     })),
   ];
 
-  // 탭 필터링
-  const filteredSubscribers =
+  // 탭 필터링 (등록된 카메라 기준)
+  const filteredCameras =
     activeTab === 'all'
-      ? subscribers
-      : subscribers.filter((_, idx) => `camera${idx}` === activeTab);
+      ? cameras
+      : cameras.filter((camera) => `camera-${camera.cameraId}` === activeTab);
 
   return (
     <div className="dashboard-layout">
@@ -98,21 +109,34 @@ function DashboardPage() {
 
         {/* 카메라 카드 목록 */}
         <div className="camera-grid">
-          {filteredSubscribers.length === 0 ? (
+          {filteredCameras.length === 0 ? (
             <div className="stream-loading">
-              {isConnected ? '스트림 대기 중...' : '연결 중...'}
+              {cameras.length === 0
+                ? '등록된 카메라가 없습니다. 설정에서 카메라를 등록해주세요.'
+                : '카메라를 선택해주세요.'}
             </div>
           ) : (
-            filteredSubscribers.map((sub) => (
-              <CameraCard
-                key={sub.streamManager.stream.streamId}
-                name={sub.name}
-                status={isConnected ? '정상 작동 중' : '연결 중'}
-                isOnline={isConnected}
-              >
-                <VideoElement streamManager={sub.streamManager} />
-              </CameraCard>
-            ))
+            filteredCameras.map((camera) => {
+              const stream = findMatchingStream(camera);
+              const hasStream = !!stream;
+
+              return (
+                <CameraCard
+                  key={camera.cameraId}
+                  name={camera.customName}
+                  status={hasStream ? '수신 중' : '대기 중'}
+                  isOnline={hasStream}
+                >
+                  {hasStream ? (
+                    <VideoElement streamManager={stream.streamManager} />
+                  ) : (
+                    <div className="stream-placeholder">
+                      <span>{isConnected ? '📹 스트림 대기 중...' : '🔄 서버 연결 중...'}</span>
+                    </div>
+                  )}
+                </CameraCard>
+              );
+            })
           )}
         </div>
       </main>
