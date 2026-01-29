@@ -122,10 +122,17 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
                 
                 # [Trigger Alert] ★ 중요: 클립 영상 생성
-                clip_path = state.clip_recorder.trigger_alert(state.session_id, event_type="theft")
-                if clip_path:
-                    # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
-                    current_alert_url = os.path.basename(clip_path)
+                if state.full_recorder.video_id:
+                    clip_path = state.clip_recorder.trigger_alert(
+                        state.session_id, 
+                        state.full_recorder.video_id,
+                        event_type="theft"
+                    )
+                    if clip_path:
+                        # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
+                        current_alert_url = os.path.basename(clip_path)
+                else:
+                    print(f"⚠️ [Clip] videoId가 없어 절도 클립 생성 생략")
 
             state.is_theft = True
             state.current_status = "THEFT DETECTED"
