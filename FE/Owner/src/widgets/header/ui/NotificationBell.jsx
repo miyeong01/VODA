@@ -1,12 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import NotificationDropdown from './NotificationDropdown'
+import { useUnreadCount } from '@/features/notification/api/useUnreadCount'
+import useSelectedStore from '@/features/store/model/useSelectedStore'
 
 function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false)
   const ref = useRef(null)
+  const { selectedStoreId } = useSelectedStore()
 
-  // TODO: 실제 미확인 알림 수 데이터 연동 필요
-  const unreadCount = 3 // 데이터 연동 시 교체
+  // 안 읽은 알림 개수 조회
+  const { data: unreadCount = 0 } = useUnreadCount(selectedStoreId)
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -29,8 +32,7 @@ function NotificationBell() {
       <i className="fa-solid fa-bell bell-icon"></i>
       {unreadCount > 0 && (
         <span className="notification-badge">
-          {/* TODO: 미확인 알림 수 데이터 */}
-          {unreadCount}
+          {unreadCount > 99 ? '99+' : unreadCount}
         </span>
       )}
       {isOpen && <NotificationDropdown onClose={() => setIsOpen(false)} />}

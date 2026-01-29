@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from 'react'
+import { useMemo, useEffect, useRef, useCallback } from 'react'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
 import { TimelineBlock } from '@/widgets/timeline-block'
@@ -69,6 +69,31 @@ function TimelinePage() {
   // 로딩 상태
   const isLoading = statsLoading || eventsLoading
 
+  // 무한 스크롤: Intersection Observer
+  const observerRef = useRef(null)
+  const listRef = useRef(null)
+  const lastElementRef = useCallback(
+    (node) => {
+      if (isFetchingNextPage) return
+      if (observerRef.current) observerRef.current.disconnect()
+
+      observerRef.current = new IntersectionObserver(
+        (entries) => {
+          if (entries[0].isIntersecting && hasNextPage) {
+            fetchNextPage()
+          }
+        },
+        {
+          root: listRef.current,
+          rootMargin: '100px',
+        }
+      )
+
+      if (node) observerRef.current.observe(node)
+    },
+    [isFetchingNextPage, hasNextPage, fetchNextPage]
+  )
+
   return (
     <div className="timeline-page">
       <Header />
@@ -83,7 +108,7 @@ function TimelinePage() {
 
         <div className="timeline-date">{todayDisplay}</div>
 
-        <div className="timeline-list">
+        <div className="timeline-list" ref={listRef}>
           {isLoading ? (
             <div className="timeline-loading">로딩 중...</div>
           ) : events.length === 0 ? (
@@ -93,14 +118,10 @@ function TimelinePage() {
               {events.map((event) => (
                 <TimelineBlock key={event.id} event={event} />
               ))}
-              {hasNextPage && (
-                <button
-                  className="timeline-load-more"
-                  onClick={() => fetchNextPage()}
-                  disabled={isFetchingNextPage}
-                >
-                  {isFetchingNextPage ? '로딩 중...' : '더 보기'}
-                </button>
+              {/* 무한 스크롤 감지 요소 */}
+              <div ref={lastElementRef} className="timeline-scroll-trigger" />
+              {isFetchingNextPage && (
+                <div className="timeline-loading">로딩 중...</div>
               )}
             </>
           )}

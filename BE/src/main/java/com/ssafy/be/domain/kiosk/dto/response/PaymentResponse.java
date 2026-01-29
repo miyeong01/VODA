@@ -13,7 +13,6 @@ public class PaymentResponse {
 
   private boolean success;
   private boolean hasMismatch;
-  private Long eventId;
   private List<MismatchItemDto> mismatchItems;
 
   @Getter

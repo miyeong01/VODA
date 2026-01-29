@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.video.service;
 
 import com.ssafy.be.domain.aianalysis.dto.request.AiVideoEndRequest;
+import com.ssafy.be.domain.aianalysis.dto.request.AiVideoStartRequest;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.exception.CameraNotFoundException;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
@@ -142,35 +143,46 @@ public class VideoService {
     return VideoDetailResponse.of(video);
   }
 
+  /**
+   * Video 엔티티 생성
+   * - 객체 감지해서 영상 녹화 시작할 때 호출
+   * - sessionId로 Store 찾고, Store + cameraRole로 Camera 찾아서 연결
+   */
   @Transactional
-  public Long saveVideoFromAi(AiVideoEndRequest request) {
-    // 1. Camera 조회
+  public Long createVideo(AiVideoStartRequest request) {
     CameraRole role = CameraRole.valueOf(request.getCameraRole());
+
+    // sessionId와 cameraRole로 Camera 조회
     Camera camera = cameraRepository.findByStore_SessionIdAndRole(request.getSessionId(), role)
         .orElseThrow(() -> new CameraNotFoundException(
             "세션 ID와 역할에 해당하는 카메라를 찾을 수 없습니다: sessionId=" + request.getSessionId() + ", role=" + role));
 
-    // 2. 중복 체크
-    if (videoRepository.findByVideoUrl(request.getVideoUrl()).isPresent()) {
-      log.warn("이미 존재하는 영상입니다: videoUrl={}", request.getVideoUrl());
-      return null;
-    }
-
-    // 3. Video 저장
     Video video = Video.builder()
-        .videoUrl(request.getVideoUrl())
         .startDateTime(request.getStartDateTime())
-        .duration(request.getDuration())
         .camera(camera)
         .build();
 
     videoRepository.save(video);
-    log.info("AI 영상 저장 완료: videoId={}, cameraId={}", video.getVideoId(), camera.getCameraId());
-
-    // 4. 해당 시간대 Event들에 Video 연결
-    linkEventsToVideo(video, camera.getStore().getStoreId(), request.getStartDateTime(), request.getDuration());
+    log.info("Video 엔티티 생성 완료: videoId={}, cameraId={}",
+        video.getVideoId(), camera.getCameraId());
 
     return video.getVideoId();
+  }
+
+  /**
+   * Video 엔티티 업데이트
+   * - AI 영상 녹화 완료 시 호출
+   * - videoUrl, duration 업데이트
+   */
+  @Transactional
+  public void updateVideo(AiVideoEndRequest request) {
+    Video video = videoRepository.findById(request.getVideoId())
+        .orElseThrow(VideoNotFoundException::new);
+
+    video.updateVideoInfo(request.getVideoUrl(), request.getDuration());
+
+    log.info("Video 엔티티 업데이트 완료: videoId={}, videoUrl={}, duration={}",
+        video.getVideoId(), request.getVideoUrl(), request.getDuration());
   }
 
   private void linkEventsToVideo(Video video, Long storeId, LocalDateTime startDateTime, int duration) {
