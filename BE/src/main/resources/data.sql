@@ -56,29 +56,26 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 -- 4. Products (기본 상품)
 -- ==========================================
 INSERT INTO products (barcode, name, is_deleted, created_at, updated_at) VALUES
-                                                                             ('8801043006009', '농심 새우깡 (봉지)', false, NOW(), NOW()),
-                                                                             ('8801043036009', '오리온 포카칩 오리지널 (봉지)', false, NOW(), NOW()),
-                                                                             ('8801019605501', '해태 홈런볼 초코 (봉지)', false, NOW(), NOW()),
-                                                                             ('8801062261537', '롯데 빼빼로 오리지널 (박스)', false, NOW(), NOW()),
-                                                                             ('8801117684004', '오리온 초코파이 12개입 (박스)', false, NOW(), NOW());
+('8801234001001', '빼빼로', false, NOW(), NOW()),
+('8801234002002', '허니버터칩', false, NOW(), NOW()),
+('8801234003003', '오레오', false, NOW(), NOW()),
+('8801234004004', '예감', false, NOW(), NOW());
 
 -- ==========================================
 -- 5. Store Products (점포별 재고)
 -- ==========================================
 INSERT INTO store_products (barcode, store_id, count, is_deleted, created_at, updated_at) VALUES
 -- [1호점: 부산점]
-('8801043006009', 1, 50, false, NOW(), NOW()),
-('8801043036009', 1, 40, false, NOW(), NOW()),
-('8801019605501', 1, 35, false, NOW(), NOW()),
-('8801062261537', 1, 100, false, NOW(), NOW()),
-('8801117684004', 1, 20, false, NOW(), NOW()),
+('8801234001001', 1, 50, false, NOW(), NOW()),
+('8801234002002', 1, 40, false, NOW(), NOW()),
+('8801234003003', 1, 35, false, NOW(), NOW()),
+('8801234004004', 1, 100, false, NOW(), NOW()),
 
 -- [2호점: 서울 역삼점]
-('8801043006009', 2, 120, false, NOW(), NOW()),
-('8801043036009', 2, 80, false, NOW(), NOW()),
-('8801019605501', 2, 60, false, NOW(), NOW()),
-('8801062261537', 2, 200, false, NOW(), NOW()),
-('8801117684004', 2, 50, false, NOW(), NOW());
+('8801234001001', 2, 120, false, NOW(), NOW()),
+('8801234002002', 2, 80, false, NOW(), NOW()),
+('8801234003003', 2, 60, false, NOW(), NOW()),
+('8801234004004', 2, 200, false, NOW(), NOW());
 
 -- ==========================================
 -- 6. Videos (CCTV 녹화 영상)
@@ -678,14 +675,8 @@ INSERT INTO events (store_id, video_id, category, ai_score, ai_message, start_da
 -- ==========================================
 -- 8. AI Detection Items (불일치 사건 상세)
 -- ==========================================
-INSERT INTO ai_detection_items (event_id, barcode, product_name, count, ai_count, is_deleted, created_at, updated_at)
-SELECT
-    e.event_id,
-    CASE WHEN e.event_id % 3 = 0 THEN '8801043006009' ELSE '8801043036009' END,
-    CASE WHEN e.event_id % 3 = 0 THEN '농심 새우깡 (봉지)' ELSE '오리온 포카칩 오리지널 (봉지)' END,
-    1, 2, false, NOW(), NOW()
-FROM events e
-WHERE e.category = 'MISMATCH';
+-- 실시간 AI 분석으로 자동 생성되므로 초기 데이터 없음
+
 
 -- ==========================================
 -- 9. Alarms
