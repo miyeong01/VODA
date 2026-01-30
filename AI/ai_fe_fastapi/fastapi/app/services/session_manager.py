@@ -2,6 +2,7 @@
 # [Class] 세션별 상태 관리 (SessionAIState)
 # ====================================================
 import os
+from typing import Optional
 from collections import deque
 from app.services.recording_service import FullSessionRecorder, RealTimeClipRecorder
 
@@ -23,6 +24,13 @@ class SessionAIState:
         self.THEFT_THRESHOLD = 0.6
         self.current_status = "Initializing"
         self.is_theft = False
+        
+        # ==========================================
+        # [NEW] Backend API 응답 캐싱
+        # ==========================================
+        self.current_video_id: Optional[int] = None  # /ai/videos/start에서 받은 videoId
+        self.current_theft_event_id: Optional[int] = None  # /ai/events/theft에서 받은 eventId
+        self.camera_role: str = "MAIN_HALL"  # 카메라 역할 (기본값)
         
         # FPS 측정용 (실시간 계산)
         self.last_frame_time = None  # 마지막 프레임 수신 시각
