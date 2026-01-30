@@ -1,6 +1,6 @@
 import './StoreCard.css';
 
-function StoreCard({ name, address, cameraCount, storeId, onDelete }) {
+function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
   return (
     <div className="store-card-wrapper">
       <div className="store-card">
@@ -13,7 +13,7 @@ function StoreCard({ name, address, cameraCount, storeId, onDelete }) {
           ×
         </button>
       </div>
-      <span className="store-card-session">세션 ID : {storeId}</span>
+      <span className="store-card-session">세션 ID : {sessionId}</span>
     </div>
   );
 }
