@@ -11,4 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PaymentEndRequest {
 	private String sessionId;
+	private Boolean hasMismatch;
+
 }

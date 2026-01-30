@@ -8,6 +8,7 @@ import com.ssafy.be.domain.kiosk.dto.request.KioskItemDto;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
 import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
+import com.ssafy.be.domain.event.service.EventService;
 import com.ssafy.be.domain.kiosk.dto.response.DetectedItemDto;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
@@ -52,6 +53,7 @@ public class KioskService {
   private final ProductRepository productRepository;
   private final AiAnalysisService aiAnalysisService;
   private final NotificationService notificationService;
+  private final EventService eventService; // Add EventService dependency explicitly if not already used in constructor.
   private final ObjectMapper objectMapper;
 
   @PersistenceContext
@@ -165,66 +167,28 @@ public class KioskService {
   }
 
   /**
-   * 결제확인 - Event 테이블 저장 및 알림 전송
-   * - owner 대시보드에 WS로 불일치 메시지 알림
-   */
-  @Transactional
-  public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
-    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
-        .orElseThrow(() -> new AnalysisSessionNotFoundException(request.getAnalysisSessionId()));
-
-    if (session.getStatus() != AnalysisStatus.PAYMENT_CHECKED) {
-      throw new IllegalStateException("결제하기를 먼저 진행해주세요.");
-    }
-
-    List<PaymentResponse.MismatchItemDto> mismatchItems = parseMismatchResult(session.getMismatchResult());
-    boolean hasMismatch = !mismatchItems.isEmpty();
-
-    Long eventId = null;
-    if (hasMismatch) {
-      // TODO: event 테이블 필드 확정 후 AnalysisSession 기반으로 Event 테이블에 저장 로직 구현
-      eventId = createMismatchEvent(session, mismatchItems);
-      log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
-    }
-
-    // AI 서버에 녹화 종료 요청 (AnalysisSession의 sessionId 사용)
-    String sessionId = session.getSessionId();
-    aiAnalysisService.stopVideoRecording(sessionId);
-    log.info("AI 녹화 종료 요청 완료: sessionId={}", sessionId);
-
-    session.complete();
-
-    return PaymentConfirmResponse.builder()
-        .success(true)
-        .eventId(eventId)
-        .build();
-  }
-
-  /**
-   * TODO: event 테이블 필드 확정 후 구현
-   * AnalysisSession 기반으로 Event 테이블에 저장
-   */
-  /**
-   * TODO: event 테이블 필드 확정 후 구현
-   * AnalysisSession 기반으로 Event 테이블에 저장
-   */
-  private Long createMismatchEvent(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
-    // TODO: event 테이블 필드 확정 후 구현
-    return null;
-  }
-
-  /**
    * 결제 종료 처리
    * - AI 서버로 영상 녹화 종료 요청 전송
+   * - 불일치 시 Event 생성 및 Owner 알림
    */
-  public void completePayment(String sessionId) {
-    // 1. 세션 상태 업데이트 (선택 사항 - 필요시 주석 해제)
-    // AnalysisSession session = analysisSessionRepository.findBySessionId(sessionId)
-    //     .orElseThrow(() -> new AnalysisSessionNotFoundException(sessionId));
-    // session.complete(); // 이미 confirmPayment에서 완료 처리했으면 생략 가능
+  @Transactional
+  public void completePayment(String sessionId, boolean hasMismatch) {
+     // 1. 세션 조회
+     AnalysisSession session = analysisSessionRepository.findBySessionId(sessionId)
+         .orElseThrow(() -> new AnalysisSessionNotFoundException(sessionId));
+     
+     // 2. 불일치 시 Event 생성
+     Long eventId = null;
+     if (hasMismatch) {
+         eventId = eventService.createMismatchEvent(session);
+         log.info("결제 불일치 → Event 생성 완료: eventId={}", eventId);
+     }
+     
+     // 3. 세션 완료 처리
+     session.complete();
 
-    // 2. AI 서버로 녹화 종료 요청
-    aiAnalysisService.stopVideoRecording(sessionId);
+     // 4. AI 서버로 녹화 종료 요청
+     aiAnalysisService.stopVideoRecording(sessionId, hasMismatch);
   }
 
   // ==================== AI 결과 대기 ====================

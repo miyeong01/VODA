@@ -37,7 +37,10 @@ import com.ssafy.be.domain.video.repository.VideoRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -262,6 +265,38 @@ public class EventService {
     return session.getSessionId();
   }
 
+  @Transactional
+  public Long createMismatchEvent(AnalysisSession session) {
+    Store store = session.getStore();
+    String aiMessage = generateAiMessage(EventType.MISMATCH, 100); // 100% confidence for mismatch detected by logic
+
+    // videoId로 Video 엔티티 조회
+    Video video = null;
+    if (session.getVideoId() != null) {
+      video = videoRepository.findById(session.getVideoId()).orElse(null);
+    }
+
+    Event event = Event.builder()
+        .category(EventType.MISMATCH)
+        .aiScore(100)
+        .aiMessage(aiMessage)
+        .startDateTime(session.getStartDateTime())
+        .store(store)
+        .video(video)
+        .build();
+
+    eventRepository.save(event);
+
+    List<DetectionItemDto> items = parseAiDetectedItemsInService(session.getAiDetectedItems());
+    saveDetectionItems(event, items);
+
+    // Alarm 생성 (Owner에게 알림 전송)
+    alarmService.createAlarm(store, event, aiMessage);
+
+    log.info("MISMATCH 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+    return event.getEventId();
+  }
+
   private Store findStoreBySession(String sessionId) {
     return storeRepository.findBySessionId(sessionId)
         .orElseThrow(() -> new InvalidSessionException(sessionId));
@@ -283,18 +318,48 @@ public class EventService {
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {
-    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
-        .orElseThrow(() -> new InvalidSessionException(request.getAnalysisSessionId()));
+    Event event = eventRepository.findById(request.getEventId())
+        .orElseThrow(EventNotFoundException::new);
 
-    session.updateClipUrls(
+    event.updateMismatchEndInfo(
         request.getHallClipUrl(),
         request.getKioskClipUrl(),
-        request.getEndDateTime(),
-        request.getThumbnailUrl()
+        request.getEndDateTime()
     );
+    
+    if (request.getThumbnailUrl() != null) {
+	    event.updateThumbnail(request.getThumbnailUrl());
+	  }
 
-    log.info("AI 상품 인식 이벤트 종료 처리 완료: analysisSessionId={}, hallClipUrl={}, kioskClipUrl={}",
-        request.getAnalysisSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
+    log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, hallClipUrl={}, kioskClipUrl={}",
+        request.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
+  }
+
+  private List<DetectionItemDto> parseAiDetectedItemsInService(String json) {
+    if (json == null || json.isEmpty()) {
+      return Collections.emptyList();
+    }
+    try {
+      // JSON format: [{"name": "Cola", "count": 1}, ...]
+      // Need to map to DetectionItemDto which has name, count, aiCount, etc.
+      // AiProductAnalysisResponse Item has name, count (which is aiCount)
+      List<Map<String, Object>> items = objectMapper.readValue(json, new TypeReference<>() {});
+      
+      return items.stream()
+          .map(item -> {
+             String name = (String) item.get("name");
+             // count in AI response is the number of items detected
+             Integer count = item.get("count") != null ? ((Number) item.get("count")).intValue() : 0;
+             if (count == 0 && item.containsKey("aiCount")) {
+                 count = ((Number) item.get("aiCount")).intValue();
+             }
+             return new DetectionItemDto(name, count);
+          })
+          .collect(Collectors.toList());
+    } catch (JsonProcessingException e) {
+      log.error("AiDetectedItems JSON 파싱 실패", e);
+      return Collections.emptyList();
+    }
   }
 
   public void saveDetectionItems(Event event, List<DetectionItemDto> items) {

@@ -703,3 +703,12 @@ SELECT setval('videos_video_id_seq', (SELECT MAX(video_id) FROM videos));
 SELECT setval('events_event_id_seq', (SELECT MAX(event_id) FROM events));
 SELECT setval('alarms_alarm_id_seq', (SELECT MAX(alarm_id) FROM alarms));
 SELECT setval('ai_detection_items_ai_detected_item_id_seq', (SELECT MAX(ai_detected_item_id) FROM ai_detection_items));
+
+-- ==========================================
+-- 8. Kiosks
+-- ==========================================
+INSERT INTO kiosks (store_id, serial_number, is_deleted, created_at, updated_at) VALUES
+(1, 'voda_E105_1', false, NOW(), NOW()),
+(2, 'voda_E105_2', false, NOW(), NOW());
+
+SELECT setval('kiosks_kiosk_id_seq', (SELECT MAX(kiosk_id) FROM kiosks));

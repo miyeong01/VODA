@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AiMismatchEndRequest {
 
-  private String analysisSessionId;
+  private Long eventId;
   private String hallClipUrl;
   private String kioskClipUrl;
   private LocalDateTime endDateTime;
