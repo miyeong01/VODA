@@ -7,6 +7,7 @@ AI Viewer 페이지를 자동으로 실행합니다.
 import os
 import logging
 import urllib.parse
+import asyncio
 from typing import Dict, List, Optional
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
@@ -130,10 +131,14 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
         # 2. Chrome 옵션 설정
         options = get_chrome_options(headless=settings.CHROME_HEADLESS)
 
-        # 3. ChromeDriver 경로 찾기 및 실행
-        driver_path = find_chromedriver()
+        # 3. ChromeDriver 경로 찾기 및 실행 (블로킹 방지)
+        loop = asyncio.get_running_loop()
+        driver_path = await loop.run_in_executor(None, find_chromedriver)
+        
         service = Service(executable_path=driver_path)
-        driver = webdriver.Chrome(service=service, options=options)
+        
+        # 브라우저 실행도 무겁기 때문에 스레드로 분리
+        driver = await loop.run_in_executor(None, lambda: webdriver.Chrome(service=service, options=options))
 
         # 4. AI Viewer URL 구성 (쿼리 파라미터로 세션 정보 전달)
         encoded_token = urllib.parse.quote(token, safe='')
@@ -146,8 +151,8 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
         )
         logger.info(f"[Browser] AI Viewer 접속: {settings.AI_VIEWER_URL}?sessionId={session_id}")
 
-        # 5. 페이지 이동
-        driver.get(viewer_url)
+        # 5. 페이지 이동 (가장 중요: 여기서 블로킹되면 서버가 죽음)
+        await loop.run_in_executor(None, lambda: driver.get(viewer_url))
 
         # 6. 브라우저 인스턴스 저장
         _browser_instances[session_id] = driver

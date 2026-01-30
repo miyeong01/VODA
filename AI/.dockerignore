@@ -1,0 +1,13 @@
+# .dockerignore
+**/node_modules
+**/build
+**/dist
+**/.git
+**/.gitignore
+**/.vscode
+**/.idea
+**/__pycache__
+**/*.pyc
+**/venv
+**/.env
+.DS_Store
