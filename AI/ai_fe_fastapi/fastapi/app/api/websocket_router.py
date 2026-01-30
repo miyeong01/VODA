@@ -56,8 +56,8 @@ async def websocket_frame_endpoint(websocket: WebSocket):
     await websocket.accept()
     client_id = id(websocket)
 
-    # 세션 상태 생성
-    current_state = session_manager.add_session(client_id)
+    # 카메라별 세션 관리를 위한 맵
+    camera_sessions = {}  # {camera_role: SessionAIState}
 
     logger.info(f"[WebSocket] 연결 수락: client_id={client_id}")
 
@@ -70,7 +70,21 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 # JSON 파싱
                 frame_data = json.loads(data)
                 
-                # 첨 번째 프레임에서 실제 sessionId 업데이트
+                # cameraRole 추출 (필수)
+                camera_role = frame_data.get("cameraRole", "UNKNOWN")
+                
+                if camera_role == "UNKNOWN":
+                    logger.warning(f"[WebSocket] cameraRole이 없는 프레임 수신: client_id={client_id}")
+                
+                # 해당 카메라의 세션 가져오기 또는 생성
+                if camera_role not in camera_sessions:
+                    current_state = session_manager.add_session(client_id, camera_role)
+                    camera_sessions[camera_role] = current_state
+                    logger.info(f"[WebSocket] 새 카메라 세션 생성: client_id={client_id}, camera={camera_role}")
+                else:
+                    current_state = camera_sessions[camera_role]
+                
+                # 첫 번째 프레임에서 실제 sessionId 업데이트
                 if frame_data.get("sessionId"):
                     current_state.session_id = frame_data.get("sessionId")
 
@@ -79,20 +93,52 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 if image is None:
                     continue
 
-                # AI 파이프라인 실행(비동기 래핑), gpu 사용해야함.
+                # AI 파이프라인 실행 - 카메라 역할에 따라 분기
                 loop = asyncio.get_event_loop()
-                ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
 
-                # 결과 전송
-                response = {
-                    "sessionId": current_state.session_id,
-                    "timestamp": frame_data.get("timestamp"),
-                    "status": ai_result["status"],
-                    "isTheft": ai_result["is_theft"],
-                    "confidence": ai_result["confidence"],
-                    # 필요하다면 박스 좌표도 리턴
-                    # "bbox": list(current_state.bbox_buffer[-1]) if current_state.bbox_buffer[-1] is not None else []
-                }
+                if camera_role == "MAIN_HALL":
+                    # 도난 감지 파이프라인
+                    ai_result = await loop.run_in_executor(
+                        None, run_ai_pipeline, image, current_state
+                    )
+                    
+                    response = {
+                        "sessionId": current_state.session_id,
+                        "cameraRole": camera_role,
+                        "timestamp": frame_data.get("timestamp"),
+                        "status": ai_result["status"],
+                        "isTheft": ai_result["is_theft"],
+                        "confidence": ai_result["confidence"],
+                        "personDetected": ai_result.get("person_detected", False)
+                    }
+
+                elif camera_role == "KIOSK":
+                    # 상품 인식 파이프라인
+                    from app.services.product_pipeline import run_product_pipeline
+                    
+                    product_result = await loop.run_in_executor(
+                        None, run_product_pipeline, image, current_state
+                    )
+                    
+                    response = {
+                        "sessionId": current_state.session_id,
+                        "cameraRole": camera_role,
+                        "timestamp": frame_data.get("timestamp"),
+                        "status": product_result["status"],
+                        "products": product_result.get("products", []),
+                        "productCount": len(product_result.get("products", []))
+                    }
+
+                else:
+                    # UNKNOWN 카메라 - 경고 로그 및 기본 응답
+                    logger.warning(f"[WebSocket] 알 수 없는 cameraRole: {camera_role}")
+                    response = {
+                        "sessionId": current_state.session_id,
+                        "cameraRole": camera_role,
+                        "timestamp": frame_data.get("timestamp"),
+                        "status": "Error",
+                        "message": f"Unknown camera role: {camera_role}"
+                    }
                 
                 await websocket.send_json(response)
 
@@ -107,7 +153,9 @@ async def websocket_frame_endpoint(websocket: WebSocket):
     except Exception as e:
         logger.error(f"[WebSocket] 치명적 오류: {e}")
     finally:
+        # 모든 카메라 세션 제거
         session_manager.remove_session(client_id)
+        logger.info(f"[WebSocket] 모든 세션 정리 완료: client_id={client_id}, cameras={list(camera_sessions.keys())}")
 
 
 @router.websocket("/ws/status")

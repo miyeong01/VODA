@@ -48,35 +48,54 @@ class SessionAIState:
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
     def __init__(self):
-        # Key: client_id (int), Value: SessionAIState
-        self._active_sessions: dict[int, SessionAIState] = {}
+        # Key: "{client_id}_{camera_role}" (str), Value: SessionAIState
+        self._active_sessions: dict[str, SessionAIState] = {}
 
-    def add_session(self, client_id: int) -> SessionAIState:
+    def add_session(self, client_id: int, camera_role: str = "MAIN_HALL") -> SessionAIState:
         """새로운 세션을 생성하고 저장소에 등록"""
+        # 카메라별 복합 키 생성
+        session_key = f"{client_id}_{camera_role}"
+        
+        # 이미 존재하면 반환
+        if session_key in self._active_sessions:
+            return self._active_sessions[session_key]
+        
         # browser_service에서 실제 sessionId 가져오기
         from app.services.browser_service import get_current_session_id
         
         session_id = get_current_session_id()
         state = SessionAIState(session_id=session_id)
-        self._active_sessions[client_id] = state
+        state.camera_role = camera_role  # 카메라 역할 설정
+        
+        self._active_sessions[session_key] = state
         return state
 
-    def remove_session(self, client_id: int):
+    def remove_session(self, client_id: int, camera_role: str = None):
         """세션 종료 및 정리"""
-        if client_id in self._active_sessions:
-            del self._active_sessions[client_id]
+        if camera_role:
+            # 특정 카메라만 제거
+            session_key = f"{client_id}_{camera_role}"
+            if session_key in self._active_sessions:
+                del self._active_sessions[session_key]
+        else:
+            # 해당 client_id의 모든 카메라 세션 제거
+            keys_to_remove = [k for k in self._active_sessions.keys() if k.startswith(f"{client_id}_")]
+            for key in keys_to_remove:
+                del self._active_sessions[key]
 
-    def get_session(self, client_id: int) -> SessionAIState:
+    def get_session(self, client_id: int, camera_role: str = "MAIN_HALL") -> SessionAIState:
         """특정 클라이언트의 상태 조회"""
-        return self._active_sessions.get(client_id)
+        session_key = f"{client_id}_{camera_role}"
+        return self._active_sessions.get(session_key)
 
     def get_all_session_stats(self) -> list:
         """모니터링용: 모든 세션의 요약 정보 반환"""
         stats = []
-        for cid, state in self._active_sessions.items():
+        for session_key, state in self._active_sessions.items():
             stats.append({
-                "client_id": cid,
+                "session_key": session_key,
                 "session_id": state.session_id,
+                "camera_role": state.camera_role,
                 "buffer_size": len(state.frame_buffer),
                 "status": state.current_status,
                 "is_theft": state.is_theft,
