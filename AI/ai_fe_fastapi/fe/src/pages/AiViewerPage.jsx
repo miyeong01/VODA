@@ -11,6 +11,7 @@ const AiViewerPage = () => {
   // 상태 관리
   const [sessionId, setSessionId] = useState('');
   const [token, setToken] = useState('');
+  const [cameraRole, setCameraRole] = useState('MAIN_HALL'); // URL에서 받은 카메라 역할
   const [isConnected, setIsConnected] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [subscribers, setSubscribers] = useState([]);
@@ -37,15 +38,16 @@ const AiViewerPage = () => {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('sessionId') || '';
     const tok = params.get('token') || '';
-    const cameras = params.get('cameras') || '';
+    const role = params.get('cameraRole') || params.get('cameras') || 'MAIN_HALL';
 
     setSessionId(sid);
     setToken(tok);
+    setCameraRole(role);
 
     addLog(`=== AI Viewer 초기화 ===`);
     addLog(`sessionId: ${sid}`);
     addLog(`token: ${tok ? tok.substring(0, 50) + '...' : 'EMPTY!'}`);
-    addLog(`cameras: ${cameras}`);
+    addLog(`cameraRole: ${role}`);
 
     if (!tok) {
       addLog('ERROR: 토큰이 없습니다! URL을 확인하세요.', 'error');
@@ -142,13 +144,10 @@ const AiViewerPage = () => {
         // 캔버스를 Base64 JPEG로 변환
         const base64Image = canvas.toDataURL('image/jpeg', 0.7);
 
-        // cameraRole 파싱
-        const cameraRole = parseCameraRole(subscriber.stream?.connection?.data);
-
-        // 전송할 데이터 구성
+        // 전송할 데이터 구성 (URL에서 받은 cameraRole 사용)
         const frameData = {
           sessionId: sessionId,
-          cameraRole: cameraRole,
+          cameraRole: cameraRole, // state에서 가져온 값
           timestamp: Date.now(),
           image: base64Image,
         };
