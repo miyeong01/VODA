@@ -18,6 +18,7 @@ python-dotenv==1.0.1
 httpx==0.26.0
 pydantic==2.6.1
 pydantic-settings==2.1.0
+# ultralytics==8.1.19  <-- Removed duplicate (Use 8.4.6 below)
 
 # AWS S3
 boto3==1.34.28
@@ -32,8 +33,8 @@ boto3==1.34.28
 # Or using conda: conda install pytorch torchvision torchaudio pytorch-cuda=11.8 -c pytorch -c nvidia
 
 # MMAction2 and dependencies
-mmcv==2.1.0
-mmengine==0.10.7
+# mmcv==2.1.0 <-- Dockerfile에서 GPU Wheel 버전으로 설치됨 (중복/빌드에러 방지)
+# mmengine==0.10.7 <-- Dockerfile에서 설치됨
 importlib-metadata>=4.0.0
 
 # YOLO (Ultralytics)

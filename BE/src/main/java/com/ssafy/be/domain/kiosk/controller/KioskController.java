@@ -111,4 +111,23 @@ public class KioskController {
         response
     ));
   }
+
+  /**
+   * 결제 종료 - 영상 녹화 종료 요청
+   * - 결제 완료 후 호출
+   * - AI 서버로 녹화 중단 명령 전송
+   */
+  @PostMapping("/payment/end")
+  public ResponseEntity<ResTemplate<Void>> completePayment(
+      @RequestBody com.ssafy.be.domain.kiosk.dto.request.PaymentEndRequest request
+  ) {
+    log.info("결제 종료 요청: sessionId={}", request.getSessionId());
+
+    kioskService.completePayment(request.getSessionId());
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        "결제 종료 요청이 확인되었습니다."
+    ));
+  }
 }
