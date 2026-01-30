@@ -17,7 +17,11 @@ from app.services.backend_api import notify_video_start  # [NEW] Backend API
 logger = logging.getLogger(__name__)
 
 # 파일 경로 (maintest_webcam.py 참조) -> 실제 환경에 맞게 절대 경로 확인 필요
-ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
+env_root = os.getenv("PROJECT_ROOT")
+if env_root:
+    ROOT_PATH = env_root
+else:
+    ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 YOLO_PATH = os.path.join(ROOT_PATH, "ai_model_test", "models", "pretrained", "yolov8n.pt")
 TSM_CONFIG = os.path.join(ROOT_PATH, "ai_model_test", "config", "tsm_resnet50_crop_video.py")
 TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth")

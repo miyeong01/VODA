@@ -150,9 +150,6 @@ public class StoreService {
       Camera mainHallCam = Camera.create(savedStore, CameraRole.MAIN_HALL, "매장 전체 카메라");
     cameraRepository.saveAll(List.of(kioskCam, mainHallCam));
 
-    // 4. 저장 후 AI 분석 요청
-    aiAnalysisService.startAnalysis(savedStore, List.of(kioskCam, mainHallCam));
-
     return StoreCreateResponse.builder()
         .storeId(savedStore.getStoreId())
         .name(savedStore.getName())
