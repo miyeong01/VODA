@@ -9,7 +9,7 @@ from collections import deque
 
 # S3 업로드 및 백엔드 API 연동
 from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
-from app.services.backend_api import send_video_start
+from app.services.backend_api import notify_video_start, notify_theft_event
 
 class FullSessionRecorder:
     """
@@ -30,13 +30,22 @@ class FullSessionRecorder:
         self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
         self.fps = 30.0       # [추가] FPS 저장
 
-    def start_recording(self, width, height, fps=30.0):
+    def start_recording(self, width, height, fps=30.0, video_id=None):
         if self.is_recording:
             return
         
-        # 1. 백엔드 API 호출하여 videoId 받기 (필수!)
-        print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
-        self.video_id = send_video_start(self.session_id, camera_role="MAIN_HALL")
+        # 1. videoId 설정 (외부에서 전달받거나 API 호출)
+        if video_id:
+            # inference_pipeline에서 이미 받은 videoId 사용
+            self.video_id = video_id
+            print(f"✅ [Full] videoId 전달받음: {video_id}")
+        else:
+            # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
+            print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
+            self.video_id = asyncio.run(notify_video_start(
+                session_id=self.session_id,
+                camera_role="MAIN_HALL"
+            ))
         
         if not self.video_id:
             print(f"❌ [Full] videoId를 받지 못해 녹화를 시작할 수 없습니다.")
@@ -151,7 +160,7 @@ class RealTimeClipRecorder:
         self.buffer.append(frame)
 
 
-    def trigger_alert(self, session_id, video_id, event_type="theft"):
+    def trigger_alert(self, session_id, video_id, event_type="theft", state=None):
         """현재 버퍼 내용을 파일로 저장"""
         now = time.time()
         if now - self.last_alert_time < self.COOLDOWN:

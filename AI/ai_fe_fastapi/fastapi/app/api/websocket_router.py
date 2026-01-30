@@ -69,6 +69,10 @@ async def websocket_frame_endpoint(websocket: WebSocket):
             try:
                 # JSON 파싱
                 frame_data = json.loads(data)
+                
+                # 첨 번째 프레임에서 실제 sessionId 업데이트
+                if frame_data.get("sessionId"):
+                    current_state.session_id = frame_data.get("sessionId")
 
                 # image 디코딩
                 image = base64_to_cv2(frame_data.get("image"))

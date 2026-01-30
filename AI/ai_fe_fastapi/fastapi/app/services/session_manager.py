@@ -14,7 +14,7 @@ class SessionAIState:
         # AI 분석용 버퍼
         self.frame_buffer = deque(maxlen=150)
         self.bbox_buffer = deque(maxlen=150)
-        self.inference_history = deque(maxlen=20)
+        self.inference_history = deque(maxlen=5)
         
         # 상태 변수
         self.frame_cnt = 0
@@ -53,8 +53,11 @@ class SessionManager:
 
     def add_session(self, client_id: int) -> SessionAIState:
         """새로운 세션을 생성하고 저장소에 등록"""
-        # 초기 session_id는 임시로 부여, 이후 프레임 수신 시 업데이트 가능
-        state = SessionAIState(session_id=f"temp_{client_id}")
+        # browser_service에서 실제 sessionId 가져오기
+        from app.services.browser_service import get_current_session_id
+        
+        session_id = get_current_session_id()
+        state = SessionAIState(session_id=session_id)
         self._active_sessions[client_id] = state
         return state
 
