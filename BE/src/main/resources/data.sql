@@ -698,3 +698,16 @@ SELECT
     e.start_date_time,
     false, NOW(), NOW()
 FROM events e;
+
+-- ==========================================
+-- 10. 시퀀스 초기화 (Auto Increment 충돌 방지)
+-- ==========================================
+-- 모든 테이블의 시퀀스를 현재 MAX 값으로 설정하여
+-- 새로운 데이터 삽입 시 ID 충돌을 방지합니다.
+SELECT setval('users_user_id_seq', (SELECT MAX(user_id) FROM users));
+SELECT setval('stores_store_id_seq', (SELECT MAX(store_id) FROM stores));
+SELECT setval('cameras_camera_id_seq', (SELECT MAX(camera_id) FROM cameras));
+SELECT setval('videos_video_id_seq', (SELECT MAX(video_id) FROM videos));
+SELECT setval('events_event_id_seq', (SELECT MAX(event_id) FROM events));
+SELECT setval('alarms_alarm_id_seq', (SELECT MAX(alarm_id) FROM alarms));
+SELECT setval('ai_detection_items_ai_detected_item_id_seq', (SELECT MAX(ai_detected_item_id) FROM ai_detection_items));

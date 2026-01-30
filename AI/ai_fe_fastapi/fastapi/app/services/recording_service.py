@@ -9,7 +9,7 @@ from collections import deque
 
 # S3 업로드 및 백엔드 API 연동
 from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
-from app.services.backend_api import notify_theft_event  # [NEW] Backend API
+from app.services.backend_api import send_video_start
 
 class FullSessionRecorder:
     """
@@ -26,6 +26,7 @@ class FullSessionRecorder:
         self.event_logs = [] # 메타데이터 저장소
         self.start_time = 0.0
         self.video_path = ""
+        self.video_id = None  # 백엔드에서 받은 videoId
         self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
         self.fps = 30.0       # [추가] FPS 저장
 
@@ -33,8 +34,13 @@ class FullSessionRecorder:
         if self.is_recording:
             return
         
-        self.fps = fps
-        self.frame_count = 0  # 시작할 때 0으로 초기화
+        # 1. 백엔드 API 호출하여 videoId 받기 (필수!)
+        print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
+        self.video_id = send_video_start(self.session_id, camera_role="MAIN_HALL")
+        
+        if not self.video_id:
+            print(f"❌ [Full] videoId를 받지 못해 녹화를 시작할 수 없습니다.")
+            return  # videoId 없으면 녹화 시작 안 함!
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
@@ -48,8 +54,9 @@ class FullSessionRecorder:
         self.start_time = time.time()
         
         # 시작 로그
-        self.add_event("session_start", {"timestamp": self.start_time})
-        print(f"🎥 [Full] 세션 녹화 시작: {self.video_path}")
+        self.add_event("session_start", {"timestamp": self.start_time, "videoId": self.video_id})
+        print(f"🎥 [Full] 세션 녹화 시작 (videoId: {self.video_id}): {self.video_path}")
+
 
     def write_frame(self, frame):
         if self.is_recording and self.writer is not None:
@@ -108,11 +115,17 @@ class FullSessionRecorder:
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
-        threading.Thread(
-            target=upload_full_session_async,
-            args=(self.video_path, json_path, self.session_id)
-        ).start()
-
+        if self.video_id:
+            # duration 계산 (초 → 밀리초)
+            duration_ms = int((time.time() - self.start_time) * 1000)
+            
+            threading.Thread(
+                target=upload_full_session_async,
+                args=(self.video_path, json_path, self.session_id, self.video_id, duration_ms)
+            ).start()
+        else:
+            print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
+        
         return self.video_path, json_path
 
 
@@ -137,15 +150,9 @@ class RealTimeClipRecorder:
         """메모리 버퍼 갱신 (가장 오래된 프레임 자동 삭제됨)"""
         self.buffer.append(frame)
 
-    def trigger_alert(self, session_id, event_type="theft", state=None):
-        """
-        현재 버퍼 내용을 파일로 저장
-        
-        Args:
-            session_id: 세션 ID
-            event_type: 이벤트 타입
-            state: SessionAIState 객체 (videoId 조회용)
-        """
+
+    def trigger_alert(self, session_id, video_id, event_type="theft"):
+        """현재 버퍼 내용을 파일로 저장"""
         now = time.time()
         if now - self.last_alert_time < self.COOLDOWN:
             return None # 쿨다운 중
@@ -192,12 +199,12 @@ class RealTimeClipRecorder:
         
         threading.Thread(
             target=self._save_task,
-            args=(filepath, frames_snapshot, session_id)  # session_id 전달
+            args=(filepath, frames_snapshot, session_id, video_id)  # video_id 추가
         ).start()
         
         return filepath
 
-    def _save_task(self, filepath, frames, session_id):
+    def _save_task(self, filepath, frames, session_id, video_id):
         if not frames: return
         
         h, w = frames[0].shape[:2]
@@ -214,5 +221,5 @@ class RealTimeClipRecorder:
         # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
         threading.Thread(
             target=upload_clip_with_thumbnail_and_notify,
-            args=(filepath, session_id)
+            args=(filepath, session_id, video_id)
         ).start()
