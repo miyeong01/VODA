@@ -1,3 +1,9 @@
+.store-card-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .store-card {
   display: flex;
   align-items: center;
@@ -24,6 +30,17 @@
 .store-card-address {
   font-size: 12px;
   color: #666;
+}
+
+.store-card-camera {
+  font-size: 11px;
+  color: #888;
+}
+
+.store-card-session {
+  font-size: 11px;
+  color: #999;
+  padding-left: 4px;
 }
 
 .store-card-delete {

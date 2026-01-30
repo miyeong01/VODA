@@ -133,6 +133,8 @@ function SettingsPage() {
                             key={store.storeId}
                             name={store.name}
                             address={store.location}
+                            cameraCount={store.cameraCount}
+                            storeId={store.storeId}
                             onDelete={() => handleDeleteStore(store.storeId)}
                           />
                         ))}
