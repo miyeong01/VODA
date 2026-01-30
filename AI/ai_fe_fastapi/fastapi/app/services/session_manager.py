@@ -44,12 +44,20 @@ class SessionAIState:
         
         # 2. 알림용 (최근 10초 버퍼링)
         self.clip_recorder = RealTimeClipRecorder(buffer_seconds=10)
+        
+        # 3. 미결제 클립 레코더 (KIOSK + MAIN_HALL)
+        self.kiosk_clip_recorders = {
+            "MAIN_HALL": None,  # FullSessionRecorder 인스턴스
+            "KIOSK": None       # FullSessionRecorder 인스턴스
+        }
 
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
     def __init__(self):
         # Key: client_id (int), Value: SessionAIState
         self._active_sessions: dict[int, SessionAIState] = {}
+        # Key: sessionId (str), Value: client_id (int) - HTTP에서 state 조회용
+        self._session_id_map: dict[str, int] = {}
 
     def add_session(self, client_id: int) -> SessionAIState:
         """새로운 세션을 생성하고 저장소에 등록"""
@@ -59,16 +67,37 @@ class SessionManager:
         session_id = get_current_session_id()
         state = SessionAIState(session_id=session_id)
         self._active_sessions[client_id] = state
+        self._session_id_map[session_id] = client_id  # sessionId 매핑 저장
         return state
 
     def remove_session(self, client_id: int):
         """세션 종료 및 정리"""
         if client_id in self._active_sessions:
+            state = self._active_sessions[client_id]
+            # sessionId 매핑도 제거
+            if state.session_id in self._session_id_map:
+                del self._session_id_map[state.session_id]
             del self._active_sessions[client_id]
 
     def get_session(self, client_id: int) -> SessionAIState:
-        """특정 클라이언트의 상태 조회"""
+        """특정 클라이언트의 상태 조회 (WebSocket용)"""
         return self._active_sessions.get(client_id)
+    
+    def get_session_by_id(self, session_id: str) -> Optional[SessionAIState]:
+        """sessionId로 상태 조회 (HTTP 요청용)"""
+        client_id = self._session_id_map.get(session_id)
+        if client_id is not None:
+            return self._active_sessions.get(client_id)
+        return None
+    
+    def update_session_id(self, client_id: int, old_session_id: str, new_session_id: str):
+        """sessionId 업데이트 (WebSocket 첫 프레임 수신 시)"""
+        # 기존 매핑 제거
+        if old_session_id in self._session_id_map:
+            del self._session_id_map[old_session_id]
+        
+        # 새 매핑 추가
+        self._session_id_map[new_session_id] = client_id
 
     def get_all_session_stats(self) -> list:
         """모니터링용: 모든 세션의 요약 정보 반환"""
