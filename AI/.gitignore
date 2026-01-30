@@ -28,3 +28,5 @@ ai_model_test/cctvai/
 ai_model_test/cctvai/.DS_Store
 **/.DS_Store
 node_modules/
+ai_fe_fastapi/fastapi/result_recordings/
+ai_fe_fastapi/fastapi/temp_clips/
