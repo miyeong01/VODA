@@ -4,20 +4,26 @@ import SockJS from 'sockjs-client';
 
 /**
  * WebSocket STOMP 연결 및 통화 알림 구독 (Kiosk용)
+ * @param {number|string} storeId - 구독할 점포 ID
  * @param {Function} onCallAccepted - 통화 수락 콜백
  * @param {Function} onCallRejected - 통화 거절 콜백
  * @param {Function} onCallEnded - 통화 종료 콜백
  */
-export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) => {
+export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCallEnded) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
+    // storeId가 없으면 연결하지 않음
+    if (!storeId) {
+      console.log('[Kiosk WebSocket] storeId 없음, 연결 대기');
+      return;
+    }
+
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
     // - Docker/배포: /ws → Nginx 프록시 → backend:8080/ws
     const wsPath = import.meta.env.VITE_WS_URL || '/ws';
     const wsUrl = `${window.location.origin}${wsPath}`;
-    const storeId = import.meta.env.VITE_STORE_ID || '1';
 
     // STOMP 클라이언트 생성
     const client = new Client({
@@ -39,7 +45,7 @@ export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) =
 
     // 연결 성공 시
     client.onConnect = () => {
-      console.log('[Kiosk WebSocket] 연결 성공');
+      console.log('[Kiosk WebSocket] 연결 성공, storeId:', storeId);
 
       // Kiosk 알림 구독 (BE 경로: /sub/kiosk/{storeId})
       client.subscribe(`/sub/kiosk/${storeId}`, (message) => {
@@ -100,7 +106,7 @@ export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) =
         clientRef.current.deactivate();
       }
     };
-  }, [onCallAccepted, onCallRejected, onCallEnded]);
+  }, [storeId, onCallAccepted, onCallRejected, onCallEnded]);
 
   return {
     client: clientRef.current,

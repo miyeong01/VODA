@@ -37,10 +37,32 @@
   color: #888;
 }
 
+.store-card-session-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 4px;
+}
+
 .store-card-session {
   font-size: 11px;
   color: #999;
-  padding-left: 4px;
+}
+
+.store-card-copy {
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.store-card-copy:hover {
+  background: #f0f0f0;
+  border-color: #ccc;
 }
 
 .store-card-delete {
