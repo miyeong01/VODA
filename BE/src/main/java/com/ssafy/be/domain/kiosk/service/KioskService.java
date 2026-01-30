@@ -186,9 +186,27 @@ public class KioskService {
    * TODO: event 테이블 필드 확정 후 구현
    * AnalysisSession 기반으로 Event 테이블에 저장
    */
+  /**
+   * TODO: event 테이블 필드 확정 후 구현
+   * AnalysisSession 기반으로 Event 테이블에 저장
+   */
   private Long createMismatchEvent(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
     // TODO: event 테이블 필드 확정 후 구현
     return null;
+  }
+
+  /**
+   * 결제 종료 처리
+   * - AI 서버로 영상 녹화 종료 요청 전송
+   */
+  public void completePayment(String sessionId) {
+    // 1. 세션 상태 업데이트 (선택 사항 - 필요시 주석 해제)
+    // AnalysisSession session = analysisSessionRepository.findBySessionId(sessionId)
+    //     .orElseThrow(() -> new AnalysisSessionNotFoundException(sessionId));
+    // session.complete(); // 이미 confirmPayment에서 완료 처리했으면 생략 가능
+
+    // 2. AI 서버로 녹화 종료 요청
+    aiAnalysisService.stopVideoRecording(sessionId);
   }
 
   // ==================== AI 결과 대기 ====================

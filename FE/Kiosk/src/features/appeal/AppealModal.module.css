@@ -15,11 +15,29 @@
   position: relative;
   background-color: #fff;
   border-radius: 16px;
-  padding: 30px 24px;
+  padding: 56px 48px;
   max-width: 680px;
   width: 90%;
   text-align: center;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 600px;
+  height: 600px;
+  background-image: url('../../assets/KioskLogo.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .closeButton {
@@ -46,13 +64,14 @@
   font-size: 22px;
   font-weight: 700;
   color: #111827;
-  margin: 0 0 20px 0;
+  margin: 0 0 40px 0;
 }
 
 .description {
-  font-size: 15px;
-  color: #4b5563;
-  line-height: 1.6;
+  font-size: 16px;
+  font-weight: 500;
+  color: #000;
+  line-height: 1.4;
   margin: 0 0 24px 0;
   text-align: left;
 }
@@ -62,7 +81,7 @@
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  background-color: #f9fafb;
+  background-color: #dbeafe;
   border-radius: 8px;
   margin-bottom: 20px;
   cursor: pointer;
@@ -78,8 +97,8 @@
 }
 
 .checkboxText {
-  font-size: 14px;
-  color: #374151;
+  font-size: 15px;
+  color: #111827;
   line-height: 1.5;
 }
 
@@ -144,10 +163,12 @@
 }
 
 .completeMessage {
-  font-size: 15px;
-  color: #4b5563;
-  line-height: 1.8;
-  margin: 0 0 24px 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #000;
+  line-height: 1.4;
+  margin: 0 0 40px 0;
+  text-align: center;
 }
 
 .confirmButton {
