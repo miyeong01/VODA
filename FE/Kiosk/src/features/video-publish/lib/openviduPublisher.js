@@ -23,7 +23,7 @@ export const createPublisher = async (videoSource = undefined, cameraId = '') =>
     videoSource: videoSource,
     publishAudio: false,
     publishVideo: true,
-    resolution: '640x480',
+    resolution: '1280x720',
     frameRate: 30,
     mirror: false,
   });
@@ -43,8 +43,8 @@ export const createPublisher = async (videoSource = undefined, cameraId = '') =>
 
     // 절대 위치로 고정, CSS로만 위치 조정
     globalVideoElement.style.position = 'fixed';
-    globalVideoElement.style.width = '640px';
-    globalVideoElement.style.height = '480px';
+    globalVideoElement.style.width = '1280px';
+    globalVideoElement.style.height = '720px';
     globalVideoElement.style.objectFit = 'cover';
     globalVideoElement.style.zIndex = '1000';
     globalVideoElement.style.display = 'none'; // 기본적으로 숨김
