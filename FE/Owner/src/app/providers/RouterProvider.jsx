@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
+import { useCurrentStore } from '@/features/store';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import { CallControls } from '@/widgets/call-controls';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
@@ -11,7 +12,8 @@ import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
-  useWebSocket(onCallRequest, onCallStatus);
+  const { currentStore } = useCurrentStore();
+  useWebSocket(currentStore?.storeId, onCallRequest, onCallStatus);
   return null;
 }
 

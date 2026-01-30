@@ -4,13 +4,20 @@ import SockJS from 'sockjs-client';
 
 /**
  * WebSocket STOMP 연결 및 통화 알림 구독
+ * @param {number|string} storeId - 구독할 점포 ID
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
  */
-export const useWebSocket = (onCallRequest, onCallStatus) => {
+export const useWebSocket = (storeId, onCallRequest, onCallStatus) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
+    // storeId가 없으면 연결하지 않음
+    if (!storeId) {
+      console.log('[WebSocket] storeId 없음, 연결 대기');
+      return;
+    }
+
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
     // - Docker/배포: /ws → Nginx 프록시 → backend:8080/ws
@@ -37,10 +44,7 @@ export const useWebSocket = (onCallRequest, onCallStatus) => {
 
     // 연결 성공 시
     client.onConnect = () => {
-      console.log('[WebSocket] 연결 성공');
-
-      // TODO: storeId를 환경변수나 인증 정보에서 가져오기
-      const storeId = import.meta.env.VITE_STORE_ID || '1'; // 임시로 1 사용
+      console.log('[WebSocket] 연결 성공, storeId:', storeId);
 
       // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
       client.subscribe(`/sub/owner/${storeId}`, (message) => {
@@ -93,7 +97,7 @@ export const useWebSocket = (onCallRequest, onCallStatus) => {
         clientRef.current.deactivate();
       }
     };
-  }, [onCallRequest, onCallStatus]);
+  }, [storeId, onCallRequest, onCallStatus]);
 
   return {
     client: clientRef.current,
