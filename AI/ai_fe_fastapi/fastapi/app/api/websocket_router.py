@@ -92,9 +92,21 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 image = base64_to_cv2(frame_data.get("image"))
                 if image is None:
                     continue
+                
+                # 카메라 역할 확인
+                camera_role = frame_data.get("cameraRole", "MAIN_HALL")  # 기본값: MAIN_HALL
 
                 # AI 파이프라인 실행 - 카메라 역할에 따라 분기
                 loop = asyncio.get_event_loop()
+
+                # 응서한테 물어봐야 함, 103~109
+                # ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
+                
+                # # [NEW] 미결제 클립 레코더에 프레임 전달
+                # if current_state.kiosk_clip_recorders.get(camera_role):
+                #     recorder = current_state.kiosk_clip_recorders[camera_role]
+                #     if recorder.is_recording:
+                #         recorder.write_frame(image)
 
                 if camera_role == "MAIN_HALL":
                     # 도난 감지 파이프라인

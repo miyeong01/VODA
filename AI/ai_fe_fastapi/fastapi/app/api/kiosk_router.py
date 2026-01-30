@@ -14,11 +14,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List
 
+from app.services.backend_api import notify_video_start
+
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/kiosk", tags=["kiosk"])
-
-# 키오스크 거래용 녹화 인스턴스 저장소 (sessionId -> recorder)
-_kiosk_recorders = {}
 
 
 class KioskAnalyzeRequest(BaseModel):
@@ -120,21 +119,53 @@ async def analyze_products(request: KioskAnalyzeRequest):
         else:
             logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
         
-        # 3. 녹화 시작 (프레임 유무와 관계없이 항상 시작)
-        if request.sessionId not in _kiosk_recorders:
-            recorder = FullSessionRecorder(request.sessionId)
-            # 프레임이 있으면 프레임 크기 사용, 없으면 기본값
-            if recent_frames:
-                h, w = recent_frames[-1].image.shape[:2]        
-                recorder.start_recording(width=w, height=h, fps=30.0, request_video_id=False)
-            else:
-                # 기본 해상도 (나중에 프레임 수신 시 자동 조정됨)
-                recorder.start_recording(width=1280, height=720, fps=30.0, request_video_id=False)
+        # 3. session_manager에서 state 가져오기
+        from app.services.session_manager import session_manager
+        
+        state = session_manager.get_session_by_id(request.sessionId)
+        if not state:
+            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
+            return KioskAnalyzeResponse(items=detected_items)
+        
+        # 4. 각 카메라별로 클립 녹화 시작
+        for camera_role in request.cameraRoles:
+            # 이미 녹화 중이면 스킵
+            if state.kiosk_clip_recorders[camera_role] is not None:
+                logger.info(f"[API] 이미 녹화 중: sessionId={request.sessionId}, camera={camera_role}")
+                continue
             
-            _kiosk_recorders[request.sessionId] = recorder
-            logger.info(f"[API] 녹화 시작: sessionId={request.sessionId}")
-        else:
-            logger.info(f"[API] 이미 녹화 중: sessionId={request.sessionId}")
+            # Backend에서 video_id 요청
+            video_id = None
+            try:
+                video_id = await notify_video_start(
+                    session_id=request.sessionId,
+                    camera_role=camera_role
+                )
+                
+                if video_id:
+                    logger.info(f"✅ [API] videoId 받음: {video_id} (camera={camera_role})")
+                else:
+                    logger.warning(f"⚠️ [API] videoId를 받지 못했지만 녹화는 시작합니다 (camera={camera_role})")
+            except Exception as e:
+                logger.error(f"❌ [API] notify_video_start 실패 (camera={camera_role}): {e}")
+            
+            # FullSessionRecorder 생성 및 녹화 시작
+            from app.services.recording_service import FullSessionRecorder
+            
+            recorder = FullSessionRecorder(f"{request.sessionId}_{camera_role}_mismatch")
+            
+            # 프레임 크기 결정
+            if camera_role == "KIOSK" and recent_frames:
+                # KIOSK 카메라는 recent_frames 사용
+                h, w = recent_frames[-1].image.shape[:2]
+                recorder.start_recording(width=w, height=h, fps=30.0, video_id=video_id)
+            else:
+                # MAIN_HALL 또는 프레임 없을 때는 기본 해상도
+                recorder.start_recording(width=1280, height=720, fps=30.0, video_id=video_id)
+            
+            # state에 저장
+            state.kiosk_clip_recorders[camera_role] = recorder
+            logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
         
         logger.info(f"[API] 상품 인식 완료: {len(detected_items)}개 상품 검출")
         
@@ -160,10 +191,10 @@ class VideoRecordRequest(BaseModel):
     action: str
 
 
-@router.post("/video/record", status_code=204)
-async def control_video_recording(request: VideoRecordRequest):
+@router.post("/stop", status_code=204)
+async def stop_kiosk_recording(request: VideoRecordRequest):
     """
-    녹화 중단 API
+    키오스크 녹화 중단 API (BE 스펙: POST /kiosk/stop)
     
     BE에서 호출하는 엔드포인트입니다.
     
@@ -191,17 +222,26 @@ async def control_video_recording(request: VideoRecordRequest):
         return
     
     try:
-        # 세션에서 recorder 가져오기
-        recorder = _kiosk_recorders.get(request.sessionId)
+        # session_manager에서 state 가져오기
+        from app.services.session_manager import session_manager
         
-        if recorder and recorder.is_recording:
-            # 녹화 중단 (S3 업로드는 stop_recording 내부에서 자동 처리)
-            video_path, json_path = recorder.stop_recording()
-            # 녹화 종료 후 딕셔너리에서 제거
-            del _kiosk_recorders[request.sessionId]
-            logger.info(f"[API] 녹화 종료 완료: {video_path}")
-        else:
-            logger.warning(f"[API] 녹화 중이 아닙니다: {request.sessionId}")
+        state = session_manager.get_session_by_id(request.sessionId)
+        if not state:
+            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
+            return
+        
+        # 각 카메라별로 녹화 중단
+        for camera_role in request.cameraRoles:
+            recorder = state.kiosk_clip_recorders.get(camera_role)
+            
+            if recorder and recorder.is_recording:
+                # 녹화 중단 (S3 업로드는 stop_recording 내부에서 자동 처리)
+                video_path, json_path = recorder.stop_recording()
+                # 레코더 제거
+                state.kiosk_clip_recorders[camera_role] = None
+                logger.info(f"[API] 미결제 클립 녹화 종료: sessionId={request.sessionId}, camera={camera_role}, path={video_path}")
+            else:
+                logger.warning(f"[API] 녹화 중이 아닙니다: sessionId={request.sessionId}, camera={camera_role}")
         
         # 204 No Content 반환
         return
