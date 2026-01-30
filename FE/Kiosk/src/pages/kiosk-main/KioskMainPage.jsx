@@ -19,7 +19,7 @@ export function KioskMainPage() {
   const handleModalConfirm = async () => {
     try {
       const response = await startAnalysis(1);
-      const { analysisSessionId } = response;
+      const { analysisSessionId } = response.data;
       setIsModalOpen(false);
       navigate('/product-scan', { state: { analysisSessionId } });
     } catch (error) {
