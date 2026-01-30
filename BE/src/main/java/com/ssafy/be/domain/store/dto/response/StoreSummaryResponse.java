@@ -9,6 +9,7 @@ import lombok.Getter;
 public class StoreSummaryResponse {
 
   private Long storeId;
+  private String sessionId;
   private String name;
   private String location;
   private Integer cameraCount;
@@ -16,6 +17,7 @@ public class StoreSummaryResponse {
   public static StoreSummaryResponse of(Store store, Integer cameraCount) {
     return StoreSummaryResponse.builder()
         .storeId(store.getStoreId())
+        .sessionId(store.getSessionId())
         .name(store.getName())
         .location(store.getLocation())
         .cameraCount(cameraCount)
