@@ -2,3 +2,4 @@
 .idea/
 db-data/
 .DS_Store
+docker-compose backkup.yml

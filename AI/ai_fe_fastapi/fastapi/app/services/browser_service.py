@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 # 세션별 브라우저 인스턴스 저장소
 _browser_instances: Dict[str, webdriver.Chrome] = {}
 
+# 세션별 sessionId 저장소 (WebSocket에서 사용)
+_session_ids: Dict[str, str] = {}
+
 
 def get_chrome_options(headless: bool = True) -> Options:
     """
@@ -148,6 +151,9 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
 
         # 6. 브라우저 인스턴스 저장
         _browser_instances[session_id] = driver
+        
+        # 7. sessionId 저장 (WebSocket에서 사용)
+        _session_ids[session_id] = session_id
 
         logger.info(f"[Browser] 브라우저 시작 완료: {session_id}")
 
@@ -206,6 +212,14 @@ def stop_browser(session_id: str) -> dict:
 def get_active_browsers() -> list:
     """활성 브라우저 목록 조회"""
     return list(_browser_instances.keys())
+
+
+def get_current_session_id() -> Optional[str]:
+    """현재 실행 중인 sessionId 반환 (WebSocket에서 사용)"""
+    if _session_ids:
+        # 가장 최근에 시작된 sessionId 반환
+        return list(_session_ids.values())[-1]
+    return None  # sessionId가 없으면 None 반환
 
 
 def stop_all_browsers():

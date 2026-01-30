@@ -1,11 +1,13 @@
 import boto3
 import os
 import threading
+import asyncio
 from datetime import datetime
 from typing import Optional, Dict
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import get_settings
+from app.services.backend_api import notify_theft_event
 
 # 글로벌 S3 클라이언트 (싱글톤 패턴)
 _s3_client = None
@@ -168,7 +170,7 @@ def upload_clip_with_thumbnail(clip_path: str, thumbnail_path: str) -> Dict[str,
 # 비동기 업로드 래퍼 함수 (threading 사용)
 # ========================================
 
-def upload_full_session_async(video_path: str, json_path: str, session_id: str):
+def upload_full_session_async(video_path: str, json_path: str, session_id: str, video_id: int, duration: int):
     """
     Full 세션 업로드 + 백엔드 API 호출 (비동기)
     recording_service.py의 stop_recording()에서 호출
@@ -181,7 +183,7 @@ def upload_full_session_async(video_path: str, json_path: str, session_id: str):
         
         # 백엔드 API 호출 (영상 종료 알림)
         if result.get("video_key"):
-            send_video_end(session_id, result["video_key"])
+            send_video_end(video_id, result["video_key"], duration)
         else:
             print(f"⚠️ [S3] 영상 업로드 실패로 백엔드 API 호출 생략")
             
@@ -189,13 +191,14 @@ def upload_full_session_async(video_path: str, json_path: str, session_id: str):
         print(f"❌ [S3] Full 세션 비동기 업로드 오류: {e}")
 
 
-def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str):
+def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video_id: int):
     """
     클립 + 썸네일 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
     recording_service.py의 _save_task()에서 호출
     """
-    from app.services.backend_api import send_theft_event
+    from app.services.backend_api import notify_theft_event, send_theft_event_end
     from app.core.utils import create_thumbnail_from_video
+    from datetime import datetime
     
     try:
         # 1. 썸네일 생성
@@ -206,22 +209,48 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str):
             print(f"⚠️ [S3] 썸네일 생성 실패")
             return
         
-        # 2. S3 업로드
-        result = upload_clip_with_thumbnail(clip_path, thumbnail_path)
+        # 2. 먼저 썸네일만 S3에 업로드 (이벤트 시작용)
+        import uuid
+        thumbnail_filename = os.path.basename(thumbnail_path)
+        thumbnail_s3_key = f"thumbnail/{uuid.uuid4()}_{thumbnail_filename}"
+        thumbnail_upload = upload_file_to_s3(thumbnail_path, thumbnail_s3_key, "image/jpeg")
         
-        # 3. 백엔드 API 호출 (절도 이벤트 생성)
-        if result.get("thumbnail_key"):
-            # AI 점수는 임시로 80으로 설정 (나중에 실제 confidence 값 전달하도록 개선 가능)
-            event_id = send_theft_event(
-                session_id=session_id,
-                thumbnail_url=result["thumbnail_key"],
-                ai_score=80
-            )
-            
-            if event_id:
-                print(f"✅ [API] 절도 이벤트 생성 완료 (eventId: {event_id})")
-        else:
-            print(f"⚠️ [S3] 썸네일 업로드 실패로 백엔드 API 호출 생략")
+        if not thumbnail_upload:
+            print(f"⚠️ [S3] 썸네일 업로드 실패")
+            return
+        
+        # 3. 백엔드 API 호출 (절도 이벤트 시작) → eventId 받기
+        print(f"🚨 [API] 절도 이벤트 시작 전송")
+        
+        event_id = asyncio.run(notify_theft_event(
+            video_id=video_id,
+            session_id=session_id,
+            camera_role="MAIN_HALL",
+            ai_score=80  # 임시 고정값 (나중에 실제 confidence 전달하도록 개선 가능)
+        ))
+        
+        if not event_id:
+            print(f"⚠️ [API] 절도 이벤트 생성 실패 - 종료 API 호출 생략")
+            return
+        
+        # 4. 클립 영상 S3 업로드
+        clip_filename = os.path.basename(clip_path)
+        clip_s3_key = f"clip/{uuid.uuid4()}_{clip_filename}"
+        clip_upload = upload_file_to_s3(clip_path, clip_s3_key, "video/mp4")
+        
+        if not clip_upload:
+            print(f"⚠️ [S3] 클립 업로드 실패")
+            return
+        
+        print(f"✅ [S3] 절도 클립 업로드 완료")
+        
+        # 5. 백엔드 API 호출 (절도 이벤트 종료) → clipUrl 포함
+        send_theft_event_end(
+            event_id=event_id,
+            clip_url=clip_upload,
+            end_time=datetime.now().isoformat(),
+            thumbnail_url=thumbnail_upload
+        )
             
     except Exception as e:
         print(f"❌ [S3] 클립 비동기 업로드 오류: {e}")
