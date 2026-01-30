@@ -32,7 +32,7 @@
 }
 
 .modal-content {
-  padding: 48px 56px;
+  padding: 50px 48px 35px 48px;
 }
 
 .modal-title {
@@ -96,6 +96,34 @@
 
 .text-input::placeholder {
   color: #999;
+}
+
+.input-with-button {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.input-with-button .text-input {
+  cursor: pointer;
+}
+
+.btn-search {
+  flex-shrink: 0;
+  padding: 0 24px;
+  border: none;
+  background-color: #6366f1;
+  color: #fff;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-search:hover {
+  background-color: #4f46e5;
 }
 
 .modal-footer {
