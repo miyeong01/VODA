@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     AWS_REGION: str = "ap-northeast-2"
     AWS_S3_BUCKET: str = ""
 
+    # Product Detection AI Model
+    PRODUCT_DETECTION_MODEL_PATH: str = "../../ai_model_test/models/checkpoints/item_detect_model.pt"
+    PRODUCT_CLASS_INFO_YAML: str = "../../ai_model_test/models/checkpoints/class_info.yaml"
+    PRODUCT_DETECTION_CONFIDENCE: float = 0.5
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
