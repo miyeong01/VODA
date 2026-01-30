@@ -24,5 +24,8 @@ echo "✅ SSH Service started"
 # -------------------------------------------------------
 echo "🚀 Starting FastAPI Server..."
 
-# [핵심 수정] main.py가 루트에 있으므로 'main:app'으로 실행합니다.
-exec uvicorn main:app --host 0.0.0.0 --port 8000
+# [시니어의 팁]
+# 1. 2>&1 : 표준 에러(stderr)까지 표준 출력(stdout)으로 통합합니다.
+# 2. | tee /workspace/fastapi.log : 통합된 로그를 화면에 뿌리면서 파일로 저장합니다.
+# /workspace 폴더는 Pod을 재시작해도 데이터가 남는 안전한 장소입니다.
+exec uvicorn main:app --host 0.0.0.0 --port 8000 2>&1 | tee /workspace/fastapi.log
