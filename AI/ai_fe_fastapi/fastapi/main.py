@@ -43,6 +43,11 @@ async def lifespan(app: FastAPI):
     logger.info("[System] AI 모델 초기화 시도...")
     initialize_ai_model()
     
+    # [NEW] 상품 인식 모델 초기화
+    logger.info("[System] 상품 인식 모델 초기화 시도...")
+    from app.services.product_detection_service import initialize_product_detection_model
+    initialize_product_detection_model()
+    
     # S3 클라이언트 초기화
     logger.info("[System] S3 클라이언트 초기화 시도...")
     init_s3_client()
