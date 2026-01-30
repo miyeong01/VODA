@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 # [변경] 모듈 임포트 경로 수정
-from app.api import analysis_router, websocket_router
+from app.api import analysis_router, websocket_router, kiosk_router
 from app.services.browser_service import stop_all_browsers, get_active_browsers
 from app.core.config import get_settings
 
@@ -75,6 +75,7 @@ app.add_middleware(
 # 라우터 등록
 app.include_router(analysis_router.router)
 app.include_router(websocket_router.router)
+app.include_router(kiosk_router.router)
 
 # Static 파일 서빙
 static_dir = os.path.join(os.path.dirname(__file__), "static")

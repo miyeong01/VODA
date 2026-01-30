@@ -1,11 +1,13 @@
 import boto3
 import os
 import threading
+import asyncio
 from datetime import datetime
 from typing import Optional, Dict
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import get_settings
+from app.services.backend_api import notify_theft_event
 
 # 글로벌 S3 클라이언트 (싱글톤 패턴)
 _s3_client = None
@@ -194,7 +196,7 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
     클립 + 썸네일 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
     recording_service.py의 _save_task()에서 호출
     """
-    from app.services.backend_api import send_theft_event, send_theft_event_end
+    from app.services.backend_api import notify_theft_event, send_theft_event_end
     from app.core.utils import create_thumbnail_from_video
     from datetime import datetime
     
@@ -219,12 +221,13 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
         
         # 3. 백엔드 API 호출 (절도 이벤트 시작) → eventId 받기
         print(f"🚨 [API] 절도 이벤트 시작 전송")
-        event_id = send_theft_event(
-            session_id=session_id,
+        
+        event_id = asyncio.run(notify_theft_event(
             video_id=video_id,
-            thumbnail_url=thumbnail_upload,
+            session_id=session_id,
+            camera_role="MAIN_HALL",
             ai_score=80  # 임시 고정값 (나중에 실제 confidence 전달하도록 개선 가능)
-        )
+        ))
         
         if not event_id:
             print(f"⚠️ [API] 절도 이벤트 생성 실패 - 종료 API 호출 생략")

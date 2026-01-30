@@ -96,7 +96,8 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
 
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
         if not state.full_recorder.is_recording:
-            state.full_recorder.start_recording(width=w_orig, height=h_orig, fps=measured_fps)
+            # API 호출을 먼저 수행
+            video_id = None
             
             # ==========================================
             # [NEW] Backend API: 영상 시작 알림
@@ -114,6 +115,14 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                     logger.warning(f"⚠️ [API] Failed to get videoId for session={state.session_id}")
             except Exception as e:
                 logger.error(f"❌ [API] notify_video_start failed: {e}")
+            
+            # 녹화 시작 (video_id 전달)
+            state.full_recorder.start_recording(
+                width=w_orig,
+                height=h_orig,
+                fps=measured_fps,
+                video_id=video_id
+            )
 
     else:
         valid_bbox = None
@@ -207,7 +216,8 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                     clip_path = state.clip_recorder.trigger_alert(
                         state.session_id, 
                         state.full_recorder.video_id,
-                        event_type="theft"
+                        event_type="theft",
+                        state=state
                     )
                     if clip_path:
                         # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
