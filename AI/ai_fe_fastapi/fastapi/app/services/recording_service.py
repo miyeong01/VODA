@@ -3,8 +3,13 @@ import os
 import json
 import threading
 import time
+import asyncio  # [NEW] 비동기 API 호출용
 from datetime import datetime
 from collections import deque
+
+# S3 업로드 및 백엔드 API 연동
+from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
+from app.services.backend_api import notify_video_start, notify_theft_event
 
 class FullSessionRecorder:
     """
@@ -21,37 +26,67 @@ class FullSessionRecorder:
         self.event_logs = [] # 메타데이터 저장소
         self.start_time = 0.0
         self.video_path = ""
+        self.video_id = None  # 백엔드에서 받은 videoId
+        self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
+        self.fps = 30.0       # [추가] FPS 저장
 
-    def start_recording(self, width, height, fps=30.0):
+    def start_recording(self, width, height, fps=30.0, video_id=None):
         if self.is_recording:
             return
+        
+        # 1. videoId 설정 (외부에서 전달받거나 API 호출)
+        if video_id:
+            # inference_pipeline에서 이미 받은 videoId 사용
+            self.video_id = video_id
+            print(f"✅ [Full] videoId 전달받음: {video_id}")
+        else:
+            # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
+            print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
+            self.video_id = asyncio.run(notify_video_start(
+                session_id=self.session_id,
+                camera_role="MAIN_HALL"
+            ))
+        
+        if not self.video_id:
+            print(f"❌ [Full] videoId를 받지 못해 녹화를 시작할 수 없습니다.")
+            return  # videoId 없으면 녹화 시작 안 함!
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
-        # 코덱 설정 (mp4v 또는 avc1)
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        # 코덱 설정 (H.264 - 웹 브라우저 호환)
+        # 'avc1' 또는 'H264' - 웹에서 재생 가능한 코덱
+        fourcc = cv2.VideoWriter_fourcc(*'avc1')
         self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
         
         self.is_recording = True
         self.start_time = time.time()
         
         # 시작 로그
-        self.add_event("session_start", {"timestamp": self.start_time})
-        print(f"🎥 [Full] 세션 녹화 시작: {self.video_path}")
+        self.add_event("session_start", {"timestamp": self.start_time, "videoId": self.video_id})
+        print(f"🎥 [Full] 세션 녹화 시작 (videoId: {self.video_id}): {self.video_path}")
+
 
     def write_frame(self, frame):
         if self.is_recording and self.writer is not None:
             self.writer.write(frame)
+            self.frame_count += 1
 
     def add_event(self, event_type, metadata=None):
         """도난 등 이벤트 발생 시 메타데이터에 기록"""
         if not self.is_recording:
             return
+        
+
+        # 현재까지 쌓인 프레임 수 기준으로 초(second) 계산
+        if self.fps > 0:
+            video_relative_time = self.frame_count / self.fps
+        else:
+            video_relative_time = 0.0
             
         event_record = {
             "type": event_type,
-            "relative_time": round(time.time() - self.start_time, 2), # 영상 시작 후 몇 초 시점인지
+            "relative_time": round(video_relative_time, 2), # 영상 시작 후 몇 초 시점인지
             "absolute_time": time.time(),
             "details": metadata or {}
         }
@@ -71,10 +106,15 @@ class FullSessionRecorder:
         
         # 메타데이터 JSON 파일 저장
         json_path = self.video_path.replace(".mp4", ".json")
+    
+        video_duration = 0.0
+        if self.fps > 0:
+            video_duration = self.frame_count / self.fps
+
         meta_content = {
             "session_id": self.session_id,
             "start_time": self.start_time,
-            "duration": round(time.time() - self.start_time, 2),
+            "duration": round(video_duration, 2), # [수정] 실제 영상 길이 저장 (예: 21.0초)
             "events": self.event_logs
         }
         
@@ -83,9 +123,18 @@ class FullSessionRecorder:
             
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
-        # [TODO] 여기서 비동기 S3 업로드 함수 호출 (self.video_path, json_path)
-        # threading.Thread(target=upload_to_s3, args=(self.video_path,)).start()
-
+        # S3 업로드 + 백엔드 API 호출 (비동기)
+        if self.video_id:
+            # duration 계산 (초 → 밀리초)
+            duration_ms = int((time.time() - self.start_time) * 1000)
+            
+            threading.Thread(
+                target=upload_full_session_async,
+                args=(self.video_path, json_path, self.session_id, self.video_id, duration_ms)
+            ).start()
+        else:
+            print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
+        
         return self.video_path, json_path
 
 
@@ -110,13 +159,43 @@ class RealTimeClipRecorder:
         """메모리 버퍼 갱신 (가장 오래된 프레임 자동 삭제됨)"""
         self.buffer.append(frame)
 
-    def trigger_alert(self, session_id, event_type="theft"):
+
+    def trigger_alert(self, session_id, video_id, event_type="theft", state=None):
         """현재 버퍼 내용을 파일로 저장"""
         now = time.time()
         if now - self.last_alert_time < self.COOLDOWN:
             return None # 쿨다운 중
 
         self.last_alert_time = now
+        
+        # ==========================================
+        # [NEW] Backend API: 절도 이벤트 알림
+        # ==========================================
+        if state and state.current_video_id:
+            try:
+                # AI 점수 계산 (inference_history에서 추출 또는 기본값)
+                if hasattr(state, 'inference_history') and len(state.inference_history) > 0:
+                    confidence = sum(state.inference_history) / len(state.inference_history)
+                    ai_score = int(confidence * 100)
+                else:
+                    ai_score = 80  # 기본값
+                
+                event_id = asyncio.run(notify_theft_event(
+                    video_id=state.current_video_id,
+                    session_id=session_id,
+                    camera_role=state.camera_role,
+                    ai_score=ai_score
+                ))
+                
+                if event_id:
+                    state.current_theft_event_id = event_id
+                    print(f"✅ [CACHE] eventId={event_id} cached")
+                else:
+                    print(f"⚠️ [API] Failed to get eventId")
+            except Exception as e:
+                print(f"❌ [API] notify_theft_event failed: {e}")
+        elif state:
+            print(f"⚠️ [API] videoId not found in state, skipping theft event notification")
         
         # 파일명 생성
         ts = datetime.now().strftime("%H%M%S")
@@ -129,16 +208,17 @@ class RealTimeClipRecorder:
         
         threading.Thread(
             target=self._save_task,
-            args=(filepath, frames_snapshot)
+            args=(filepath, frames_snapshot, session_id, video_id)  # video_id 추가
         ).start()
         
         return filepath
 
-    def _save_task(self, filepath, frames):
+    def _save_task(self, filepath, frames, session_id, video_id):
         if not frames: return
         
         h, w = frames[0].shape[:2]
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        # H.264 코덱 사용 (웹 브라우저 호환)
+        fourcc = cv2.VideoWriter_fourcc(*'avc1')
         out = cv2.VideoWriter(filepath, fourcc, self.fps, (w, h))
         
         for f in frames:
@@ -147,4 +227,8 @@ class RealTimeClipRecorder:
         
         print(f"🚨 [Clip] 긴급 알림 영상 생성: {filepath}")
         
-        # [TODO] S3 업로드 및 Push 알림 발송
+        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
+        threading.Thread(
+            target=upload_clip_with_thumbnail_and_notify,
+            args=(filepath, session_id, video_id)
+        ).start()

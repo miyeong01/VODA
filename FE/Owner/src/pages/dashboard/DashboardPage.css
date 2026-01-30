@@ -107,6 +107,31 @@
   font-size: 14px;
 }
 
+/* 스트림 대기 중 플레이스홀더 */
+.stream-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0f0f1a;
+  color: #888;
+  font-size: 16px;
+}
+
+/* 스트림 로딩 메시지 */
+.stream-loading {
+  width: 100%;
+  padding: 60px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #1a1a2e;
+  border-radius: 12px;
+  color: #888;
+  font-size: 15px;
+}
+
 /* 카메라 정보 */
 .camera-info {
   display: flex;

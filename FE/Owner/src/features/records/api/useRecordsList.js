@@ -15,10 +15,8 @@ export const useRecordsList = (storeId, { type, startDate, endDate, size = RECOR
       }),
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => {
-      if (!lastPage.hasNext) return undefined
-      const videos = lastPage.videos
-      if (!videos || videos.length === 0) return undefined
-      return videos[videos.length - 1].videoId
+      // 백엔드에서 제공하는 nextCursor 사용 (커서 기반 페이지네이션)
+      return lastPage.hasNext ? lastPage.nextCursor : undefined
     },
     // storeId가 있고, 날짜 범위가 완전히 선택되었을 때만 활성화
     enabled: !!storeId && !!startDate && !!endDate,

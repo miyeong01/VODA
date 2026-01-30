@@ -6,13 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 # [변경] 모듈 임포트 경로 수정
-from app.api import analysis_router, websocket_router
+from app.api import analysis_router, websocket_router, kiosk_router
 from app.services.browser_service import stop_all_browsers, get_active_browsers
 from app.core.config import get_settings
 
 # [신규] 리팩토링된 서비스 모듈 임포트
 from app.services.session_manager import session_manager
 from app.services.inference_pipline import initialize_ai_model
+from app.services.s3_service import init_s3_client
 
 
 
@@ -42,6 +43,10 @@ async def lifespan(app: FastAPI):
     logger.info("[System] AI 모델 초기화 시도...")
     initialize_ai_model()
     
+    # S3 클라이언트 초기화
+    logger.info("[System] S3 클라이언트 초기화 시도...")
+    init_s3_client()
+    
     yield
 
     # 2. Shutdown
@@ -70,6 +75,7 @@ app.add_middleware(
 # 라우터 등록
 app.include_router(analysis_router.router)
 app.include_router(websocket_router.router)
+app.include_router(kiosk_router.router)
 
 # Static 파일 서빙
 static_dir = os.path.join(os.path.dirname(__file__), "static")

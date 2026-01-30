@@ -55,4 +55,26 @@ export const usePublishStore = create((set, get) => ({
         },
       },
     })),
+
+  // 모든 활성 세션 정리 (앱 종료 시 사용)
+  cleanupAllSessions: async () => {
+    const { cameras } = get();
+    const cleanupPromises = Object.entries(cameras).map(async ([cameraId, camera]) => {
+      if (camera.session) {
+        try {
+          camera.session.disconnect();
+          // 세션 정리 시간 확보
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        } catch (err) {
+          console.warn(`세션 정리 중 에러 (${cameraId}):`, err);
+        }
+      }
+      // 전역 video element 제거
+      const videoElement = document.getElementById(`openvidu-publisher-${cameraId}`);
+      if (videoElement) {
+        videoElement.remove();
+      }
+    });
+    await Promise.all(cleanupPromises);
+  },
 }));

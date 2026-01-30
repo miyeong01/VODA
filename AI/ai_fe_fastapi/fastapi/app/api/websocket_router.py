@@ -69,6 +69,10 @@ async def websocket_frame_endpoint(websocket: WebSocket):
             try:
                 # JSON 파싱
                 frame_data = json.loads(data)
+                
+                # 첨 번째 프레임에서 실제 sessionId 업데이트
+                if frame_data.get("sessionId"):
+                    current_state.session_id = frame_data.get("sessionId")
 
                 # image 디코딩
                 image = base64_to_cv2(frame_data.get("image"))
@@ -78,8 +82,6 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 # AI 파이프라인 실행(비동기 래핑), gpu 사용해야함.
                 loop = asyncio.get_event_loop()
                 ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
-
-                print(f"[AI Result] {ai_result}")       # 디버깅용 print문, 서버 배포시 삭제
 
                 # 결과 전송
                 response = {

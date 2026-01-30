@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useVideoPublish, usePublishStore, getAvailableCameras } from '@/features/video-publish';
 import styles from './DevPublisherPage.module.css';
 
 function CameraPanel({ cameraId, sessionId }) {
-  const videoRef = useRef(null);
+  const containerRef = useRef(null);
   const [devices, setDevices] = useState([]);
   const [selectedDevice, setSelectedDevice] = useState('');
 
@@ -22,11 +23,35 @@ function CameraPanel({ cameraId, sessionId }) {
     getAvailableCameras().then(setDevices);
   }, []);
 
+  // 전역 video element의 위치를 container에 맞춰 조정 (DOM 이동 없이 CSS만 변경)
   useEffect(() => {
-    if (publisher && videoRef.current) {
-      publisher.addVideoElement(videoRef.current);
+    if (publisher && containerRef.current) {
+      const videoElement = document.getElementById(`openvidu-publisher-${cameraId}`);
+      if (videoElement) {
+        const updatePosition = () => {
+          const rect = containerRef.current?.getBoundingClientRect();
+          if (rect) {
+            videoElement.style.display = 'block';
+            videoElement.style.left = `${rect.left}px`;
+            videoElement.style.top = `${rect.top}px`;
+            videoElement.style.width = `${rect.width}px`;
+            videoElement.style.height = `${rect.height}px`;
+          }
+        };
+
+        updatePosition();
+        window.addEventListener('resize', updatePosition);
+        window.addEventListener('scroll', updatePosition);
+
+        // cleanup: video element 숨기기 (제거하지 않음)
+        return () => {
+          videoElement.style.display = 'none';
+          window.removeEventListener('resize', updatePosition);
+          window.removeEventListener('scroll', updatePosition);
+        };
+      }
     }
-  }, [publisher]);
+  }, [publisher, cameraId]);
 
   const handleInitCamera = () => {
     initCamera(selectedDevice || undefined);
@@ -36,8 +61,7 @@ function CameraPanel({ cameraId, sessionId }) {
     <div className={styles.cameraPanel}>
       <h3>{cameraId}</h3>
 
-      <div className={styles.videoContainer}>
-        <video ref={videoRef} autoPlay playsInline muted />
+      <div className={styles.videoContainer} ref={containerRef}>
         {!publisher && <div className={styles.placeholder}>카메라 미리보기</div>}
       </div>
 
@@ -87,6 +111,7 @@ function CameraPanel({ cameraId, sessionId }) {
 }
 
 function DevPublisherPage() {
+  const navigate = useNavigate();
   const [sessionId, setSessionId] = useState('store_105');
   const { loadCameraNames } = usePublishStore();
 
@@ -107,6 +132,11 @@ function DevPublisherPage() {
             onChange={(e) => setSessionId(e.target.value)}
           />
         </label>
+        <div style={{ marginLeft: '20px', display: 'flex', gap: '10px' }}>
+          <button onClick={() => navigate('/')}>홈으로</button>
+          <button onClick={() => navigate('/communication')}>통화 페이지</button>
+          <button onClick={() => navigate('/product-scan')}>상품 스캔</button>
+        </div>
       </div>
 
       <div className={styles.cameraPanels}>

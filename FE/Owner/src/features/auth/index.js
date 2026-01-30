@@ -4,3 +4,4 @@ export { useSignup } from './api/useSignup';
 export { useRefreshToken } from './api/useRefreshToken';
 export { useLogout } from './api/useLogout';
 export { useAuthStore } from './model/useAuthStore';
+export { useTokenValidator } from './hooks/useTokenValidator';

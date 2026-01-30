@@ -13,6 +13,7 @@ import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.domain.store.repository.StoreRepository;
 import com.ssafy.be.domain.store.exception.StoreAccessDeniedException;
 import com.ssafy.be.domain.store.exception.StoreNotFoundException;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -64,10 +65,19 @@ public class AlarmService {
     // Pageable 생성
     PageRequest pageRequest = PageRequest.of(0, request.getSize());
 
+    LocalDateTime lastAlarmTime = null;
+    if (request.getLastAlarmId() != null) {
+      // "마지막으로 본 알림이 200번이야? 걔가 언제 왔던 애인지 확인해보자"
+      Alarm lastAlarm = alarmRepository.findById(request.getLastAlarmId()).orElse(null);
+      if (lastAlarm != null) {
+        lastAlarmTime = lastAlarm.getTime();
+      }
+    }
+
     // Slice로 데이터 조회 (안 읽은 것만)
     Slice<Alarm> alarmSlice = alarmRepository.findAlarms(
         store.getStoreId(),
-        request.getLastAlarmId(),
+        lastAlarmTime,
         pageRequest
     );
 

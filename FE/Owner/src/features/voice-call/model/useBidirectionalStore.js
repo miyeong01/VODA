@@ -17,6 +17,7 @@ const useBidirectionalStore = create((set) => ({
   publisher: null,        // 내 음성 송출
   subscriber: null,       // 상대방 음성 수신
   connectionState: 'idle', // 'idle' | 'connecting' | 'connected' | 'failed'
+  bidirectionalInstance: null, // OpenViduBidirectional 인스턴스 (전역 공유)
 
   // ========== 오디오 제어 ==========
   isMuted: false,         // 내 마이크 음소거
@@ -27,6 +28,7 @@ const useBidirectionalStore = create((set) => ({
   setSession: (session) => set({ session }),
   setPublisher: (publisher) => set({ publisher }),
   setSubscriber: (subscriber) => set({ subscriber }),
+  setBidirectionalInstance: (instance) => set({ bidirectionalInstance: instance }),
 
   setConnectionState: (state) => {
     set({ connectionState: state });
@@ -59,6 +61,7 @@ const useBidirectionalStore = create((set) => ({
       connectionState: 'idle',
       isMuted: false,
       isRemoteMuted: false,
+      bidirectionalInstance: null,
     });
     console.log('[BidirectionalStore] 통화 종료');
   },
@@ -67,6 +70,21 @@ const useBidirectionalStore = create((set) => ({
   setMuted: (isMuted) => {
     set({ isMuted });
     console.log('[BidirectionalStore] 내 마이크:', isMuted ? '음소거' : '활성');
+  },
+
+  toggleMute: () => {
+    const { isMuted, bidirectionalInstance } = useBidirectionalStore.getState();
+    const newMuted = !isMuted;
+
+    // OpenVidu 인스턴스가 있으면 실제 마이크 제어
+    if (bidirectionalInstance?.isConnected()) {
+      bidirectionalInstance.setMuted(newMuted);
+      console.log('[BidirectionalStore] OpenVidu 마이크 제어:', newMuted ? '음소거' : '활성');
+    }
+
+    // 상태 업데이트
+    set({ isMuted: newMuted });
+    console.log('[BidirectionalStore] 마이크 상태 변경:', newMuted ? '음소거' : '활성');
   },
 
   setRemoteMuted: (isRemoteMuted) => {

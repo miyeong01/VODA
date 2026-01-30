@@ -140,43 +140,48 @@ function VideoViewerPage() {
       <Sidebar />
 
       <main className="video-viewer-content">
-        {/* 목록으로 버튼 */}
-        <button className="btn-back-link" onClick={() => navigate(-1)}>
-          <i className="fa-solid fa-arrow-left"></i>
-          <span>목록으로</span>
-        </button>
+        {/* 이벤트 정보 영역 */}
+        <div className="event-info-wrapper">
+          {/* 뒤로가기 버튼 */}
+          <button className="btn-back" onClick={() => navigate(-1)}>
+            <i className="fa-solid fa-arrow-left"></i>
+          </button>
 
-        {/* 이벤트 정보 헤더 */}
-        <div className="event-info-header">
-          <div className="event-meta">
-            <span
-              className="event-badge"
-              style={{ backgroundColor: getEventColor(eventType) }}
-            >
-              {eventLabel}
-            </span>
-            {duration && (
-              <span className="event-duration">
-                <i className="fa-regular fa-clock"></i> {duration}
-              </span>
-            )}
-            <span className="event-timestamp">
-              <i className="fa-regular fa-calendar"></i> {timestamp}
-            </span>
+          {/* 이벤트 정보 박스 */}
+          <div className="event-info-box">
+            {/* 이벤트 정보 헤더 */}
+            <div className="event-info-header">
+              <div className="event-meta">
+                <span
+                  className="event-badge"
+                  style={{ backgroundColor: getEventColor(eventType) }}
+                >
+                  {eventLabel}
+                </span>
+                {duration && (
+                  <span className="event-duration">
+                    <i className="fa-regular fa-clock"></i> {duration}
+                  </span>
+                )}
+                <span className="event-timestamp">
+                  <i className="fa-regular fa-calendar"></i> {timestamp}
+                </span>
+              </div>
+              {/* MISMATCH일 경우에만 결제 내역 버튼 표시 */}
+              {eventType === 'mismatch' && (
+                <button
+                  className="btn-payment"
+                  onClick={() => setIsPaymentModalOpen(true)}
+                >
+                  결제 내역
+                </button>
+              )}
+            </div>
+
+            {/* AI 메시지 */}
+            <p className="event-ai-message">{aiMessage}</p>
           </div>
-          {/* MISMATCH일 경우에만 결제 내역 버튼 표시 */}
-          {eventType === 'mismatch' && (
-            <button
-              className="btn-payment"
-              onClick={() => setIsPaymentModalOpen(true)}
-            >
-              결제 내역
-            </button>
-          )}
         </div>
-
-        {/* AI 메시지 */}
-        <p className="event-ai-message">{aiMessage}</p>
 
         {/* 카메라 탭 - 영상이 2개 이상일 때만 표시 */}
         {videos.length > 1 && (
