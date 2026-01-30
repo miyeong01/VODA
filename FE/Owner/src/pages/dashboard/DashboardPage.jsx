@@ -17,7 +17,15 @@ function VideoElement({ streamManager }) {
     }
   }, [streamManager]);
 
-  return <video ref={videoRef} autoPlay playsInline muted />;
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+    />
+  );
 }
 
 function DashboardPage() {
@@ -28,7 +36,7 @@ function DashboardPage() {
   const { data: cameras = [] } = useGetCameraList(selectedStoreId);
 
   // WebRTC 영상 스트리밍
-  const { subscribers, isConnected, error } = useVideoStream('store_105');
+  const { subscribers, isConnected } = useVideoStream('store_105');
 
   // 등록된 카메라와 스트림 매칭 함수
   const findMatchingStream = useCallback((camera) => {
@@ -103,9 +111,6 @@ function DashboardPage() {
             />
           ))}
         </div>
-
-        {/* 연결 상태 표시 */}
-        {error && <div className="stream-error">연결 오류: {error}</div>}
 
         {/* 카메라 카드 목록 */}
         <div className="camera-grid">
