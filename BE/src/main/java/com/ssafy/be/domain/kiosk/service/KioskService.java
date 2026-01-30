@@ -174,6 +174,11 @@ public class KioskService {
       log.info("MISMATCH 이벤트 생성: eventId={}, mismatchCount={}", eventId, mismatchItems.size());
     }
 
+    // AI 서버에 녹화 종료 요청 (AnalysisSession의 sessionId 사용)
+    String sessionId = session.getSessionId();
+    aiAnalysisService.stopVideoRecording(sessionId);
+    log.info("AI 녹화 종료 요청 완료: sessionId={}", sessionId);
+
     session.complete();
 
     return PaymentConfirmResponse.builder()

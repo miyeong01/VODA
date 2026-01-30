@@ -168,10 +168,10 @@ class VideoRecordRequest(BaseModel):
     action: str
 
 
-@router.post("/video/record", status_code=204)
-async def control_video_recording(request: VideoRecordRequest):
+@router.post("/stop", status_code=204)
+async def stop_kiosk_recording(request: VideoRecordRequest):
     """
-    녹화 중단 API (BE 스펙: POST /video/record)
+    키오스크 녹화 중단 API (BE 스펙: POST /kiosk/stop)
     
     BE에서 호출하는 엔드포인트입니다.
     
