@@ -113,12 +113,15 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
     settings = get_settings()
     url = f"{settings.BACKEND_URL}/ai/events/theft"
     
+    # Spring Boot LocalDateTime 형식에 맞게 변환
+    start_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    
     payload = {
         "videoId": video_id,
         "sessionId": session_id,
         "cameraRole": camera_role,
         "aiScore": ai_score,
-        "startDateTime": datetime.now().isoformat()
+        "startDateTime": start_datetime
     }
     
     try:
@@ -129,9 +132,9 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
             response.raise_for_status()
             
             result = response.json()
-            event_id = result.get("data", {}).get("eventId")
             
-            if event_id:
+            if "data" in result and "eventId" in result["data"]:
+                event_id = result["data"]["eventId"]
                 print(f"✅ [API] 절도 이벤트 생성 성공 (eventId: {event_id})")
                 return event_id
             else:
@@ -164,10 +167,13 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
     settings = get_settings()
     url = f"{settings.BACKEND_URL}/ai/events/mismatch"
     
+    # Spring Boot LocalDateTime 형식에 맞게 변환
+    start_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    
     payload = {
         "videoId": video_id,
         "sessionId": session_id,
-        "startDateTime": datetime.now().isoformat(),
+        "startDateTime": start_datetime,
         "items": items
     }
     
@@ -179,9 +185,9 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
             response.raise_for_status()
             
             result = response.json()
-            analysis_session_id = result.get("data", {}).get("analysisSessionId")
             
-            if analysis_session_id:
+            if "data" in result and "analysisSessionId" in result["data"]:
+                analysis_session_id = result["data"]["analysisSessionId"]
                 print(f"✅ [API] 불일치 이벤트 생성 성공")
                 return analysis_session_id
             else:

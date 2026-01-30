@@ -18,7 +18,8 @@ python-dotenv==1.0.1
 httpx==0.26.0
 pydantic==2.6.1
 pydantic-settings==2.1.0
-# ultralytics==8.1.19  <-- Removed duplicate (Use 8.4.6 below)
+PyYAML==6.0.1
+
 
 # AWS S3
 boto3==1.34.28

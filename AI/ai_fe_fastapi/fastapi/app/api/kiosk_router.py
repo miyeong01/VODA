@@ -82,18 +82,41 @@ async def analyze_products(request: KioskAnalyzeRequest):
         
         detected_items = []
         
-        # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
+            # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
         if recent_frames:
             latest_frame = recent_frames[-1]
             
-            # TODO: 상품 인식 AI 모델 연동 필요
-            # 임시: 하드코딩된 응답
             logger.info(f"[API] KIOSK 프레임 획득: {latest_frame.image.shape}")
             
-            detected_items = [
-                DetectedProduct(name="새우깡", count=2),
-                DetectedProduct(name="포카칩", count=1)
-            ]
+            # AI 모델로 상품 인식
+            from app.services.product_detection_service import get_product_detection_service
+            import asyncio
+            
+            product_service = get_product_detection_service()
+            
+            if product_service is not None:
+                # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
+                loop = asyncio.get_event_loop()
+                try:
+                    # run_in_executor를 사용하여 블로킹 방지
+                    raw_results = await loop.run_in_executor(
+                        None,
+                        product_service.detect_products,
+                        latest_frame.image
+                    )
+                    
+                    # 결과를 Pydantic 모델로 변환
+                    detected_items = [DetectedProduct(**item) for item in raw_results]
+                    logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
+                    
+                except Exception as e:
+                    logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
+                    # 추론 실패 시 빈 리스트 반환
+                    detected_items = []
+            else:
+                # 모델이 로드되지 않은 경우
+                logger.warning("[API] 상품 인식 모델이 초기화되지 않았습니다. 빈 리스트 반환")
+                detected_items = []
         else:
             logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
         
@@ -102,7 +125,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
             recorder = FullSessionRecorder(request.sessionId)
             # 프레임이 있으면 프레임 크기 사용, 없으면 기본값
             if recent_frames:
-                h, w = recent_frames[-1].image.shape[:2]
+                h, w = recent_frames[-1].image.shape[:2]        
                 recorder.start_recording(width=w, height=h, fps=30.0, request_video_id=False)
             else:
                 # 기본 해상도 (나중에 프레임 수신 시 자동 조정됨)

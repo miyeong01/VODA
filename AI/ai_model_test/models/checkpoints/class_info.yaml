@@ -1,0 +1,15 @@
+class_to_id:
+  bbabbaro: 0
+  honeybutter: 1
+  oreo: 2
+  yaegam: 3
+classes:
+- bbabbaro
+- honeybutter
+- oreo
+- yaegam
+id_to_class:
+  0: bbabbaro
+  1: honeybutter
+  2: oreo
+  3: yaegam
