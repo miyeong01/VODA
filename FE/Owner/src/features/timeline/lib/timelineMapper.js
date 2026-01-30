@@ -29,10 +29,11 @@ const categoryToLabel = {
 }
 
 /**
- * 지속시간 포맷 (초 → "N분" 또는 "N시간 M분")
+ * 지속시간 포맷 (초 → "N초", "N분", 또는 "N시간 M분")
  */
 const formatDuration = (seconds) => {
   if (!seconds) return ''
+  if (seconds < 60) return `${seconds}초`
   const totalMinutes = Math.floor(seconds / 60)
   if (totalMinutes < 60) return `${totalMinutes}분`
   const hours = Math.floor(totalMinutes / 60)
