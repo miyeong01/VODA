@@ -96,3 +96,25 @@
   border-bottom: 12px solid transparent;
   border-right: 15px solid #ffd966;
 }
+
+.appealButton {
+  flex: 1;
+  padding: 18px 60px;
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #9AB7ED;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.appealButton:hover {
+  background-color: #becfed;
+}
+
+.appealButton:active {
+  transform: scale(0.98);
+}

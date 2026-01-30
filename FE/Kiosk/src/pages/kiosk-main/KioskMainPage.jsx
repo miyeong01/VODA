@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KioskLogo from '@/assets/KioskLogo.png';
 import KioskMain from '@/assets/KioskMain.png';
-import { CallButton } from '@/widgets/call-button';
 import { PaymentStartModal } from '@/features/payment-start';
+import { AppealModal } from '@/features/appeal';
 import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isAppealModalOpen, setIsAppealModalOpen] = useState(false);
 
   const handleSelfCheckout = () => {
     setIsModalOpen(true);
@@ -18,7 +19,7 @@ export function KioskMainPage() {
   const handleModalConfirm = async () => {
     try {
       const response = await startAnalysis(1);
-      const { analysisSessionId } = response.data;
+      const { analysisSessionId } = response;
       setIsModalOpen(false);
       navigate('/product-scan', { state: { analysisSessionId } });
     } catch (error) {
@@ -49,12 +50,14 @@ export function KioskMainPage() {
         </button>
 
         <div className={styles.helpRow}>
-          <CallButton
-            // TODO: 방해금지 모드일 때 disabled={isDoNotDisturbMode}
-          />
+          <button
+            className={styles.appealButton}
+            onClick={() => setIsAppealModalOpen(true)}
+          >
+            소명하기
+          </button>
           <div className={styles.speechBubble}>
-            {/* TODO: 방해금지 모드일 때 멘트 변경 */}
-            <span>버튼을 누르면 사장님과 연결됩니다.</span>
+            <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>
           </div>
         </div>
       </div>
@@ -63,6 +66,11 @@ export function KioskMainPage() {
         isOpen={isModalOpen}
         onClose={handleModalClose}
         onConfirm={handleModalConfirm}
+      />
+
+      <AppealModal
+        isOpen={isAppealModalOpen}
+        onClose={() => setIsAppealModalOpen(false)}
       />
     </div>
   );
