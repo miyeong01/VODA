@@ -54,9 +54,9 @@ class FullSessionRecorder:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
-        # 코덱 설정 (H.264 - 웹 브라우저 호환)
-        # 'avc1' 또는 'H264' - 웹에서 재생 가능한 코덱
-        fourcc = cv2.VideoWriter_fourcc(*'avc1')
+        # 코덱 설정 (MPEG-4 - 호환성 우수)
+        # mp4v: 대부분의 시스템에서 지원, 웹 브라우저 호환
+        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
         self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
         
         self.is_recording = True
