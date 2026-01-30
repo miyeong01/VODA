@@ -254,3 +254,64 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
             
     except Exception as e:
         print(f"❌ [S3] 클립 비동기 업로드 오류: {e}")
+    except Exception as e:
+        print(f"❌ [S3] 클립 비동기 업로드 오류: {e}")
+
+
+def upload_mismatch_session_and_notify(
+    hall_video_path: str, hall_json_path: str, hall_video_id: Optional[int],
+    kiosk_video_path: str, kiosk_json_path: str, kiosk_video_id: Optional[int],
+    session_id: str
+):
+    """
+    Mismatch 발생 시: Hall/Kiosk 영상 업로드 + Video End + Mismatch End 알림
+    """
+    from app.services.backend_api import send_video_end, send_mismatch_event_end
+    from app.core.utils import create_thumbnail_from_video
+    import json
+    
+    try:
+        # 1. Hall 영상 업로드
+        hall_result = upload_full_session(hall_video_path, hall_json_path, session_id)
+        hall_key = hall_result.get("video_key")
+        
+        # 1-1. Hall Video End 알림
+        if hall_key and hall_video_id:
+            with open(hall_json_path, 'r') as f:
+                hall_meta = json.load(f)
+                duration = int(hall_meta.get("duration", 0) * 1000)
+            send_video_end(hall_video_id, hall_key, duration)
+            
+        # 2. Kiosk 영상 업로드
+        kiosk_result = upload_full_session(kiosk_video_path, kiosk_json_path, session_id)
+        kiosk_key = kiosk_result.get("video_key")
+        
+        # 2-1. Kiosk Video End 알림
+        if kiosk_key and kiosk_video_id:
+            with open(kiosk_json_path, 'r') as f:
+                kiosk_meta = json.load(f)
+                duration = int(kiosk_meta.get("duration", 0) * 1000)
+            send_video_end(kiosk_video_id, kiosk_key, duration)
+            
+        # 3. Mismatch End 알림 (둘 다 성공 시)
+        if hall_key and kiosk_key:
+            # 썸네일 생성 (Kiosk 영상 기준)
+            thumb_path = kiosk_video_path.replace(".mp4", "_thumb.jpg")
+            if create_thumbnail_from_video(kiosk_video_path, thumb_path, frame_index=0):
+                import uuid
+                thumb_filename = os.path.basename(thumb_path)
+                thumb_key = f"thumbnail/{uuid.uuid4()}_{thumb_filename}"
+                upload_file_to_s3(thumb_path, thumb_key, "image/jpeg")
+            else:
+                thumb_key = None
+            
+            send_mismatch_event_end(
+                session_id=session_id,
+                hall_clip_url=hall_key,
+                kiosk_clip_url=kiosk_key,
+                end_time=datetime.now().isoformat(),
+                thumbnail_url=thumb_key
+            )
+            
+    except Exception as e:
+        print(f"❌ [S3] Mismatch 세션 업로드/알림 실패: {e}")

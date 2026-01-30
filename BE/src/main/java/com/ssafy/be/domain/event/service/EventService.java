@@ -318,9 +318,14 @@ public class EventService {
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {
-    Event event = eventRepository.findById(request.getEventId())
+    // 1. SessionId로 Store 찾기
+    Store store = findStoreBySession(request.getSessionId());
+
+    // 2. 해당 Store의 가장 최근 MISMATCH 이벤트 조회
+    Event event = eventRepository.findTopByStoreAndCategoryOrderByStartDateTimeDesc(store, EventType.MISMATCH)
         .orElseThrow(EventNotFoundException::new);
 
+    // 3. 이벤트 정보 업데이트
     event.updateMismatchEndInfo(
         request.getHallClipUrl(),
         request.getKioskClipUrl(),
@@ -331,8 +336,8 @@ public class EventService {
 	    event.updateThumbnail(request.getThumbnailUrl());
 	  }
 
-    log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, hallClipUrl={}, kioskClipUrl={}",
-        request.getEventId(), request.getHallClipUrl(), request.getKioskClipUrl());
+    log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
+        event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
   }
 
   private List<DetectionItemDto> parseAiDetectedItemsInService(String json) {
@@ -340,15 +345,11 @@ public class EventService {
       return Collections.emptyList();
     }
     try {
-      // JSON format: [{"name": "Cola", "count": 1}, ...]
-      // Need to map to DetectionItemDto which has name, count, aiCount, etc.
-      // AiProductAnalysisResponse Item has name, count (which is aiCount)
       List<Map<String, Object>> items = objectMapper.readValue(json, new TypeReference<>() {});
       
       return items.stream()
           .map(item -> {
              String name = (String) item.get("name");
-             // count in AI response is the number of items detected
              Integer count = item.get("count") != null ? ((Number) item.get("count")).intValue() : 0;
              if (count == 0 && item.containsKey("aiCount")) {
                  count = ((Number) item.get("aiCount")).intValue();

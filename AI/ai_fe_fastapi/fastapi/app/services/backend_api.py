@@ -247,3 +247,48 @@ def send_theft_event_end(event_id: int, clip_url: str, end_time: str, thumbnail_
     except Exception as e:
         print(f"❌ [API] 예상치 못한 오류: {e}")
         return False
+
+
+def send_mismatch_event_end(session_id: str, hall_clip_url: str, kiosk_clip_url: str, end_time: str, thumbnail_url: str) -> bool:
+    """
+    백엔드에 불일치 이벤트 종료 API 호출
+    
+    Args:
+        session_id: 세션 ID
+        hall_clip_url: Main Hall 클립 영상 URL
+        kiosk_clip_url: Kiosk 클립 영상 URL
+        end_time: 종료 시간 (ISO 8601)
+        thumbnail_url: 썸네일 이미지 URL
+    
+    Returns:
+        성공 여부
+    """
+    settings = get_settings()
+    api_url = f"{settings.BACKEND_URL}/ai/events/mismatch/end"
+    
+    payload = {
+        "sessionId": session_id,
+        "hallClipUrl": hall_clip_url,
+        "kioskClipUrl": kiosk_clip_url,
+        "endDateTime": end_time,
+        "thumbnailUrl": thumbnail_url
+    }
+    
+    try:
+        print(f"🌐 [API] 불일치 이벤트 종료 전송 (session: {session_id})")
+        
+        response = httpx.post(api_url, json=payload, timeout=10.0)
+        response.raise_for_status()
+        
+        print(f"✅ [API] 불일치 이벤트 종료 성공")
+        return True
+        
+    except httpx.HTTPStatusError as e:
+        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        return False
+    except httpx.RequestError as e:
+        print(f"❌ [API] 요청 오류: {e}")
+        return False
+    except Exception as e:
+        print(f"❌ [API] 예상치 못한 오류: {e}")
+        return False
