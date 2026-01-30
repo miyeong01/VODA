@@ -7,11 +7,13 @@ import com.ssafy.be.domain.aianalysis.service.AiAnalysisService;
 import com.ssafy.be.domain.kiosk.dto.request.KioskItemDto;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
+import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.DetectedItemDto;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
 import com.ssafy.be.domain.kiosk.dto.response.ProductSearchItemDto;
 import com.ssafy.be.domain.kiosk.dto.response.ProductSearchResponse;
+import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;
 import com.ssafy.be.domain.kiosk.entity.AnalysisSession;
 import com.ssafy.be.domain.kiosk.entity.AnalysisStatus;
 import com.ssafy.be.domain.kiosk.exception.AnalysisSessionExpiredException;
@@ -64,16 +66,27 @@ public class KioskService {
    * - 실제 분석 결과는 AI 콜백(/ai/events/mismatch)으로 저장됨
    */
   @Transactional
-  public void startAnalysis(Long storeId) {
+  public AnalysisStartResponse startAnalysis(Long storeId) {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
     String sessionId = store.getSessionId();
 
     // AI 분석 시작 요청
-    aiAnalysisService.analyzeProducts(sessionId);
+    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
 
     log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
+    
+    // DetectedProduct → DetectedItemDto 변환
+    List<DetectedItemDto> detectedItems = aiResponse.getItems().stream()
+        .map(item -> new DetectedItemDto(item.getName(), item.getCount()))
+        .collect(Collectors.toList());
+    
+    // 프론트엔드에 분석 세션 ID 및 AI 인식 결과 반환
+    return AnalysisStartResponse.builder()
+        .analysisSessionId(sessionId)
+        .detectedItems(detectedItems)
+        .build();
   }
 
   /**
