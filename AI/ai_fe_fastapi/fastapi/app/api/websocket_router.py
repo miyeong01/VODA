@@ -87,18 +87,7 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 
                 # 첫 번째 프레임에서 실제 sessionId 업데이트
                 if frame_data.get("sessionId"):
-                    new_session_id = frame_data.get("sessionId")
-                    old_session_id = current_state.session_id
-                    
-                    # sessionId가 실제로 변경되었을 때만 업데이트
-                    if old_session_id != new_session_id:
-                        # SessionAIState의 sessionId 업데이트
-                        current_state.session_id = new_session_id
-                        
-                        # SessionManager의 _session_id_map도 업데이트 (중요!)
-                        session_manager.update_session_id(client_id, old_session_id, new_session_id)
-                        logger.info(f"[WebSocket] sessionId 업데이트: {old_session_id[:8]}... -> {new_session_id[:8]}...")
-
+                    current_state.session_id = frame_data.get("sessionId")
                 # image 디코딩
                 image = base64_to_cv2(frame_data.get("image"))
                 if image is None:
@@ -132,25 +121,11 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                         "personDetected": ai_result.get("person_detected", False)
                     }
 
+
                 elif camera_role == "KIOSK":
-                    # KIOSK 카메라 처리: 최신 프레임 저장 + 녹화
-                    
-                    # 1. 상품 분석용 최신 프레임 저장 (1개만 유지)
-                    current_state.latest_kiosk_frame = image
-                    
-                    # 2. [NEW] 미결제 클립 레코더에 프레임 전달 (mp4 녹화)
-                    if current_state.kiosk_clip_recorders.get("KIOSK"):
-                        recorder = current_state.kiosk_clip_recorders["KIOSK"]
-                        if recorder.is_recording:
-                            recorder.write_frame(image)
-                    
-                    # 3. 응답 (상품 인식 안 함 - /kiosk/analyze에서만 실행)
-                    response = {
-                        "sessionId": current_state.session_id,
-                        "cameraRole": camera_role,
-                        "timestamp": frame_data.get("timestamp"),
-                        "status": "FrameStored"  # 프레임 저장 완료
-                    }
+                    # 상품인식은 실시간으로 처리하지 않기 때문에 스킵
+                    # 프레임은 frame_processor의 버퍼 시스템에서 자동 관리됨
+                    continue
 
                 else:
                     # UNKNOWN 카메라 - 경고 로그 및 기본 응답
