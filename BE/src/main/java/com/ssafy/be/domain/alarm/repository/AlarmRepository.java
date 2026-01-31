@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.alarm.repository;
 
 import com.ssafy.be.domain.alarm.entity.Alarm;
+import com.ssafy.be.domain.event.entity.Event;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
