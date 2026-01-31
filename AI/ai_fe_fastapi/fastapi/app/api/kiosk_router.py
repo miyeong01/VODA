@@ -81,32 +81,37 @@ async def analyze_products(request: KioskAnalyzeRequest):
         
         detected_items = []
         
-            # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
+        # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
         if recent_frames:
             latest_frame = recent_frames[-1]
             
             logger.info(f"[API] KIOSK 프레임 획득: {latest_frame.image.shape}")
             
-            # AI 모델로 상품 인식
-            from app.services.product_detection_service import get_product_detection_service
+            # session_manager에서 state 가져오기 (pipeline에 필요)
+            state = session_manager.get_session_by_id(request.sessionId)
+            if not state:
+                # state 없어도 추론은 시도 (임시 state 생성)
+                from app.services.session_manager import SessionAIState
+                state = SessionAIState(request.sessionId)
+            
+            # AI 모델로 상품 인식 (product_pipeline 사용)
+            from app.services.product_pipeline import run_product_pipeline
             import asyncio
             
-            product_service = get_product_detection_service()
-            
-            if product_service is not None:
-                # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
-                loop = asyncio.get_event_loop()
-                try:
-                    # run_in_executor를 사용하여 블로킹 방지
-                    raw_results = await loop.run_in_executor(
-                        None,
-                        product_service.detect_products,
-                        latest_frame.image
-                    )
-                    
-                    # 결과를 Pydantic 모델로 변환
-                    detected_items = [DetectedProduct(**item) for item in raw_results]
-                    logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
+            # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
+            loop = asyncio.get_event_loop()
+            try:
+                # product_pipeline을 통한 상품 인식
+                product_result = await loop.run_in_executor(
+                    None,
+                    run_product_pipeline,
+                    latest_frame.image,
+                    state
+                )
+                
+                # 결과를 Pydantic 모델로 변환
+                detected_items = [DetectedProduct(**item) for item in product_result.get("products", [])]
+                logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
                     
                     # Backend에 인식 결과 전송 (First Call)
                     from app.services.backend_api import notify_mismatch_event
@@ -122,13 +127,9 @@ async def analyze_products(request: KioskAnalyzeRequest):
                         items=items_payload
                     )
                     
-                except Exception as e:
-                    logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
-                    # 추론 실패 시 빈 리스트 반환
-                    detected_items = []
-            else:
-                # 모델이 로드되지 않은 경우
-                logger.warning("[API] 상품 인식 모델이 초기화되지 않았습니다. 빈 리스트 반환")
+            except Exception as e:
+                logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
+                # 추론 실패 시 빈 리스트 반환
                 detected_items = []
         else:
             logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
