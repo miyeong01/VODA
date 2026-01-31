@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     # Server
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+    
+    # Store ID (For Production Auto-Connect)
+    STORE_ID: int = 1
 
     # AI Viewer Frontend URL
     AI_VIEWER_URL: str = "http://localhost:3002/ai-viewer"
@@ -29,6 +32,11 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_REGION: str = "ap-northeast-2"
     AWS_S3_BUCKET: str = ""
+
+    # Product Detection AI Model
+    PRODUCT_DETECTION_MODEL_PATH: str = "../../ai_model_test/models/checkpoints/item_detect_model.pt"
+    PRODUCT_CLASS_INFO_YAML: str = "../../ai_model_test/models/checkpoints/class_info.yaml"
+    PRODUCT_DETECTION_CONFIDENCE: float = 0.5
 
     class Config:
         env_file = ".env"

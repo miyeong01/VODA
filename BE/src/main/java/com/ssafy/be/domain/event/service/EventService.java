@@ -37,7 +37,10 @@ import com.ssafy.be.domain.video.repository.VideoRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -60,6 +63,7 @@ public class EventService {
   private final AiDetectionRepository aiDetectionRepository;
   private final NotificationService notificationService;
   private final AlarmService alarmService;
+  private final com.ssafy.be.domain.alarm.repository.AlarmRepository alarmRepository; // Add AlarmRepository
   private final AnalysisSessionRepository analysisSessionRepository;
   private final VideoRepository videoRepository;
   private final ObjectMapper objectMapper;
@@ -262,6 +266,38 @@ public class EventService {
     return session.getSessionId();
   }
 
+  @Transactional
+  public Long createMismatchEvent(AnalysisSession session) {
+    Store store = session.getStore();
+    String aiMessage = generateAiMessage(EventType.MISMATCH, 100); // 100% confidence for mismatch detected by logic
+
+    // videoId로 Video 엔티티 조회
+    Video video = null;
+    if (session.getVideoId() != null) {
+      video = videoRepository.findById(session.getVideoId()).orElse(null);
+    }
+
+    Event event = Event.builder()
+        .category(EventType.MISMATCH)
+        .aiScore(100)
+        .aiMessage(aiMessage)
+        .startDateTime(session.getStartDateTime())
+        .store(store)
+        .video(video)
+        .build();
+
+    eventRepository.save(event);
+
+    List<DetectionItemDto> items = parseAiDetectedItemsInService(session.getAiDetectedItems());
+    saveDetectionItems(event, items);
+
+    // Alarm 생성 (Owner에게 알림 전송)
+    alarmService.createAlarm(store, event, aiMessage);
+
+    log.info("MISMATCH 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
+    return event.getEventId();
+  }
+
   private Store findStoreBySession(String sessionId) {
     return storeRepository.findBySessionId(sessionId)
         .orElseThrow(() -> new InvalidSessionException(sessionId));
@@ -279,22 +315,86 @@ public class EventService {
     }
 
     log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
-  }
+    
+    // [NEW] Owner에게 영상 종료 알림 전송 (WS)
+    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    if (alarm != null) {
+        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
+            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
+                alarm.getAlarmId(),
+                event.getEventId(),
+                event.getCategory().name(),
+                event.getAiMessage(),
+                alarm.getTime(),
+                request.getClipUrl(), 
+                null
+            );
+        notificationService.sendToOwner(event.getStore().getStoreId(), notification);
+        log.info("절도 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
+    }
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {
-    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
-        .orElseThrow(() -> new InvalidSessionException(request.getAnalysisSessionId()));
+    // 1. SessionId로 Store 찾기
+    Store store = findStoreBySession(request.getSessionId());
 
-    session.updateClipUrls(
+    // 2. 해당 Store의 가장 최근 MISMATCH 이벤트 조회
+    Event event = eventRepository.findTopByStoreAndCategoryOrderByStartDateTimeDesc(store, EventType.MISMATCH)
+        .orElseThrow(EventNotFoundException::new);
+
+    // 3. 이벤트 정보 업데이트
+    event.updateMismatchEndInfo(
         request.getHallClipUrl(),
         request.getKioskClipUrl(),
-        request.getEndDateTime(),
-        request.getThumbnailUrl()
+        request.getEndDateTime()
     );
+    
+    if (request.getThumbnailUrl() != null) {
+	    event.updateThumbnail(request.getThumbnailUrl());
+	  }
 
-    log.info("AI 상품 인식 이벤트 종료 처리 완료: analysisSessionId={}, hallClipUrl={}, kioskClipUrl={}",
-        request.getAnalysisSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
+    log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
+        event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
+        
+    // Owner에게 영상 종료 알림 전송 (WS)
+    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    if (alarm != null) {
+        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
+            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
+                alarm.getAlarmId(),
+                event.getEventId(),
+                event.getCategory().name(),
+                event.getAiMessage(),
+                alarm.getTime(),
+                request.getHallClipUrl(),
+                request.getKioskClipUrl()
+            );
+        notificationService.sendToOwner(event.getStore().getStoreId(), notification);
+        log.info("불일치 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
+    }
+  }
+
+  private List<DetectionItemDto> parseAiDetectedItemsInService(String json) {
+    if (json == null || json.isEmpty()) {
+      return Collections.emptyList();
+    }
+    try {
+      List<Map<String, Object>> items = objectMapper.readValue(json, new TypeReference<>() {});
+      
+      return items.stream()
+          .map(item -> {
+             String name = (String) item.get("name");
+             Integer count = item.get("count") != null ? ((Number) item.get("count")).intValue() : 0;
+             if (count == 0 && item.containsKey("aiCount")) {
+                 count = ((Number) item.get("aiCount")).intValue();
+             }
+             return new DetectionItemDto(name, count);
+          })
+          .collect(Collectors.toList());
+    } catch (JsonProcessingException e) {
+      log.error("AiDetectedItems JSON 파싱 실패", e);
+      return Collections.emptyList();
+    }
   }
 
   public void saveDetectionItems(Event event, List<DetectionItemDto> items) {

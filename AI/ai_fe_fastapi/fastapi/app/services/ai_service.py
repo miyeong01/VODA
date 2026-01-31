@@ -25,14 +25,26 @@ except:
 
 safe_list = [HistoryBuffer, np.ndarray, np.dtype]
 if _reconstruct: safe_list.append(_reconstruct)
-torch.serialization.add_safe_globals(safe_list)
+
+# [수정] PyTorch 버전 호환성 처리 (2.1.0에는 add_safe_globals가 없음)
+if hasattr(torch.serialization, 'add_safe_globals'):
+    torch.serialization.add_safe_globals(safe_list)
+else:
+    print(f"⚠️ Warning: torch.serialization.add_safe_globals not found (Current Torch: {torch.__version__})")
 
 # -----------------------------------------------------------------------------
 # 1. 경로 설정
 # -----------------------------------------------------------------------------
 try:
     CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-    PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(CURRENT_DIR))))
+    
+    # [수정] Docker 환경 변수 지원 (PROJECT_ROOT가 설정되어 있으면 사용)
+    env_root = os.getenv("PROJECT_ROOT")
+    if env_root:
+        PROJECT_ROOT = env_root
+    else:
+        # 로컬 환경: 4단계 상위 (services -> app -> fastapi -> ai_fe_fastapi -> AI)
+        PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(CURRENT_DIR))))
 
     # MMAction2 경로 지정
     MMACTION_ROOT = os.path.join(PROJECT_ROOT, 'ai_model_test', 'src', 'external', 'mmaction2')

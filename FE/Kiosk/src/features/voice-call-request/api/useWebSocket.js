@@ -8,7 +8,7 @@ import SockJS from 'sockjs-client';
  * @param {Function} onCallRejected - 통화 거절 콜백
  * @param {Function} onCallEnded - 통화 종료 콜백
  */
-export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) => {
+export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded, onNotification) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
@@ -65,7 +65,13 @@ export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) =
               }
               break;
             default:
-              console.log('[Kiosk WebSocket] 알 수 없는 알림 타입:', notification.type);
+              if (notification.type === 'THEFT') {
+                if (onNotification) {
+                  onNotification(notification);
+                }
+              } else {
+                console.log('[Kiosk WebSocket] 알 수 없는 알림 타입:', notification.type);
+              }
           }
         } catch (error) {
           console.error('[Kiosk WebSocket] 알림 파싱 실패:', error);
@@ -100,7 +106,7 @@ export const useKioskWebSocket = (onCallAccepted, onCallRejected, onCallEnded) =
         clientRef.current.deactivate();
       }
     };
-  }, [onCallAccepted, onCallRejected, onCallEnded]);
+  }, [onCallAccepted, onCallRejected, onCallEnded, onNotification]);
 
   return {
     client: clientRef.current,

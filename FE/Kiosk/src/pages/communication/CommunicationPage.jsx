@@ -29,7 +29,7 @@ export function CommunicationPage() {
   };
 
   // WebSocket 연결 (통화 중에도 유지)
-  useKioskWebSocket(null, null, handleRemoteCallEnded);
+  useKioskWebSocket(null, null, handleRemoteCallEnded, null);
 
   // 토스트 메시지 자동 숨김 (3초 후)
   useEffect(() => {

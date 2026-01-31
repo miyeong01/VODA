@@ -7,12 +7,13 @@ AI Viewer 페이지를 자동으로 실행합니다.
 import os
 import logging
 import urllib.parse
+import asyncio
 from typing import Dict, List, Optional
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
 from app.core.config import get_settings
-from app.services.openvidu_service import get_openvidu_token
+from app.services.backend_api import get_connection_token
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ _session_ids: Dict[str, str] = {}
 def get_chrome_options(headless: bool = True) -> Options:
     """
     Chrome 브라우저 옵션 설정
-
+    
     - Headless 모드: GUI 없이 백그라운드 실행
     - Docker 호환 옵션 포함
     - 미디어 자동재생 허용
@@ -68,15 +69,15 @@ def get_chrome_options(headless: bool = True) -> Options:
 def find_chromedriver() -> str:
     """
     ChromeDriver 경로 찾기
-
+    
     webdriver-manager가 설치한 chromedriver 경로를 직접 찾습니다.
     """
     from webdriver_manager.chrome import ChromeDriverManager
     from webdriver_manager.core.os_manager import ChromeType
-
+    
     # ChromeDriverManager로 드라이버 경로 가져오기
     driver_path = ChromeDriverManager().install()
-
+    
     # 경로가 THIRD_PARTY_NOTICES를 가리키면 수정
     if "THIRD_PARTY_NOTICES" in driver_path:
         # 상위 디렉토리에서 실제 chromedriver 찾기
@@ -85,11 +86,11 @@ def find_chromedriver() -> str:
             if file == "chromedriver" or file == "chromedriver.exe":
                 driver_path = os.path.join(dir_path, file)
                 break
-
+                
     # 실행 권한 부여 (Mac/Linux)
     if os.path.exists(driver_path) and not driver_path.endswith(".exe"):
         os.chmod(driver_path, 0o755)
-
+        
     logger.info(f"[Browser] ChromeDriver 경로: {driver_path}")
     return driver_path
 
@@ -97,14 +98,14 @@ def find_chromedriver() -> str:
 async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
     """
     Step 1: Selenium 브라우저 실행
-
-    AI Viewer 페이지를 Headless 모드로 실행하여
+    
+    AI Viewer 페이지를 Headless 모드로 실행하여 
     OpenVidu 세션에 자동으로 접속합니다.
-
+    
     Args:
         session_id: OpenVidu 세션 ID
         cameras: 카메라 역할 리스트 (Spring Boot에서 전달)
-
+        
     Returns:
         실행 결과 딕셔너리
     """
@@ -116,9 +117,9 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
         stop_browser(session_id)
 
     try:
-        # 1. OpenVidu에서 토큰 발급
-        logger.info(f"[Browser] OpenVidu 토큰 발급 중: {session_id}")
-        token = await get_openvidu_token(session_id, role="SUBSCRIBER")
+        # 1. Backend에서 토큰 발급
+        logger.info(f"[Browser] Backend 토큰 발급 요청: {session_id}")
+        token = get_connection_token(session_id, role="SUBSCRIBER")
 
         if not token:
             return {
@@ -130,10 +131,14 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
         # 2. Chrome 옵션 설정
         options = get_chrome_options(headless=settings.CHROME_HEADLESS)
 
-        # 3. ChromeDriver 경로 찾기 및 실행
-        driver_path = find_chromedriver()
+        # 3. ChromeDriver 경로 찾기 및 실행 (블로킹 방지)
+        loop = asyncio.get_running_loop()
+        driver_path = await loop.run_in_executor(None, find_chromedriver)
+        
         service = Service(executable_path=driver_path)
-        driver = webdriver.Chrome(service=service, options=options)
+        
+        # 브라우저 실행도 무겁기 때문에 스레드로 분리
+        driver = await loop.run_in_executor(None, lambda: webdriver.Chrome(service=service, options=options))
 
         # 4. AI Viewer URL 구성 (쿼리 파라미터로 세션 정보 전달)
         encoded_token = urllib.parse.quote(token, safe='')
@@ -146,8 +151,8 @@ async def start_browser(session_id: str, cameras: List[str] = None) -> dict:
         )
         logger.info(f"[Browser] AI Viewer 접속: {settings.AI_VIEWER_URL}?sessionId={session_id}")
 
-        # 5. 페이지 이동
-        driver.get(viewer_url)
+        # 5. 페이지 이동 (가장 중요: 여기서 블로킹되면 서버가 죽음)
+        await loop.run_in_executor(None, lambda: driver.get(viewer_url))
 
         # 6. 브라우저 인스턴스 저장
         _browser_instances[session_id] = driver
