@@ -9,13 +9,22 @@ BE Spring Boot에서 호출하는 API 스펙:
     "cameraRoles": ["KIOSK", "MAIN_HALL"]
 }
 """
-import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List
-
 from app.services.backend_api import notify_video_start
 from app.services.s3_service import upload_mismatch_session_and_notify
+from app.services.backend_api import notify_mismatch_event
+from app.services.session_manager import SessionAIState
+from app.services.product_pipeline import run_product_pipeline
+from app.services.frame_processor import get_or_create_buffer
+from app.services.recording_service import FullSessionRecorder
+from app.services.session_manager import session_manager
+
+import logging
+import asyncio
+import threading
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/kiosk", tags=["kiosk"])
@@ -69,9 +78,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
     3. KIOSK + MAIN_HALL 카메라 녹화 시작
     4. 인식된 상품 리스트 반환
     """
-    from app.services.frame_processor import get_or_create_buffer
-    from app.services.recording_service import FullSessionRecorder
-    from app.services.session_manager import session_manager
+
     
     logger.info(f"[API] 상품 분석 요청: sessionId={request.sessionId}, cameras={request.cameraRoles}")
     
@@ -92,12 +99,11 @@ async def analyze_products(request: KioskAnalyzeRequest):
             state = session_manager.get_session_by_id(request.sessionId)
             if not state:
                 # state 없어도 추론은 시도 (임시 state 생성)
-                from app.services.session_manager import SessionAIState
+                
                 state = SessionAIState(request.sessionId)
             
             # AI 모델로 상품 인식 (product_pipeline 사용)
-            from app.services.product_pipeline import run_product_pipeline
-            import asyncio
+
             
             # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
             loop = asyncio.get_event_loop()
@@ -115,7 +121,6 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
                 
                 # Backend에 인식 결과 전송
-                from app.services.backend_api import notify_mismatch_event
                 items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
                 await notify_mismatch_event(
                     video_id=0,
@@ -131,7 +136,6 @@ async def analyze_products(request: KioskAnalyzeRequest):
             logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
         
         # 3. session_manager에서 state 가져오기
-        from app.services.session_manager import session_manager
         
         state = session_manager.get_session_by_id(request.sessionId)
         if not state:
@@ -161,7 +165,8 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 logger.error(f"❌ [API] notify_video_start 실패 (camera={camera_role}): {e}")
             
             # FullSessionRecorder 생성 및 녹화 시작
-            from app.services.recording_service import FullSessionRecorder
+            
+
             
             recorder = FullSessionRecorder(f"{request.sessionId}_{camera_role}_mismatch")
             
@@ -222,7 +227,7 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
     
     try:
         # session_manager에서 state 가져오기
-        from app.services.session_manager import session_manager
+        
         
         state = session_manager.get_session_by_id(request.sessionId)
         if not state:
@@ -262,7 +267,7 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
         
         # Mismatch인 경우: 커스텀 업로드 및 알림 스레드 시작
         if request.hasMismatch and hall_info and kiosk_info:
-            import threading
+
             
             threading.Thread(
                 target=upload_mismatch_session_and_notify,
