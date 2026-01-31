@@ -67,4 +67,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       @Param("startTime") LocalDateTime startTime,
       @Param("endTime") LocalDateTime endTime
   );
+  // 6. 가장 최근에 생성된 특정 유형의 이벤트 조회 (Mismatch 종료 처리용)
+  Optional<Event> findTopByStoreAndCategoryOrderByStartDateTimeDesc(Store store, EventType category);
 }

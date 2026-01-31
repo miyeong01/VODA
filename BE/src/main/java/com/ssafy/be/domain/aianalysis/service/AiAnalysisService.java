@@ -4,7 +4,7 @@ import com.ssafy.be.domain.aianalysis.dto.request.AiAnalysisStartRequest;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisRequest;
 import com.ssafy.be.domain.kiosk.dto.ai.AiProductAnalysisResponse;
-import com.ssafy.be.domain.kiosk.dto.ai.AiVideoRecordRequest;
+import com.ssafy.be.domain.kiosk.dto.ai.AiVideoStopRequest;
 import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.global.common.enums.CameraRole;
 import lombok.RequiredArgsConstructor;
@@ -68,29 +68,25 @@ public class AiAnalysisService {
 	 * 녹화 종료 명령만 전송하고 영상 URL은 FastAPI가 S3 업로드 완료 후
 	 * /ai/events/mismatch/end 콜백으로 전달합니다.
 	 */
-	public void stopVideoRecording(String sessionId) {
+	public void stopVideoRecording(String sessionId, boolean hasMismatch) {
 		// AI Server Spec: POST /kiosk/stop
-		// Body: { "sessionId": "...", "cameraRoles": [...], "action": "STOP" } (AiVideoRecordRequest)
+		// Body: { "sessionId": "...", "hasMismatch": ... }
 		String apiUrl = aiServerUrl + "/kiosk/stop";
 
-		List<String> cameraRoles = Arrays.asList(
-			CameraRole.KIOSK.name(),
-			CameraRole.MAIN_HALL.name()
-		);
-
-		AiVideoRecordRequest requestDto = AiVideoRecordRequest.stop(sessionId, cameraRoles);
+		AiVideoStopRequest requestDto = AiVideoStopRequest.stop(sessionId, hasMismatch);
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(MediaType.APPLICATION_JSON);
-		HttpEntity<AiVideoRecordRequest> requestEntity = new HttpEntity<>(requestDto, headers);
+		HttpEntity<AiVideoStopRequest> requestEntity = new HttpEntity<>(requestDto, headers);
 
 		try {
-			log.info("AI 서버로 영상 녹화 종료 요청: url={}, sessionId={}, cameras={}", apiUrl, sessionId, cameraRoles);
+			log.info("AI 서버로 영상 녹화 종료 요청: url={}, sessionId={}, hasMismatch={}", 
+					apiUrl, sessionId, hasMismatch);
 			restTemplate.postForObject(apiUrl, requestEntity, String.class);
 			log.info("영상 녹화 종료 명령 전송 완료");
 		} catch (Exception e) {
 			log.error("영상 녹화 종료 요청 실패: {}", e.getMessage());
-			// 비즈니스 로직에 영향을 주지 않도록 예외를 던지지 않고 로그만 남김 (또는 필요시 Custom Exception)
+			// 비즈니스 로직에 영향을 주지 않도록 예외를 던지지 않고 로그만 남김
 		}
 	}
 }

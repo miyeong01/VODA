@@ -109,7 +109,7 @@ class FullSessionRecorder:
         }
         self.event_logs.append(event_record)
 
-    def stop_recording(self):
+    def stop_recording(self, auto_upload=True):
         if not self.is_recording:
             return None, None
 
@@ -141,7 +141,7 @@ class FullSessionRecorder:
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
-        if self.video_id:
+        if auto_upload and self.video_id:
             # duration 계산 (초 → 밀리초)
             duration_ms = int((time.time() - self.start_time) * 1000)
             
