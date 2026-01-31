@@ -22,7 +22,7 @@ INSERT INTO users (user_id, email, password, name, phone_number, service_agree, 
     (1, 'test@ssafy.com', '$2a$10$aiGrmsAaqWU6QVv2HZDYEem43QeURJ/Dp7EUJteVqhfMkRHD0/b8K', '김싸피', '010-1234-5678', true, true, false, NOW(), NOW());
 
 -- ==========================================
--- 2. Stores (점포 3개)
+-- 2. Stores - 점포 3개
 -- ==========================================
 INSERT INTO stores (
     store_id, user_id, name, location,
