@@ -43,28 +43,9 @@ const AiViewerPage = () => {
     setSessionId(sid);
     setToken(tok);
 
-    // cameraRole이 명시적으로 없으면 경고
+    // cameraRole 파라미터가 없어도 Multi-Stream 환경에서는 Metadata를 사용하므로 허용
     if (!role) {
-      const defaultRole = 'MAIN_HALL';
-      setCameraRole(defaultRole);
-      addLog(`⚠️ WARNING: cameraRole 파라미터가 URL에 없습니다!`, 'error');
-      addLog(`기본값 "${defaultRole}"으로 설정되었습니다.`, 'warn');
-      addLog(`올바른 URL 형식: ?sessionId=xxx&cameraRole=MAIN_HALL 또는 KIOSK`, 'warn');
-
-      // 사용자에게 알림 표시
-      if (window.confirm(
-        `⚠️ 카메라 역할(cameraRole)이 URL에 지정되지 않았습니다.\n\n` +
-        `기본값 "${defaultRole}"으로 설정됩니다.\n\n` +
-        `올바른 URL 형식:\n` +
-        `?sessionId=xxx&cameraRole=MAIN_HALL\n` +
-        `?sessionId=xxx&cameraRole=KIOSK\n\n` +
-        `계속하시겠습니까?`
-      )) {
-        addLog(`사용자가 기본값으로 계속 진행을 선택했습니다.`);
-      } else {
-        addLog(`사용자가 진행을 취소했습니다. 페이지를 새로고침하세요.`, 'error');
-        return;
-      }
+      addLog(`URL에 'cameraRole'이 없으므로 스트림 메타데이터를 따릅니다.`, 'info');
     } else {
       setCameraRole(role);
     }
@@ -169,10 +150,26 @@ const AiViewerPage = () => {
         // 캔버스를 Base64 JPEG로 변환
         const base64Image = canvas.toDataURL('image/jpeg', 0.7);
 
-        // 전송할 데이터 구성 (URL에서 받은 cameraRole 사용)
+        // [핵심 수정] URL 파라미터가 아닌, 스트림 메타데이터에서 Role 추출
+        const connectionData = subscriber.stream?.connection?.data;
+        // parseCameraRole 함수는 컴포넌트 내부에 정의되어 있으나 useCallback 의존성이 아니므로
+        // 여기서 직접 동일한 로직을 수행하거나 의존성에 추가해야 함.
+        // 안전하게 직접 파싱 로직 수행:
+        let currentStreamRole = 'UNKNOWN';
+        try {
+          if (connectionData) {
+            const data = JSON.parse(connectionData);
+            currentStreamRole = data.cameraRole || data.role || 'UNKNOWN';
+          }
+        } catch (e) {
+          if (connectionData && connectionData.includes('KIOSK')) currentStreamRole = 'KIOSK';
+          else if (connectionData && connectionData.includes('MAIN_HALL')) currentStreamRole = 'MAIN_HALL';
+        }
+
+        // 전송할 데이터 구성
         const frameData = {
           sessionId: sessionId,
-          cameraRole: cameraRole, // state에서 가져온 값
+          cameraRole: currentStreamRole, // 메타데이터 기반 Role 사용
           timestamp: Date.now(),
           image: base64Image,
         };
@@ -187,7 +184,7 @@ const AiViewerPage = () => {
             [streamId]: {
               count: (prev[streamId]?.count || 0) + 1,
               lastSent: Date.now(),
-              cameraRole: cameraRole,
+              cameraRole: currentStreamRole,
             },
           }));
         }

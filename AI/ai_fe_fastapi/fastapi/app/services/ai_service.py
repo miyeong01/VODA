@@ -78,8 +78,12 @@ from ultralytics import YOLO
 # 2. AI 서비스 클래스 (v1.x 최적화)
 # =============================================================================
 class TheftDetectionService:
-    def __init__(self, yolo_path, tsm_config, tsm_checkpoint, device='cuda:0'):
-        print(f"🔄 [AI Service] 초기화... (Device: {device})")
+    def __init__(self, yolo_path, tsm_config, tsm_checkpoint, device=None):
+        # Auto-detect device if not specified
+        if device is None:
+            device = 'cuda:0' if torch.cuda.is_available() else 'cpu'
+        
+        print(f"🔧 [AI Service] 초기화... (Device: {device})")
         
         # 1. YOLO 로드
         self.yolo_model = YOLO(yolo_path)
@@ -92,7 +96,7 @@ class TheftDetectionService:
         except Exception as e:
             raise RuntimeError(f"❌ TSM 모델 로드 실패: {e}\n💡Config 파일 경로가 정확한지 확인하세요.")
 
-        print("✅ [AI Service] 준비 완료 (v1.x Mode)")  # 서버 배포 시 삭제?
+        print(f"✅ [AI Service] 준비 완료 (Device: {self.device})")  # 서버 배포 시 삭제?
 
     def detect_person(self, frame):
         """YOLO 사람 감지"""
