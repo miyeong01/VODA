@@ -87,7 +87,17 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 
                 # 첫 번째 프레임에서 실제 sessionId 업데이트
                 if frame_data.get("sessionId"):
-                    current_state.session_id = frame_data.get("sessionId")
+                    new_session_id = frame_data.get("sessionId")
+                    old_session_id = current_state.session_id
+                    
+                    # sessionId가 실제로 변경되었을 때만 업데이트
+                    if old_session_id != new_session_id:
+                        # SessionAIState의 sessionId 업데이트
+                        current_state.session_id = new_session_id
+                        
+                        # SessionManager의 _session_id_map도 업데이트 (중요!)
+                        session_manager.update_session_id(client_id, old_session_id, new_session_id)
+                        logger.info(f"[WebSocket] sessionId 업데이트: {old_session_id[:8]}... -> {new_session_id[:8]}...")
 
                 # image 디코딩
                 image = base64_to_cv2(frame_data.get("image"))
@@ -100,20 +110,17 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                 # AI 파이프라인 실행 - 카메라 역할에 따라 분기
                 loop = asyncio.get_event_loop()
 
-                # 응서한테 물어봐야 함, 103~109
-                # ai_result = await loop.run_in_executor(None, run_ai_pipeline, image, current_state)
-                
-                # # [NEW] 미결제 클립 레코더에 프레임 전달
-                # if current_state.kiosk_clip_recorders.get(camera_role):
-                #     recorder = current_state.kiosk_clip_recorders[camera_role]
-                #     if recorder.is_recording:
-                #         recorder.write_frame(image)
-
                 if camera_role == "MAIN_HALL":
                     # 도난 감지 파이프라인
                     ai_result = await loop.run_in_executor(
                         None, run_ai_pipeline, image, current_state
                     )
+                    
+                    # [NEW] 미결제 클립 레코더에 프레임 전달
+                    if current_state.kiosk_clip_recorders.get("MAIN_HALL"):
+                        recorder = current_state.kiosk_clip_recorders["MAIN_HALL"]
+                        if recorder.is_recording:
+                            recorder.write_frame(image)
                     
                     response = {
                         "sessionId": current_state.session_id,
