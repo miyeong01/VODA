@@ -75,17 +75,19 @@ async def analyze_products(request: KioskAnalyzeRequest):
     logger.info(f"[API] 상품 분석 요청: sessionId={request.sessionId}, cameras={request.cameraRoles}")
     
     try:
-        # 1. KIOSK 카메라에서 최근 프레임 가져오기
-        kiosk_buffer = get_or_create_buffer(request.sessionId, "KIOSK")
-        recent_frames = kiosk_buffer.get_recent_frames(count=5)  # 최근 5개 프레임
+        # 1. session_manager에서 state 가져오기
+        from app.services.session_manager import session_manager
+        
+        state = session_manager.get_session_by_id(request.sessionId)
+        if not state:
+            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
+            return KioskAnalyzeResponse(items=[])
         
         detected_items = []
         
-            # 2. AI 모델로 상품 인식 (프레임이 있을 때만)
-        if recent_frames:
-            latest_frame = recent_frames[-1]
-            
-            logger.info(f"[API] KIOSK 프레임 획득: {latest_frame.image.shape}")
+        # 2. AI 모델로 상품 인식 (latest_kiosk_frame 사용)
+        if state.latest_kiosk_frame is not None:
+            logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape}")
             
             # AI 모델로 상품 인식
             from app.services.product_detection_service import get_product_detection_service
@@ -101,7 +103,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
                     raw_results = await loop.run_in_executor(
                         None,
                         product_service.detect_products,
-                        latest_frame.image
+                        state.latest_kiosk_frame
                     )
                     
                     # 결과를 Pydantic 모델로 변환
@@ -131,17 +133,9 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 logger.warning("[API] 상품 인식 모델이 초기화되지 않았습니다. 빈 리스트 반환")
                 detected_items = []
         else:
-            logger.warning(f"[API] KIOSK 카메라 프레임이 없습니다: {request.sessionId}")
+            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
         
-        # 3. session_manager에서 state 가져오기
-        from app.services.session_manager import session_manager
-        
-        state = session_manager.get_session_by_id(request.sessionId)
-        if not state:
-            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
-            return KioskAnalyzeResponse(items=detected_items)
-        
-        # 4. 각 카메라별로 클립 녹화 시작
+        # 3. 각 카메라별로 클립 녹화 시작
         for camera_role in request.cameraRoles:
             # 이미 녹화 중이면 스킵
             if state.kiosk_clip_recorders[camera_role] is not None:
