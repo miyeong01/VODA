@@ -3,6 +3,7 @@ import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
+import { useCurrentStore } from '@/features/store';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import AlertDetectionModal from '@/widgets/alert-detection-modal/AlertDetectionModal';
 import { CallControls } from '@/widgets/call-controls';

@@ -12,6 +12,11 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotificatio
   const clientRef = useRef(null);
 
   useEffect(() => {
+    // storeId가 없으면 연결하지 않음
+    if (!storeId) {
+      console.log('[WebSocket] storeId가 없어 연결을 건너뜁니다.');
+      return;
+    }
 
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
@@ -41,8 +46,8 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotificatio
     client.onConnect = () => {
       console.log('[WebSocket] 연결 성공');
 
-      // Owner 알림 구독 (BE 경로: /sub/owner)
-      client.subscribe(`/sub/owner`, (message) => {
+      // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
+      client.subscribe(`/sub/owner/${storeId}`, (message) => {
         try {
           const notification = JSON.parse(message.body);
           console.log('[WebSocket] Owner 알림 수신:', notification);
