@@ -3,7 +3,8 @@ import os
 import json
 import threading
 import time
-import asyncio  # [NEW] 비동기 API 호출용
+import asyncio  # 비동기 API 호출용
+import subprocess  # FFmpeg subprocess를 통한 H264 인코딩
 from datetime import datetime
 from collections import deque
 
@@ -21,14 +22,14 @@ class FullSessionRecorder:
         if not os.path.exists(self.save_dir):
             os.makedirs(self.save_dir)
             
-        self.writer = None
+        self.ffmpeg_process = None  # FFmpeg subprocess (H264 인코딩용)
         self.is_recording = False
         self.event_logs = [] # 메타데이터 저장소
         self.start_time = 0.0
         self.video_path = ""
         self.video_id = None  # 백엔드에서 받은 videoId
-        self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
-        self.fps = 10.0       # [추가] FPS 저장
+        self.frame_count = 0  # 녹화된 총 프레임 수 추적
+        self.fps = 10.0       # FPS 저장
 
     def start_recording(self, width, height, fps=10.0, video_id=None, request_video_id=True):
         """
@@ -70,10 +71,22 @@ class FullSessionRecorder:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
-        # 코덱 설정 (MPEG-4 - 호환성 우수)
-        # mp4v: 대부분의 시스템에서 지원, 웹 브라우저 호환
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
-        self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
+        # FFmpeg subprocess로 H264 인코딩
+        # libx264: 웹 브라우저 호환 (Chrome, Safari, Firefox)
+        self.ffmpeg_process = subprocess.Popen([
+            'ffmpeg', '-y',
+            '-f', 'rawvideo',
+            '-vcodec', 'rawvideo',
+            '-s', f'{int(width)}x{int(height)}',
+            '-pix_fmt', 'bgr24',
+            '-r', str(fps),
+            '-i', '-',  # stdin
+            '-an',  # no audio
+            '-vcodec', 'libx264',
+            '-preset', 'ultrafast',
+            '-pix_fmt', 'yuv420p',
+            self.video_path
+        ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
         
         self.is_recording = True
         self.start_time = time.time()
@@ -85,9 +98,13 @@ class FullSessionRecorder:
 
 
     def write_frame(self, frame):
-        if self.is_recording and self.writer is not None:
-            self.writer.write(frame)
-            self.frame_count += 1
+        if self.is_recording and self.ffmpeg_process is not None:
+            try:
+                self.ffmpeg_process.stdin.write(frame.tobytes())
+                self.frame_count += 1
+            except BrokenPipeError:
+                print("⚠️ [Full] FFmpeg 프로세스가 예기치 않게 종료되었습니다")
+                self.is_recording = False
 
     def add_event(self, event_type, metadata=None):
         """도난 등 이벤트 발생 시 메타데이터에 기록"""
@@ -114,9 +131,10 @@ class FullSessionRecorder:
             return None, None
 
         self.is_recording = False
-        if self.writer:
-            self.writer.release()
-            self.writer = None
+        if self.ffmpeg_process:
+            self.ffmpeg_process.stdin.close()
+            self.ffmpeg_process.wait()
+            self.ffmpeg_process = None
             
         # 종료 로그
         self.add_event("session_end", {"timestamp": time.time()})
