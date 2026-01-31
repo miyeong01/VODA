@@ -6,12 +6,17 @@ import SockJS from 'sockjs-client';
  * WebSocket STOMP 연결 및 통화 알림 구독
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
- * @param {Function} onNotification - 일반 알림 수신 콜백 (THEFT, MISMATCH)
+ * @param {Function} onNotification - 알림 콜백 (THEFT, MISMATCH 등)
  */
-export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
+export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotification) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
+    // storeId가 없으면 연결하지 않음
+    if (!storeId) {
+      console.log('[WebSocket] storeId가 없어 연결을 건너뜁니다.');
+      return;
+    }
 
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
@@ -41,8 +46,8 @@ export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
     client.onConnect = () => {
       console.log('[WebSocket] 연결 성공');
 
-      // Owner 알림 구독 (BE 경로: /sub/owner)
-      client.subscribe(`/sub/owner`, (message) => {
+      // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
+      client.subscribe(`/sub/owner/${storeId}`, (message) => {
         try {
           const notification = JSON.parse(message.body);
           console.log('[WebSocket] Owner 알림 수신:', notification);
@@ -96,7 +101,7 @@ export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
         clientRef.current.deactivate();
       }
     };
-  }, [onCallRequest, onCallStatus, onNotification]);
+  }, [storeId, onCallRequest, onCallStatus, onNotification]);
 
   return {
     client: clientRef.current,

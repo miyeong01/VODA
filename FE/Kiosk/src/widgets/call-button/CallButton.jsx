@@ -4,7 +4,7 @@ import { useCallRequestStore } from '@/features/voice-call-request';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import { requestCall, endCall } from '@/features/voice-call-request/api/callRequest';
-import { useKioskStore } from '@/features/store';
+import { useKioskStore, useAlertStore } from '@/features/store';
 import styles from './CallButton.module.css';
 
 export function CallButton({ disabled = false }) {
@@ -12,6 +12,7 @@ export function CallButton({ disabled = false }) {
   const { requestStatus, startRequest, acceptRequest, rejectRequest, timeoutRequest, resetRequest } = useCallRequestStore();
   const { connect, disconnect } = useBidirectionalCall();
   const { storeId } = useKioskStore();
+  const { showAlert } = useAlertStore();
   const effectiveStoreId = storeId || 1; // 기본값 1
   const [callId, setCallId] = useState(null);
   const [sessionId, setSessionId] = useState(null);
@@ -55,19 +56,14 @@ export function CallButton({ disabled = false }) {
   };
 
   const handleNotification = (notification) => {
-    if (notification.type === 'THEFT' && notification.voiceUrl) {
-      console.log('[CallButton] 🚨 절도 감지! 음성 파일 재생:', notification.voiceUrl);
-      try {
-        const audio = new Audio(notification.voiceUrl);
-        audio.play().catch(e => console.error('음성 재생 실패:', e));
-      } catch (error) {
-        console.error('Audio 객체 생성 실패:', error);
-      }
+    if (notification.type === 'THEFT') {
+      console.log('[CallButton] 🚨 절도 감지!', notification);
+      showAlert(notification);
     }
   };
 
   // WebSocket 연결
-  useKioskWebSocket(effectiveStoreId, handleCallAccepted, handleCallRejected, handleCallEnded);
+  useKioskWebSocket(effectiveStoreId, handleCallAccepted, handleCallRejected, handleCallEnded, handleNotification);
 
   // 통화 수락됨 -> 양방향 연결
   useEffect(() => {
