@@ -3,7 +3,6 @@ import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
-import { useCurrentStore } from '@/features/store';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import AlertDetectionModal from '@/widgets/alert-detection-modal/AlertDetectionModal';
 import { CallControls } from '@/widgets/call-controls';
@@ -135,15 +134,7 @@ function RouterContent() {
     }
   }, [callRequest]);
 
-  // 토큰 검증 중일 때 로딩 표시
-  if (isValidating) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <span>로딩 중...</span>
-      </div>
-    );
-  }
-
+  // 알림 핸들러
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
 
@@ -174,6 +165,15 @@ function RouterContent() {
     setIsAlertModalOpen(false);
     setAlertNotification(null);
   }, []);
+
+  // 토큰 검증 중일 때 로딩 표시
+  if (isValidating) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <span>로딩 중...</span>
+      </div>
+    );
+  }
 
   return (
     <>

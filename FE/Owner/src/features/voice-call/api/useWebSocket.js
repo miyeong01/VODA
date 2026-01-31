@@ -4,7 +4,6 @@ import SockJS from 'sockjs-client';
 
 /**
  * WebSocket STOMP 연결 및 통화 알림 구독
- * @param {number|string} storeId - 구독할 점포 ID
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
  * @param {Function} onNotification - 알림 콜백 (THEFT, MISMATCH 등)
@@ -13,11 +12,6 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotificatio
   const clientRef = useRef(null);
 
   useEffect(() => {
-    // storeId가 없으면 연결하지 않음
-    if (!storeId) {
-      console.log('[WebSocket] storeId 없음, 연결 대기');
-      return;
-    }
 
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
@@ -45,10 +39,10 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotificatio
 
     // 연결 성공 시
     client.onConnect = () => {
-      console.log('[WebSocket] 연결 성공, storeId:', storeId);
+      console.log('[WebSocket] 연결 성공');
 
-      // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
-      client.subscribe(`/sub/owner/${storeId}`, (message) => {
+      // Owner 알림 구독 (BE 경로: /sub/owner)
+      client.subscribe(`/sub/owner`, (message) => {
         try {
           const notification = JSON.parse(message.body);
           console.log('[WebSocket] Owner 알림 수신:', notification);

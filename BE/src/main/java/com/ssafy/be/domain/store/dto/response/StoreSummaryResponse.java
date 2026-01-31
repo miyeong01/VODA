@@ -14,9 +14,6 @@ public class StoreSummaryResponse {
   private String location;
   private Integer cameraCount;
 
-  @com.fasterxml.jackson.annotation.JsonProperty("session_id")
-  private String sessionId;
-
   public static StoreSummaryResponse of(Store store, Integer cameraCount) {
     return StoreSummaryResponse.builder()
         .storeId(store.getStoreId())
@@ -24,7 +21,6 @@ public class StoreSummaryResponse {
         .name(store.getName())
         .location(store.getLocation())
         .cameraCount(cameraCount)
-        .sessionId(store.getSessionId())
         .build();
   }
 }

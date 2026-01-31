@@ -66,6 +66,7 @@ services:
         VITE_WS_URL: ${VITE_WS_URL:-/ws}
         VITE_STORE_ID: ${VITE_STORE_ID:-1}
         VITE_KIOSK_ID: ${VITE_KIOSK_ID:-KIOSK_001}
+        VITE_KIOSK_SERIAL: ${VITE_KIOSK_SERIAL:-voda_E105}
     container_name: voda-fe-kiosk
     ports:
       - "3000:80"  # localhost:3000 접속 시 -> 키오스크
