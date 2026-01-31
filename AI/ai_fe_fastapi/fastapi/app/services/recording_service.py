@@ -28,9 +28,9 @@ class FullSessionRecorder:
         self.video_path = ""
         self.video_id = None  # 백엔드에서 받은 videoId
         self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
-        self.fps = 30.0       # [추가] FPS 저장
+        self.fps = 10.0       # [추가] FPS 저장
 
-    def start_recording(self, width, height, fps=30.0, video_id=None, request_video_id=True):
+    def start_recording(self, width, height, fps=10.0, video_id=None, request_video_id=True):
         """
         녹화 시작
         
@@ -159,7 +159,7 @@ class RealTimeClipRecorder:
     """
     [Fast Track] 항상 최근 N초를 메모리에 기억하다가, 이벤트 발생 시 즉시 파일로 저장합니다.
     """
-    def __init__(self, buffer_seconds=10, fps=30, save_root="temp_clips"):
+    def __init__(self, buffer_seconds=10, fps=10, save_root="temp_clips"):
         self.maxlen = buffer_seconds * fps
         self.buffer = deque(maxlen=self.maxlen)
         self.fps = fps
