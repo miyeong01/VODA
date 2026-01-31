@@ -24,21 +24,43 @@ INSERT INTO users (user_id, email, password, name, phone_number, service_agree, 
 -- ==========================================
 -- 2. Stores (점포 2개)
 -- ==========================================
-INSERT INTO stores (store_id, user_id, name, location, greeting_msg, greeting_voice_url, suspicious_msg, suspicious_voice_url, long_term_stay_msg, long_term_stay_voice_url, enable_realtime_alarm, enable_customer_call, session_id, is_deleted, created_at, updated_at) VALUES
+INSERT INTO stores (
+    store_id, user_id, name, location,
+    greeting_msg, greeting_voice_url,
+    suspicious_msg, suspicious_voice_url,
+    long_term_stay_msg, long_term_stay_voice_url,
+    enable_realtime_alarm, enable_customer_call,
+    session_id,  -- UUID 자동 생성
+    is_deleted, created_at, updated_at
+) VALUES
 
--- 1호점: 부산 (Main Demo)
+-- 팀원 1: Store 1 (부산)
 (1, 1, 'SSAFY 과자점 부산점', '부산광역시 강서구 녹산산업중로',
  '어서오세요! 맛있는 간식이 가득한 싸피 과자점입니다.', 'https://voice.ssafy.io/welcome_busan.mp3',
  '고객님, 계산하지 않은 상품이 감지되었습니다.', 'https://voice.ssafy.io/theft_warning.mp3',
  '장시간 체류 중이십니다. 도움이 필요하신가요?', 'https://voice.ssafy.io/longterm.mp3',
- true, true, 'store_1', false, NOW(), NOW()),
+ true, true, 
+ gen_random_uuid()::text,  -- UUID 자동 생성
+ false, NOW(), NOW()),
 
--- 2호점: 서울 역삼 (Backup)
+-- 팀원 2: Store 2 (서울 역삼)
 (2, 1, '냠냠 무인과자 서울 역삼점', '서울특별시 강남구 테헤란로 212',
  '반갑습니다! 24시간 냠냠 무인과자점입니다.', 'https://voice.ssafy.io/welcome_seoul.mp3',
  '가방에 넣으신 상품 확인 부탁드립니다.', 'https://voice.ssafy.io/theft_warning_stern.mp3',
  '매장 이용 시간이 길어지고 있습니다.', 'https://voice.ssafy.io/longterm_seoul.mp3',
- true, false, 'store_2', false, NOW(), NOW());
+ true, false,
+ gen_random_uuid()::text,  -- UUID 자동 생성
+ false, NOW(), NOW()),
+
+-- 팀원 3: Store 3 (광주)
+(3, 1, 'VODA 간식마트 광주점', '광주광역시 북구 첨단과기로',
+ '환영합니다! VODA 간식마트입니다.', 'https://voice.ssafy.io/welcome_gwangju.mp3',
+ '계산하지 않은 상품이 있는지 확인해주세요.', 'https://voice.ssafy.io/theft_warning_gwangju.mp3',
+ '오래 머물고 계시네요. 필요하신 건 없으신가요?', 'https://voice.ssafy.io/longterm_gwangju.mp3',
+ true, true,
+ gen_random_uuid()::text,  -- UUID 자동 생성
+ false, NOW(), NOW());
+
 
 -- ==========================================
 -- 3. Cameras (점포당 2대씩 필수: KIOSK, MAIN_HALL)
@@ -50,7 +72,12 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 
 -- [2호점 서울]
 (3, 2, '역삼점 결제 포스 CAM', 'KIOSK', false, NOW(), NOW()),
-(4, 2, '역삼점 홀 전체 CAM', 'MAIN_HALL', false, NOW(), NOW());
+(4, 2, '역삼점 홀 전체 CAM', 'MAIN_HALL', false, NOW(), NOW()),
+
+-- [3호점 광주]
+(5, 3, '광주점 키오스크 CAM', 'KIOSK', false, NOW(), NOW()),
+(6, 3, '광주점 매장 전체 CAM', 'MAIN_HALL', false, NOW(), NOW());
+
 
 -- ==========================================
 -- 4. Kiosks (키오스크 매핑)
@@ -65,7 +92,10 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 -- * (실제로는 Kiosk 엔티티 구현 단계에서 생성했을 것임)
 
 INSERT INTO kiosks (kiosk_id, store_id, serial_number, is_deleted, created_at, updated_at) VALUES
-(1, 1, 'voda_E105', false, NOW(), NOW());
+(1, 1, 'voda_E105_1', false, NOW(), NOW()),
+(2, 2, 'voda_E105_2', false, NOW(), NOW()),
+(3, 3, 'voda_E105_3', false, NOW(), NOW());
+
 
 
 -- ==========================================
