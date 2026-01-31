@@ -38,16 +38,41 @@ const AiViewerPage = () => {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('sessionId') || '';
     const tok = params.get('token') || '';
-    const role = params.get('cameraRole') || params.get('cameras') || 'MAIN_HALL';
+    const role = params.get('cameraRole') || params.get('cameras');
 
     setSessionId(sid);
     setToken(tok);
-    setCameraRole(role);
+
+    // cameraRole이 명시적으로 없으면 경고
+    if (!role) {
+      const defaultRole = 'MAIN_HALL';
+      setCameraRole(defaultRole);
+      addLog(`⚠️ WARNING: cameraRole 파라미터가 URL에 없습니다!`, 'error');
+      addLog(`기본값 "${defaultRole}"으로 설정되었습니다.`, 'warn');
+      addLog(`올바른 URL 형식: ?sessionId=xxx&cameraRole=MAIN_HALL 또는 KIOSK`, 'warn');
+
+      // 사용자에게 알림 표시
+      if (window.confirm(
+        `⚠️ 카메라 역할(cameraRole)이 URL에 지정되지 않았습니다.\n\n` +
+        `기본값 "${defaultRole}"으로 설정됩니다.\n\n` +
+        `올바른 URL 형식:\n` +
+        `?sessionId=xxx&cameraRole=MAIN_HALL\n` +
+        `?sessionId=xxx&cameraRole=KIOSK\n\n` +
+        `계속하시겠습니까?`
+      )) {
+        addLog(`사용자가 기본값으로 계속 진행을 선택했습니다.`);
+      } else {
+        addLog(`사용자가 진행을 취소했습니다. 페이지를 새로고침하세요.`, 'error');
+        return;
+      }
+    } else {
+      setCameraRole(role);
+    }
 
     addLog(`=== AI Viewer 초기화 ===`);
     addLog(`sessionId: ${sid}`);
     addLog(`token: ${tok ? tok.substring(0, 50) + '...' : 'EMPTY!'}`);
-    addLog(`cameraRole: ${role}`);
+    addLog(`cameraRole: ${role || 'MAIN_HALL (기본값)'}`);
 
     if (!tok) {
       addLog('ERROR: 토큰이 없습니다! URL을 확인하세요.', 'error');

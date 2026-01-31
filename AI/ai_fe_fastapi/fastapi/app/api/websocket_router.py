@@ -11,6 +11,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.core.utils import base64_to_cv2
 from app.services.session_manager import session_manager
 from app.services.inference_pipline import run_ai_pipeline, initialize_ai_model
+from app.services.product_pipeline import run_product_pipeline
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -126,8 +127,6 @@ async def websocket_frame_endpoint(websocket: WebSocket):
 
                 elif camera_role == "KIOSK":
                     # 상품 인식 파이프라인
-                    from app.services.product_pipeline import run_product_pipeline
-                    
                     product_result = await loop.run_in_executor(
                         None, run_product_pipeline, image, current_state
                     )
@@ -167,7 +166,9 @@ async def websocket_frame_endpoint(websocket: WebSocket):
     finally:
         # 모든 카메라 세션 제거
         session_manager.remove_session(client_id)
-        logger.info(f"[WebSocket] 모든 세션 정리 완료: client_id={client_id}, cameras={list(camera_sessions.keys())}")
+        # camera_sessions 딕셔너리 정리 (메모리 누수 방지)
+        camera_sessions.clear()
+        logger.info(f"[WebSocket] 모든 세션 정리 완료: client_id={client_id}")
 
 
 @router.websocket("/ws/status")
