@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import './StoreCard.css';
 
-<<<<<<< HEAD
-function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
+function StoreCard({ name, address, cameraCount, sessionId, onDelete, isSelected }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -15,9 +14,6 @@ function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
     }
   };
 
-=======
-function StoreCard({ name, address, cameraCount, sessionId, onDelete, isSelected }) {
->>>>>>> develop
   return (
     <div className="store-card-wrapper">
       <div className={`store-card ${isSelected ? 'store-card--selected' : ''}`}>

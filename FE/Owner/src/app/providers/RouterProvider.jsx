@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
-import { useCurrentStore } from '@/features/store';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
 import { CallControls } from '@/widgets/call-controls';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
@@ -11,14 +10,8 @@ import { useBidirectionalStore } from '@/features/voice-call';
 import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
-<<<<<<< HEAD
-function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
-  const { currentStore } = useCurrentStore();
-  useWebSocket(currentStore?.storeId, onCallRequest, onCallStatus);
-=======
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus, onNotification }) {
   useWebSocket(onCallRequest, onCallStatus, onNotification);
->>>>>>> develop
   return null;
 }
 
@@ -130,15 +123,7 @@ function RouterContent() {
     }
   }, [callRequest]);
 
-  // 토큰 검증 중일 때 로딩 표시
-  if (isValidating) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <span>로딩 중...</span>
-      </div>
-    );
-  }
-
+  // 알림 핸들러
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
     // TODO: 토스트 메시지나 알림 센터 업데이트 로직 추가
@@ -153,6 +138,15 @@ function RouterContent() {
       console.warn('결제 불일치 알림:', notification.message);
     }
   }, []);
+
+  // 토큰 검증 중일 때 로딩 표시
+  if (isValidating) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <span>로딩 중...</span>
+      </div>
+    );
+  }
 
   return (
     <>
