@@ -126,7 +126,8 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     }
 
                 # 상품인식은 실시간으로 처리하지 않기 때문에 주석처리
-                # elif camera_role == "KIOSK":
+                elif camera_role == "KIOSK":
+                    continue
                 #     # 상품 인식 파이프라인
                 #     product_result = await loop.run_in_executor(
                 #         None, run_product_pipeline, image, current_state
