@@ -332,6 +332,7 @@ public class EventService {
         notificationService.sendToOwner(event.getStore().getStoreId(), notification);
         log.info("절도 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
     }
+  }
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {

@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.event.repository;
 
 import com.ssafy.be.domain.event.entity.Event;
+import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.global.common.enums.EventType;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
