@@ -50,6 +50,9 @@ class SessionAIState:
             "MAIN_HALL": None,  # FullSessionRecorder 인스턴스
             "KIOSK": None       # FullSessionRecorder 인스턴스
         }
+        
+        # 4. KIOSK 상품 분석용 최신 프레임 (단일 프레임만 유지)
+        self.latest_kiosk_frame = None  # OpenCV 이미지 (BGR)
 
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
@@ -72,10 +75,15 @@ class SessionManager:
         from app.services.browser_service import get_current_session_id
         
         session_id = get_current_session_id()
+        
         state = SessionAIState(session_id=session_id)
         state.camera_role = camera_role  # 카메라 역할 설정
         self._active_sessions[session_key] = state
         self._session_id_map[session_id] = client_id  # sessionId 매핑 저장
+        
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"[SessionManager] 새 세션 생성: camera={camera_role}, sessionId={session_id[:8]}...")
         return state
 
     def remove_session(self, client_id: int, camera_role: str = None):
@@ -100,7 +108,11 @@ class SessionManager:
         """sessionId로 상태 조회 (HTTP 요청용)"""
         client_id = self._session_id_map.get(session_id)
         if client_id is not None:
-            return self._active_sessions.get(client_id)
+            # _active_sessions의 키는 "{client_id}_{camera_role}" 형식이므로
+            # client_id로 시작하는 모든 키를 검색
+            for session_key, state in self._active_sessions.items():
+                if session_key.startswith(f"{client_id}_"):
+                    return state
         return None
     
     def update_session_id(self, client_id: int, old_session_id: str, new_session_id: str):
