@@ -4,12 +4,15 @@ import { useCallRequestStore } from '@/features/voice-call-request';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import { requestCall, endCall } from '@/features/voice-call-request/api/callRequest';
+import { useKioskStore } from '@/features/store';
 import styles from './CallButton.module.css';
 
 export function CallButton({ disabled = false }) {
   const navigate = useNavigate();
   const { requestStatus, startRequest, acceptRequest, rejectRequest, timeoutRequest, resetRequest } = useCallRequestStore();
   const { connect, disconnect } = useBidirectionalCall();
+  const { storeId } = useKioskStore();
+  const effectiveStoreId = storeId || 1; // 기본값 1
   const [callId, setCallId] = useState(null);
   const [sessionId, setSessionId] = useState(null);
 
@@ -64,7 +67,7 @@ export function CallButton({ disabled = false }) {
   };
 
   // WebSocket 연결
-  useKioskWebSocket(handleCallAccepted, handleCallRejected, handleCallEnded, handleNotification);
+  useKioskWebSocket(effectiveStoreId, handleCallAccepted, handleCallRejected, handleCallEnded);
 
   // 통화 수락됨 -> 양방향 연결
   useEffect(() => {
@@ -98,11 +101,10 @@ export function CallButton({ disabled = false }) {
       startRequest();
 
       // 서버로 통화 요청 전송
-      const storeId = import.meta.env.VITE_STORE_ID || '1';
       const kioskId = import.meta.env.VITE_KIOSK_ID || 'KIOSK_001';
 
       const response = await requestCall({
-        storeId: parseInt(storeId),
+        storeId: effectiveStoreId,
         kioskId,
         reason: '고객 지원 요청',
       });

@@ -6,19 +6,21 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 
-# [핵심 수정] docker-compose에서 --build-arg로 넘겨준 값을 받습니다.
+# 젠킨스에서 넘겨준 ARG 선언
 ARG VITE_API_TARGET
 ARG VITE_API_URL
 ARG VITE_WS_URL
 ARG VITE_STORE_ID
 ARG VITE_KIOSK_ID
+ARG VITE_KIOSK_SERIAL
 
-# [핵심 수정] 받은 값을 환경변수로 설정해야 'npm run build' 때 Vite가 읽을 수 있습니다.
+# Vite 빌드 시점에 환경변수로 인식시키기 위해 ENV로 전환
 ENV VITE_API_TARGET=$VITE_API_TARGET
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_WS_URL=$VITE_WS_URL
 ENV VITE_STORE_ID=$VITE_STORE_ID
 ENV VITE_KIOSK_ID=$VITE_KIOSK_ID
+ENV VITE_KIOSK_SERIAL=$VITE_KIOSK_SERIAL
 
 COPY . .
 RUN CI=false npm run build
@@ -28,7 +30,6 @@ RUN CI=false npm run build
 # ==========================================
 FROM nginx:stable-alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
-# (주의) 프로젝트 내에 default.conf 파일이 있어야 합니다.
 COPY ./default.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

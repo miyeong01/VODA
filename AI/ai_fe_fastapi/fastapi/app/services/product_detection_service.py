@@ -27,15 +27,20 @@ class ProductDetectionService:
     - 상품별 개수 카운팅
     """
     
-    def __init__(self, model_path: str, class_info_yaml: str = None, confidence_threshold: float = 0.5, device: str = 'cuda:0'):
+    def __init__(self, model_path: str, class_info_yaml: str = None, confidence_threshold: float = 0.5, device: str = None):
         """
         Args:
             model_path: 파인튜닝된 YOLO 모델 경로 (.pt 파일)
             class_info_yaml: 클래스 매핑 YAML 파일 경로 (선택 사항)
             confidence_threshold: 탐지 신뢰도 임계값 (기본값: 0.5)
-            device: 디바이스 설정 (cuda:0 또는 cpu)
+            device: 디바이스 설정 (None이면 자동 감지, 'cuda:0' 또는 'cpu')
         """
-        logger.info(f"🔄 [Product Detection] 초기화... (Device: {device})")
+        # Auto-detect device if not specified
+        import torch
+        if device is None:
+            device = 'cuda:0' if torch.cuda.is_available() else 'cpu'
+        
+        logger.info(f"🔧 [Product Detection] 초기화... (Device: {device})")
         
         try:
             # YOLO 모델 로드
@@ -193,12 +198,12 @@ def initialize_product_detection_model():
             GLOBAL_PRODUCT_SERVICE = None
             return
         
-        # 서비스 인스턴스 생성
+        # 서비스 인스턴스 생성 (device는 자동 감지됨)
         GLOBAL_PRODUCT_SERVICE = ProductDetectionService(
             model_path=model_path,
             class_info_yaml=class_info_yaml,
-            confidence_threshold=settings.PRODUCT_DETECTION_CONFIDENCE,
-            device='cuda:0'  # GPU 사용 (CPU 사용 시 'cpu'로 변경)
+            confidence_threshold=settings.PRODUCT_DETECTION_CONFIDENCE
+            # device 파라미터 제거: __init__에서 자동 감지
         )
         
         logger.info("✅ [Product Detection] 서비스 초기화 완료")

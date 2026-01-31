@@ -123,15 +123,7 @@ function RouterContent() {
     }
   }, [callRequest]);
 
-  // 토큰 검증 중일 때 로딩 표시
-  if (isValidating) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <span>로딩 중...</span>
-      </div>
-    );
-  }
-
+  // 알림 핸들러 (조건부 리턴 전에 정의해야 함)
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
     // TODO: 토스트 메시지나 알림 센터 업데이트 로직 추가
@@ -146,6 +138,15 @@ function RouterContent() {
       console.warn('결제 불일치 알림:', notification.message);
     }
   }, []);
+
+  // 토큰 검증 중일 때 로딩 표시
+  if (isValidating) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <span>로딩 중...</span>
+      </div>
+    );
+  }
 
   return (
     <>
