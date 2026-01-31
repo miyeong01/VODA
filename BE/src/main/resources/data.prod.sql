@@ -16,7 +16,7 @@ TRUNCATE TABLE
     CASCADE;
 
 -- ==========================================
--- 1. Users (점주)
+-- 1. Users
 -- ==========================================
 INSERT INTO users (user_id, email, password, name, phone_number, service_agree, personal_info_agree, is_deleted, created_at, updated_at) VALUES
     (1, 'test@ssafy.com', '$2a$10$aiGrmsAaqWU6QVv2HZDYEem43QeURJ/Dp7EUJteVqhfMkRHD0/b8K', '김싸피', '010-1234-5678', true, true, false, NOW(), NOW());
