@@ -7,12 +7,9 @@ import SockJS from 'sockjs-client';
  * @param {number|string} storeId - 구독할 점포 ID
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
+ * @param {Function} onNotification - 알림 콜백 (THEFT, MISMATCH 등)
  */
-<<<<<<< HEAD
-export const useWebSocket = (storeId, onCallRequest, onCallStatus) => {
-=======
-export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
->>>>>>> develop
+export const useWebSocket = (storeId, onCallRequest, onCallStatus, onNotification) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
@@ -105,11 +102,7 @@ export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
         clientRef.current.deactivate();
       }
     };
-<<<<<<< HEAD
-  }, [storeId, onCallRequest, onCallStatus]);
-=======
-  }, [onCallRequest, onCallStatus, onNotification]);
->>>>>>> develop
+  }, [storeId, onCallRequest, onCallStatus, onNotification]);
 
   return {
     client: clientRef.current,

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import './StoreCard.css';
 
-<<<<<<< HEAD
 function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
   const [copied, setCopied] = useState(false);
 
@@ -15,22 +14,15 @@ function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
     }
   };
 
-=======
-function StoreCard({ name, address, cameraCount, sessionId, onDelete, isSelected }) {
->>>>>>> develop
   return (
     <div className="store-card-wrapper">
-      <div className={`store-card ${isSelected ? 'store-card--selected' : ''}`}>
+      <div className="store-card">
         <div className="store-card-info">
           <span className="store-card-name">
             {name}
-            {isSelected ? (
-              <span className="store-card-badge">현재 선택</span>
-            ) : (
-              <button className="store-card-delete" onClick={onDelete}>
-                ×
-              </button>
-            )}
+            <button className="store-card-delete" onClick={onDelete}>
+              ×
+            </button>
           </span>
           <span className="store-card-address">{address}</span>
           <span className="store-card-camera">카메라 {cameraCount}대</span>
