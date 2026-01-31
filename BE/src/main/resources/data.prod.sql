@@ -143,6 +143,9 @@ INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, i
 (9, 'https://voda-s3.ssafy.io/videos/busan_009.mp4', 600, NOW() - interval '9 hour', 1, false, NOW(), NOW()),
 (10, 'https://voda-s3.ssafy.io/videos/busan_010.mp4', 600, NOW() - interval '10 hour', 2, false, NOW(), NOW());
 
+-- ⚠️ 시퀀스 리셋 (video_id를 명시적으로 지정했으므로 시퀀스를 11로 설정)
+SELECT setval('videos_video_id_seq', 11, false);
+
 -- ==========================================
 -- 8. Events (샘플 10개)
 -- ==========================================
