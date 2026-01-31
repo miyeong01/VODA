@@ -31,7 +31,7 @@ public class KioskController {
 
   /**
    * 상품 분석 시작
-   * - 고객이 "예" 버튼 클릭 시 호출
+   * - 고객이 '예' 버튼 클릭 시 호출
    * - AI로 상품 사진 촬영 및 분석 시작
    */
   @PostMapping("/analysis/start")
