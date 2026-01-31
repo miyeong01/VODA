@@ -20,6 +20,8 @@ function AuthenticatedWebSocket({ onCallRequest, onCallStatus, onNotification })
 
 // 실제 로직을 담당할 내부 컴포넌트 분리
 function RouterContent() {
+  const navigate = useNavigate();
+
   // 토큰 유효성 검증 (앱 시작 시 1회)
   const { isValidating } = useTokenValidator();
 
@@ -152,13 +154,11 @@ function RouterContent() {
   // 알림 모달 - 확인하기 클릭
   const handleAlertConfirm = useCallback(() => {
     if (alertNotification?.eventId) {
-      // TODO: 이벤트 상세 페이지로 이동
-      console.log('[RouterProvider] 이벤트 상세로 이동:', alertNotification.eventId);
-      // navigate(`/events/${alertNotification.eventId}`);
+      navigate(`/video-viewer/${alertNotification.eventId}`);
     }
     setIsAlertModalOpen(false);
     setAlertNotification(null);
-  }, [alertNotification]);
+  }, [alertNotification, navigate]);
 
   // 알림 모달 - 나중에 클릭
   const handleAlertLater = useCallback(() => {
@@ -216,8 +216,9 @@ function RouterContent() {
           <CallControls
             eventId={eventId}
             onVideoClick={() => {
-              console.log('[RouterProvider] 비디오 보기:', eventId);
-              // TODO: 비디오 뷰어 페이지로 이동
+              if (eventId) {
+                navigate(`/video-viewer/${eventId}`);
+              }
             }}
           />
         </div>
