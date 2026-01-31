@@ -123,7 +123,7 @@ function RouterContent() {
     }
   }, [callRequest]);
 
-  // 알림 핸들러
+  // 알림 핸들러 (조건부 리턴 전에 정의해야 함)
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
     // TODO: 토스트 메시지나 알림 센터 업데이트 로직 추가
