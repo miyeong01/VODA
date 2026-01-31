@@ -49,22 +49,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         return {"status": "Error", "message": "AI Model not loaded"}
 
     # ---------------------------------------------------------
-    # [Step] 실시간 FPS 측정 (배속 문제 해결)
+    # [FIX] 프레임 입력 속도에 맞춰 FPS 설정 (배속 문제 해결)
     # ---------------------------------------------------------
-    current_time = time.time()
-    if state.last_frame_time is not None:
-        frame_interval = current_time - state.last_frame_time
-        if frame_interval > 0:
-            instant_fps = 1.0 / frame_interval
-            state.fps_samples.append(instant_fps)
-    
-    state.last_frame_time = current_time
-    
-    # 평균 FPS 계산 (최근 30개 샘플 기준)
-    if len(state.fps_samples) > 0:
-        measured_fps = sum(state.fps_samples) / len(state.fps_samples)
-    else:
-        measured_fps = 30.0  # 기본값 (첫 프레임)
+    # WebSocket으로 들어오는 프레임이 10fps이므로 고정값 사용
+    measured_fps = 10.0
 
     # 프레임 정보 추출
     h, w = image.shape[:2]

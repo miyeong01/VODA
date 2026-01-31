@@ -1,8 +1,11 @@
 import { useState, useCallback } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
+import { useCurrentStore } from '@/features/store';
 import CallRequestModal from '@/widgets/call-request-modal/CallRequestModal';
+import AlertDetectionModal from '@/widgets/alert-detection-modal/AlertDetectionModal';
 import { CallControls } from '@/widgets/call-controls';
 import { useWebSocket } from '@/features/voice-call/api/useWebSocket';
 import { useBidirectionalCall } from '@/features/voice-call/hooks/useBidirectionalCall';
@@ -11,12 +14,17 @@ import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus, onNotification }) {
-  useWebSocket(onCallRequest, onCallStatus, onNotification);
+  const { currentStore } = useCurrentStore();
+  useWebSocket(currentStore?.storeId, onCallRequest, onCallStatus, onNotification);
   return null;
 }
 
 // 실제 로직을 담당할 내부 컴포넌트 분리
 function RouterContent() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { currentStore } = useCurrentStore();
+
   // 토큰 유효성 검증 (앱 시작 시 1회)
   const { isValidating } = useTokenValidator();
 
@@ -26,6 +34,10 @@ function RouterContent() {
   // 통화 요청 모달 상태
   const [callRequest, setCallRequest] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // 알림 모달 상태 (THEFT, MISMATCH)
+  const [alertNotification, setAlertNotification] = useState(null);
+  const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
 
   // 양방향 통화 상태
   const isInCall = useBidirectionalStore((state) => state.isInCall);
@@ -126,17 +138,33 @@ function RouterContent() {
   // 알림 핸들러 (조건부 리턴 전에 정의해야 함)
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
-    // TODO: 토스트 메시지나 알림 센터 업데이트 로직 추가
-    // 예: showToast(`${notification.type}: ${notification.message}`);
 
-    // 임시: 브라우저 알림 (옵션) 또는 콘솔 강조
-    if (notification.type === 'THEFT') {
-      alert(`🚨 도난 감지!\n${notification.message}`);
-    } else if (notification.type === 'MISMATCH') {
-      // Mismatch는 결제 프로세스 중이라 모달보다는 토스트가 적절할 수 있음
-      // alert(`⚠️ 결제 불일치!\n${notification.message}`);
-      console.warn('결제 불일치 알림:', notification.message);
+    // 알림 목록 및 읽지 않은 개수 갱신
+    if (currentStore?.storeId) {
+      queryClient.invalidateQueries({ queryKey: ['alarmList', currentStore.storeId] });
+      queryClient.invalidateQueries({ queryKey: ['unreadCount', currentStore.storeId] });
     }
+
+    // THEFT 또는 MISMATCH 알림 시 모달 표시
+    if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
+      setAlertNotification(notification);
+      setIsAlertModalOpen(true);
+    }
+  }, [currentStore?.storeId, queryClient]);
+
+  // 알림 모달 - 확인하기 클릭
+  const handleAlertConfirm = useCallback(() => {
+    if (alertNotification?.eventId) {
+      navigate(`/video-viewer/${alertNotification.eventId}`);
+    }
+    setIsAlertModalOpen(false);
+    setAlertNotification(null);
+  }, [alertNotification, navigate]);
+
+  // 알림 모달 - 나중에 클릭
+  const handleAlertLater = useCallback(() => {
+    setIsAlertModalOpen(false);
+    setAlertNotification(null);
   }, []);
 
   // 토큰 검증 중일 때 로딩 표시
@@ -171,6 +199,17 @@ function RouterContent() {
         />
       )}
 
+      {/* 알림 모달 (THEFT, MISMATCH) */}
+      {isAuthenticated && (
+        <AlertDetectionModal
+          isOpen={isAlertModalOpen}
+          type={alertNotification?.type}
+          message={alertNotification?.message}
+          onConfirm={handleAlertConfirm}
+          onLater={handleAlertLater}
+        />
+      )}
+
       {/* 통화 컨트롤 (양방향 통화 중일 때만 표시) */}
       {isAuthenticated && isInCall && (
         <div style={{
@@ -187,8 +226,9 @@ function RouterContent() {
           <CallControls
             eventId={eventId}
             onVideoClick={() => {
-              console.log('[RouterProvider] 비디오 보기:', eventId);
-              // TODO: 비디오 뷰어 페이지로 이동
+              if (eventId) {
+                navigate(`/video-viewer/${eventId}`);
+              }
             }}
           />
         </div>

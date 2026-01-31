@@ -8,8 +8,9 @@ import SockJS from 'sockjs-client';
  * @param {Function} onCallAccepted - 통화 수락 콜백
  * @param {Function} onCallRejected - 통화 거절 콜백
  * @param {Function} onCallEnded - 통화 종료 콜백
+ * @param {Function} onNotification - 알림 콜백 (THEFT 등)
  */
-export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCallEnded) => {
+export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCallEnded, onNotification) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
         clientRef.current.deactivate();
       }
     };
-  }, [storeId, onCallAccepted, onCallRejected, onCallEnded]);
+  }, [storeId, onCallAccepted, onCallRejected, onCallEnded, onNotification]);
 
   return {
     client: clientRef.current,

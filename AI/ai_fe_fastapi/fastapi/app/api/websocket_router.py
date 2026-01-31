@@ -121,7 +121,6 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                         "personDetected": ai_result.get("person_detected", False)
                     }
 
-
                 elif camera_role == "KIOSK":
                     # 상품인식은 실시간으로 처리하지 않기 때문에 스킵
                     # 프레임은 frame_processor의 버퍼 시스템에서 자동 관리됨
