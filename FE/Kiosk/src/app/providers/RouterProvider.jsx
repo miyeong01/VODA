@@ -4,6 +4,7 @@ import { AppRoutes } from '@/app/routes';
 import { useAudioStream } from '@/features/audio-stream';
 import { usePublishStore } from '@/features/video-publish';
 import VoiceIndicator from '@/features/audio-stream/ui/VoiceIndicator';
+import { AlertOverlay } from '@/widgets/alert-overlay';
 
 export function RouterProvider() {
   const { connect, disconnect } = useAudioStream();
@@ -42,6 +43,7 @@ export function RouterProvider() {
     <BrowserRouter>
       <VoiceIndicator />
       <AppRoutes />
+      <AlertOverlay />
     </BrowserRouter>
   );
 }
