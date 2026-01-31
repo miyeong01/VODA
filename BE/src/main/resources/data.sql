@@ -31,7 +31,7 @@ INSERT INTO stores (store_id, user_id, name, location, greeting_msg, greeting_vo
  '어서오세요! 맛있는 간식이 가득한 싸피 과자점입니다.', 'https://voice.ssafy.io/welcome_busan.mp3',
  '고객님, 계산하지 않은 상품이 감지되었습니다.', 'https://voice.ssafy.io/theft_warning.mp3',
  '장시간 체류 중이십니다. 도움이 필요하신가요?', 'https://voice.ssafy.io/longterm.mp3',
- true, true, gen_random_uuid(), false, NOW(), NOW()),
+ true, true, 'c0403777-dc3f-47ff-9d59-63d1fef0616b', false, NOW(), NOW()),
 
 -- 2호점: 서울 역삼
 (2, 1, '냠냠 무인과자 서울 역삼점', '서울특별시 강남구 테헤란로 212',
