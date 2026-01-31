@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
-import { processPayment, confirmPayment, endPayment } from '@/features/payment';
+import { processPayment, endPayment } from '@/features/payment';
 import { searchItems } from '@/features/item-search/api/searchItems';
 import styles from './ProductScanPage.module.css';
 
@@ -161,14 +161,17 @@ export function ProductScanPage() {
   // 결제 진행 (불일치 무시하고 결제)
   const handleProceedPayment = async () => {
     // ========== [AI 연동 후] 아래 주석 해제 (시작) ==========
-    // try {
-    //   await confirmPayment(analysisSessionId);
-    //   await endPayment(analysisSessionId, true);
-    //   setShowMismatchModal(false);
-    //   navigate('/payment-complete');
-    // } catch (error) {
-    //   console.error('결제 확인 실패:', error);
-    // }
+    /*
+    try {
+      // confirmPayment API는 백엔드에서 제거됨 -> 로컬 상태나 endPayment만 호출
+      // 불일치(true) 상태로 종료 처리
+      await endPayment(analysisSessionId, true);
+      setShowMismatchModal(false);
+      navigate('/payment-complete');
+    } catch (error) {
+      console.error('결제 확인 실패:', error);
+    }
+    */
     // ========== [AI 연동 후] 주석 해제 (끝) ==========
 
     // ========== [AI 연동 후] 아래 임시 코드 삭제 (시작) ==========
