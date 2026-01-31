@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from typing import List
 
 from app.services.backend_api import notify_video_start
+from app.services.s3_service import upload_mismatch_session_and_notify
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/kiosk", tags=["kiosk"])
@@ -112,21 +113,16 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 # 결과를 Pydantic 모델로 변환
                 detected_items = [DetectedProduct(**item) for item in product_result.get("products", [])]
                 logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
-                    
-                    # Backend에 인식 결과 전송 (First Call)
-                    from app.services.backend_api import notify_mismatch_event
-                    items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
-                    await notify_mismatch_event(
-                        video_id=0, # videoId not strictly needed for mismatch start? Or maybe passed later? 
-                        # notify_mismatch_event signature: video_id, session_id, items. 
-                        # We don't have video_id yet? We do get it later in notify_video_start.
-                        # Wait, legacy signature requires videoId. Let's pass 0 or None if allowed.
-                        # Actually backend saves videoId in AnalysisSession. passing None might be safer if backend allows.
-                        # But backend API expects it.
-                        session_id=request.sessionId,
-                        items=items_payload
-                    )
-                    
+                
+                # Backend에 인식 결과 전송
+                from app.services.backend_api import notify_mismatch_event
+                items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
+                await notify_mismatch_event(
+                    video_id=0,
+                    session_id=request.sessionId,
+                    items=items_payload
+                )
+                
             except Exception as e:
                 logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
                 # 추론 실패 시 빈 리스트 반환
@@ -266,7 +262,6 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
         
         # Mismatch인 경우: 커스텀 업로드 및 알림 스레드 시작
         if request.hasMismatch and hall_info and kiosk_info:
-            from app.services.s3_service import upload_mismatch_session_and_notify
             import threading
             
             threading.Thread(
