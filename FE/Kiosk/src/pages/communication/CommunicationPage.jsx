@@ -2,11 +2,14 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
+import { useKioskStore } from '@/features/store';
 import styles from './CommunicationPage.module.css';
 
 export function CommunicationPage() {
   const navigate = useNavigate();
   const { disconnect } = useBidirectionalCall();
+  const { storeId } = useKioskStore();
+  const effectiveStoreId = storeId || 1;
   const [showToast, setShowToast] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
   const waveHeights = useMemo(
@@ -29,7 +32,7 @@ export function CommunicationPage() {
   };
 
   // WebSocket 연결 (통화 중에도 유지)
-  useKioskWebSocket(null, null, handleRemoteCallEnded, null);
+  useKioskWebSocket(effectiveStoreId, null, null, handleRemoteCallEnded);
 
   // 토스트 메시지 자동 숨김 (3초 후)
   useEffect(() => {
