@@ -27,8 +27,6 @@ public class OpenViduController {
      * 세션에 접속하고 토큰을 발급받습니다.
      *
      * @param sessionId 접속할 세션 ID
-     * @param params Request body containing "role" (KIOSK, MAIN_HALL, or UNKNOWN)
-     * @return ConnectionResponse (token)
      * @throws OpenViduJavaClientException OpenVidu 클라이언트 예외
      * @throws OpenViduHttpException OpenVidu HTTP 예외
      */

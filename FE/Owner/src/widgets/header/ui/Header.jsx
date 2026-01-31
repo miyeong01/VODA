@@ -13,8 +13,8 @@ function Header() {
       </Link>
 
       <div className="header-right">
-        <NotificationBell />
         <StoreSelector />
+        <NotificationBell />
       </div>
     </header>
   )
