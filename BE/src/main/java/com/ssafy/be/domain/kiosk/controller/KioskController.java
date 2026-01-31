@@ -51,7 +51,7 @@ public class KioskController {
 
   /**
    * 상품 검색
-   * - 키워드로 상품 검색 (Slice 기반 페이징)
+   * 키워드로 상품 검색 - Slice 기반 페이징
    */
   @GetMapping("/items/search")
   public ResponseEntity<ResTemplate<ProductSearchResponse>> searchProducts(
