@@ -63,6 +63,7 @@ public class EventService {
   private final AiDetectionRepository aiDetectionRepository;
   private final NotificationService notificationService;
   private final AlarmService alarmService;
+  private final com.ssafy.be.domain.alarm.repository.AlarmRepository alarmRepository; // Add AlarmRepository
   private final AnalysisSessionRepository analysisSessionRepository;
   private final VideoRepository videoRepository;
   private final ObjectMapper objectMapper;
@@ -314,7 +315,23 @@ public class EventService {
     }
 
     log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
-  }
+    
+    // [NEW] Owner에게 영상 종료 알림 전송 (WS)
+    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    if (alarm != null) {
+        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
+            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
+                alarm.getAlarmId(),
+                event.getEventId(),
+                event.getCategory().name(),
+                event.getAiMessage(),
+                alarm.getTime(),
+                request.getClipUrl(), 
+                null
+            );
+        notificationService.sendToOwner(event.getStore().getStoreId(), notification);
+        log.info("절도 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
+    }
 
   @Transactional
   public void updateMismatchEventEnd(AiMismatchEndRequest request) {
@@ -338,6 +355,23 @@ public class EventService {
 
     log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
         event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
+        
+    // Owner에게 영상 종료 알림 전송 (WS)
+    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    if (alarm != null) {
+        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
+            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
+                alarm.getAlarmId(),
+                event.getEventId(),
+                event.getCategory().name(),
+                event.getAiMessage(),
+                alarm.getTime(),
+                request.getHallClipUrl(),
+                request.getKioskClipUrl()
+            );
+        notificationService.sendToOwner(event.getStore().getStoreId(), notification);
+        log.info("불일치 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
+    }
   }
 
   private List<DetectionItemDto> parseAiDetectedItemsInService(String json) {

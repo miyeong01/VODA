@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     # Server
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+    
+    # Store ID (For Production Auto-Connect)
+    STORE_ID: int = 1
 
     # AI Viewer Frontend URL
     AI_VIEWER_URL: str = "http://localhost:3002/ai-viewer"

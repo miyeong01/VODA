@@ -139,7 +139,7 @@ export function ProductScanPage() {
     //     }
     //     setShowMismatchModal(true);
     //   } else {
-    //     await endPayment(analysisSessionId);
+    //     await endPayment(analysisSessionId, false);
     //     navigate('/payment-complete');
     //   }
     // } catch (error) {
@@ -163,7 +163,7 @@ export function ProductScanPage() {
     // ========== [AI 연동 후] 아래 주석 해제 (시작) ==========
     // try {
     //   await confirmPayment(analysisSessionId);
-    //   await endPayment(analysisSessionId);
+    //   await endPayment(analysisSessionId, true);
     //   setShowMismatchModal(false);
     //   navigate('/payment-complete');
     // } catch (error) {

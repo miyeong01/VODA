@@ -292,3 +292,49 @@ def send_mismatch_event_end(session_id: str, hall_clip_url: str, kiosk_clip_url:
     except Exception as e:
         print(f"❌ [API] 예상치 못한 오류: {e}")
         return False
+
+
+def get_session_id_by_store(store_id: int) -> Optional[str]:
+    """
+    백엔드에서 매장 ID로 현재 세션 ID 조회
+    """
+    settings = get_settings()
+    api_url = f"{settings.BACKEND_URL}/sessions"  # GET /sessions?storeId={storeId}
+    params = {"storeId": store_id}
+    
+    try:
+        response = httpx.get(api_url, params=params, timeout=5.0)
+        response.raise_for_status()
+        result = response.json()
+        
+        # ResTemplate 구조 파싱: { "data": { "sessionId": "..." }, ... }
+        if "data" in result and "sessionId" in result["data"]:
+            return result["data"]["sessionId"]
+        print(f"⚠️ [API] 세션 ID 없음: {result}")
+        return None
+    except Exception as e:
+        print(f"❌ [API] 세션 조회 실패: {e}")
+        return None
+
+
+def get_connection_token(session_id: str, role: str = "SUBSCRIBER") -> Optional[str]:
+    """
+    백엔드에서 세션 접속 토큰 발급 (POST /sessions/{sessionId}/connections)
+    """
+    settings = get_settings()
+    api_url = f"{settings.BACKEND_URL}/sessions/{session_id}/connections"
+    payload = {"role": role}
+    
+    try:
+        response = httpx.post(api_url, json=payload, timeout=5.0)
+        response.raise_for_status()
+        result = response.json()
+        
+        # ResTemplate 구조 파싱: { "data": { "token": "..." }, ... }
+        if "data" in result and "token" in result["data"]:
+            return result["data"]["token"]
+        print(f"⚠️ [API] 토큰 발급 실패: {result}")
+        return None
+    except Exception as e:
+        print(f"❌ [API] 토큰 요청 실패: {e}")
+        return None

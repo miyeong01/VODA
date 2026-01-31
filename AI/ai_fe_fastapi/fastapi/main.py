@@ -52,6 +52,39 @@ async def lifespan(app: FastAPI):
     logger.info("[System] S3 클라이언트 초기화 시도...")
     init_s3_client()
     
+    # [NEW] 운영 환경 자동 접속 로직
+    # Backend가 뜰 때까지 기다린 후 Session ID를 받아와서 접속
+    import asyncio
+    from app.services.backend_api import get_session_id_by_store
+    from app.services.browser_service import start_browser
+    
+    async def auto_connect():
+        retry_count = 0
+        while True:
+            try:
+                logger.info(f"[AutoConnect] Store ID {settings.STORE_ID} 세션 조회 시도... ({retry_count + 1})")
+                session_id = get_session_id_by_store(settings.STORE_ID)
+                
+                if session_id:
+                    logger.info(f"[AutoConnect] 세션 ID 발견: {session_id}. 브라우저 실행 시도...")
+                    result = await start_browser(session_id)
+                    if result["success"]:
+                        logger.info(f"[AutoConnect] {session_id} 접속 성공!")
+                        break
+                    else:
+                        logger.error(f"[AutoConnect] 브라우저 실행 실패: {result['message']}")
+                else:
+                    logger.warning(f"[AutoConnect] 세션 ID를 아직 찾을 수 없음.")
+            
+            except Exception as e:
+                logger.error(f"[AutoConnect] 접속 시도 중 오류: {e}")
+            
+            retry_count += 1
+            await asyncio.sleep(5)  # 5초 간격 재시도
+
+    # 백그라운드 태스크로 실행 (서버 시작을 막지 않음)
+    asyncio.create_task(auto_connect())
+    
     yield
 
     # 2. Shutdown

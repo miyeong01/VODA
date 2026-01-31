@@ -108,7 +108,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
                     detected_items = [DetectedProduct(**item) for item in raw_results]
                     logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
                     
-                    # [NEW] Backend에 인식 결과 전송 (First Call)
+                    # Backend에 인식 결과 전송 (First Call)
                     from app.services.backend_api import notify_mismatch_event
                     items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
                     await notify_mismatch_event(
