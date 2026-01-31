@@ -19,7 +19,7 @@ import {
   useGetStores,
   useSelectedStore,
 } from '@/features/store';
-import { CameraTab, CameraCard } from '@/shared/ui';
+import { CameraTab, CameraCard, ConfirmModal } from '@/shared/ui';
 import './SettingsPage.css';
 
 function SettingsPage() {
@@ -90,6 +90,10 @@ function SettingsPage() {
   };
   const {
     handleDeleteStore,
+    isDeleting,
+    isDeleteModalOpen,
+    handleConfirmDelete,
+    handleCloseDeleteModal,
     isStoreModalOpen,
     setIsStoreModalOpen,
     handleStoreRegistrationSuccess,
@@ -139,6 +143,7 @@ function SettingsPage() {
                             address={store.location}
                             cameraCount={store.cameraCount}
                             sessionId={store.sessionId}
+                            isSelected={store.storeId === selectedStoreId}
                             onDelete={() => handleDeleteStore(store.storeId)}
                           />
                         ))}
@@ -302,6 +307,18 @@ function SettingsPage() {
           isOpen={isStoreModalOpen}
           onClose={() => setIsStoreModalOpen(false)}
           onSuccess={handleStoreRegistrationSuccess}
+        />
+
+        {/* 점포 삭제 확인 모달 */}
+        <ConfirmModal
+          isOpen={isDeleteModalOpen}
+          onClose={handleCloseDeleteModal}
+          onConfirm={handleConfirmDelete}
+          title="점포 삭제"
+          message={<>정말 이 점포를 삭제하시겠습니까?<br />삭제된 점포는 복구할 수 없습니다.</>}
+          confirmText="삭제"
+          cancelText="취소"
+          isLoading={isDeleting}
         />
       </main>
     </div>

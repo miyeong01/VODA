@@ -11,9 +11,14 @@ import { useBidirectionalStore } from '@/features/voice-call';
 import { acceptCall, rejectCall } from '@/features/voice-call/api/callApi';
 
 // 인증된 사용자 전용 WebSocket 연결 컴포넌트
+<<<<<<< HEAD
 function AuthenticatedWebSocket({ onCallRequest, onCallStatus }) {
   const { currentStore } = useCurrentStore();
   useWebSocket(currentStore?.storeId, onCallRequest, onCallStatus);
+=======
+function AuthenticatedWebSocket({ onCallRequest, onCallStatus, onNotification }) {
+  useWebSocket(onCallRequest, onCallStatus, onNotification);
+>>>>>>> develop
   return null;
 }
 
@@ -134,6 +139,21 @@ function RouterContent() {
     );
   }
 
+  const handleNotification = useCallback((notification) => {
+    console.log('[RouterProvider] 🚨 알림 수신:', notification);
+    // TODO: 토스트 메시지나 알림 센터 업데이트 로직 추가
+    // 예: showToast(`${notification.type}: ${notification.message}`);
+
+    // 임시: 브라우저 알림 (옵션) 또는 콘솔 강조
+    if (notification.type === 'THEFT') {
+      alert(`🚨 도난 감지!\n${notification.message}`);
+    } else if (notification.type === 'MISMATCH') {
+      // Mismatch는 결제 프로세스 중이라 모달보다는 토스트가 적절할 수 있음
+      // alert(`⚠️ 결제 불일치!\n${notification.message}`);
+      console.warn('결제 불일치 알림:', notification.message);
+    }
+  }, []);
+
   return (
     <>
       {/* 인증된 사용자만 WebSocket 연결 */}
@@ -141,6 +161,7 @@ function RouterContent() {
         <AuthenticatedWebSocket
           onCallRequest={handleCallRequest}
           onCallStatus={handleCallStatus}
+          onNotification={handleNotification}
         />
       )}
 

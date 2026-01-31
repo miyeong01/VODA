@@ -71,7 +71,13 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
               }
               break;
             default:
-              console.log('[Kiosk WebSocket] 알 수 없는 알림 타입:', notification.type);
+              if (notification.type === 'THEFT') {
+                if (onNotification) {
+                  onNotification(notification);
+                }
+              } else {
+                console.log('[Kiosk WebSocket] 알 수 없는 알림 타입:', notification.type);
+              }
           }
         } catch (error) {
           console.error('[Kiosk WebSocket] 알림 파싱 실패:', error);

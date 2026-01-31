@@ -3,6 +3,7 @@ package com.ssafy.be.domain.kiosk.controller;
 import com.ssafy.be.domain.kiosk.dto.request.AnalysisStartRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
+import com.ssafy.be.domain.kiosk.dto.response.AnalysisStartResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentConfirmResponse;
 import com.ssafy.be.domain.kiosk.dto.response.PaymentResponse;
 import com.ssafy.be.domain.kiosk.dto.response.ProductSearchResponse;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,16 +35,17 @@ public class KioskController {
    * - AI로 상품 사진 촬영 및 분석 시작
    */
   @PostMapping("/analysis/start")
-  public ResponseEntity<ResTemplate<Void>> startAnalysis(
-      @RequestBody AnalysisStartRequest request
+  public ResponseEntity<ResTemplate<AnalysisStartResponse>> startAnalysis(
+      @RequestAttribute("storeId") Long storeId
   ) {
-    log.info("상품 분석 시작 요청: storeId={}", request.getStoreId());
+    log.info("상품 분석 시작 요청: storeId={}", storeId);
 
-    kioskService.startAnalysis(request.getStoreId());
+    AnalysisStartResponse response = kioskService.startAnalysis(storeId);
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
-        "상품 분석을 시작합니다"
+        "상품 분석을 시작합니다",
+        response
     ));
   }
 
@@ -93,22 +96,21 @@ public class KioskController {
   }
 
   /**
-   * 결제확인 - Event 테이블 저장 및 알림 전송
-   * - 고객이 "결제확인" 버튼 클릭 시 호출
-   * - owner 대시보드에 WS로 불일치 메시지 알림
+   * 결제 종료 - 영상 녹화 종료 요청
+   * - 결제 완료 후 호출
+   * - AI 서버로 녹화 중단 명령 전송
    */
-  @PostMapping("/payment/confirm")
-  public ResponseEntity<ResTemplate<PaymentConfirmResponse>> confirmPayment(
-      @RequestBody PaymentConfirmRequest request
+  @PostMapping("/payment/end")
+  public ResponseEntity<ResTemplate<Void>> completePayment(
+      @RequestBody com.ssafy.be.domain.kiosk.dto.request.PaymentEndRequest request
   ) {
-    log.info("결제확인 요청: analysisSessionId={}", request.getAnalysisSessionId());
+    log.info("결제 종료 요청: sessionId={}, hasMismatch={}", request.getSessionId(), request.getHasMismatch());
 
-    PaymentConfirmResponse response = kioskService.confirmPayment(request);
+    kioskService.completePayment(request.getSessionId(), request.getHasMismatch());
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
-        "결제가 완료되었습니다.",
-        response
+        "결제 종료 요청이 확인되었습니다."
     ));
   }
 }

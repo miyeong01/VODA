@@ -13,12 +13,23 @@ export const useStoreManagement = (refetchSettings) => {
     // 점포 등록 모달
     const [isStoreModalOpen, setIsStoreModalOpen] = useState(false);
 
-    // 점포 삭제 핸들러
+    // 점포 삭제 확인 모달
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [deleteTargetStoreId, setDeleteTargetStoreId] = useState(null);
+
+    // 점포 삭제 버튼 클릭 핸들러 (모달 열기)
     const handleDeleteStore = (storeId) => {
-        if (window.confirm('정말 삭제하시겠습니까?')) {
-            deleteStoreMutate(storeId, {
+        setDeleteTargetStoreId(storeId);
+        setIsDeleteModalOpen(true);
+    };
+
+    // 점포 삭제 확인 핸들러
+    const handleConfirmDelete = () => {
+        if (deleteTargetStoreId) {
+            deleteStoreMutate(deleteTargetStoreId, {
                 onSuccess: () => {
-                    alert('점포가 삭제되었습니다.');
+                    setIsDeleteModalOpen(false);
+                    setDeleteTargetStoreId(null);
                     refetchSettings();
                 },
                 onError: (error) => {
@@ -27,6 +38,12 @@ export const useStoreManagement = (refetchSettings) => {
                 },
             });
         }
+    };
+
+    // 삭제 모달 닫기 핸들러
+    const handleCloseDeleteModal = () => {
+        setIsDeleteModalOpen(false);
+        setDeleteTargetStoreId(null);
     };
 
     // 점포 등록 성공 핸들러
@@ -39,6 +56,10 @@ export const useStoreManagement = (refetchSettings) => {
         // 점포 삭제
         handleDeleteStore,
         isDeleting,
+        // 점포 삭제 확인 모달
+        isDeleteModalOpen,
+        handleConfirmDelete,
+        handleCloseDeleteModal,
         // 점포 등록 모달
         isStoreModalOpen,
         setIsStoreModalOpen,

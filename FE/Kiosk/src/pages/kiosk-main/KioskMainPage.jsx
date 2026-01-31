@@ -59,7 +59,7 @@ export function KioskMainPage() {
             className={styles.appealButton}
             onClick={() => setIsAppealModalOpen(true)}
           >
-            소명하기
+            오류 신고
           </button>
           <div className={styles.speechBubble}>
             <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>

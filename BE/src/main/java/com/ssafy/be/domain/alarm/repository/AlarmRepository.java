@@ -1,7 +1,9 @@
 package com.ssafy.be.domain.alarm.repository;
 
 import com.ssafy.be.domain.alarm.entity.Alarm;
+import com.ssafy.be.domain.event.entity.Event;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,4 +35,7 @@ public interface AlarmRepository extends JpaRepository<Alarm, Long> {
   @Query("UPDATE Alarm a SET a.isRead = true " +
       "WHERE a.store.storeId = :storeId AND a.isRead = false")
   int markAllAsReadByStoreId(@Param("storeId") Long storeId);
+
+  // 4. 이벤트로 알림 조회
+  Optional<Alarm> findByEvent(Event event);
 }

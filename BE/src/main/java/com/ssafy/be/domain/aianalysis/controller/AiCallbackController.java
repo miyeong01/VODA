@@ -100,7 +100,7 @@ public class AiCallbackController {
   public ResponseEntity<ResTemplate<Void>> endMismatchEvent(
       @RequestBody AiMismatchEndRequest request
   ) {
-    log.info("불일치 이벤트 종료 콜백 수신: analysisSessionId={}", request.getAnalysisSessionId());
+    log.info("불일치 이벤트 종료 콜백 수신: sessionId={}", request.getSessionId());
 
     eventService.updateMismatchEventEnd(request);
 

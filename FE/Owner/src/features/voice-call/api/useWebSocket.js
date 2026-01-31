@@ -8,7 +8,11 @@ import SockJS from 'sockjs-client';
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
  */
+<<<<<<< HEAD
 export const useWebSocket = (storeId, onCallRequest, onCallStatus) => {
+=======
+export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
+>>>>>>> develop
   const clientRef = useRef(null);
 
   useEffect(() => {
@@ -58,10 +62,14 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus) => {
               onCallRequest(notification);
             }
           } else if (notification.type === 'CALL_ACCEPTED' ||
-                     notification.type === 'CALL_REJECTED' ||
-                     notification.type === 'CALL_ENDED') {
+            notification.type === 'CALL_REJECTED' ||
+            notification.type === 'CALL_ENDED') {
             if (onCallStatus) {
               onCallStatus(notification);
+            }
+          } else if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
+            if (onNotification) {
+              onNotification(notification);
             }
           }
         } catch (error) {
@@ -97,7 +105,11 @@ export const useWebSocket = (storeId, onCallRequest, onCallStatus) => {
         clientRef.current.deactivate();
       }
     };
+<<<<<<< HEAD
   }, [storeId, onCallRequest, onCallStatus]);
+=======
+  }, [onCallRequest, onCallStatus, onNotification]);
+>>>>>>> develop
 
   return {
     client: clientRef.current,

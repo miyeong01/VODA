@@ -14,3 +14,15 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+// Request Interceptor: 모든 요청 헤더에 시리얼 번호 자동 주입
+api.interceptors.request.use((config) => {
+  const serialNumber = import.meta.env.VITE_KIOSK_SERIAL;
+
+  if (serialNumber) {
+    config.headers['X-Kiosk-Serial'] = serialNumber;
+  } else {
+    console.warn('⚠️ Kiosk Serial Number is missing in environment variables!');
+  }
+  return config;
+});

@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.event.repository;
 
 import com.ssafy.be.domain.event.entity.Event;
+import com.ssafy.be.domain.store.entity.Store;
 import com.ssafy.be.global.common.enums.EventType;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -67,4 +68,6 @@ public interface EventRepository extends JpaRepository<Event, Long> {
       @Param("startTime") LocalDateTime startTime,
       @Param("endTime") LocalDateTime endTime
   );
+  // 6. 가장 최근에 생성된 특정 유형의 이벤트 조회 (Mismatch 종료 처리용)
+  Optional<Event> findTopByStoreAndCategoryOrderByStartDateTimeDesc(Store store, EventType category);
 }

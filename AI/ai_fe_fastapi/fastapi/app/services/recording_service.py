@@ -30,37 +30,54 @@ class FullSessionRecorder:
         self.frame_count = 0  # [추가] 녹화된 총 프레임 수 추적
         self.fps = 30.0       # [추가] FPS 저장
 
-    def start_recording(self, width, height, fps=30.0, video_id=None):
+    def start_recording(self, width, height, fps=30.0, video_id=None, request_video_id=True):
+        """
+        녹화 시작
+        
+        Args:
+            width: 프레임 너비
+            height: 프레임 높이
+            fps: 초당 프레임 수
+            video_id: 외부에서 전달받은 videoId (선택)
+            request_video_id: Backend API로 videoId를 요청할지 여부 (기본값: True)
+        """
         if self.is_recording:
             return
         
         # 1. videoId 설정 (외부에서 전달받거나 API 호출)
-        if video_id:
-            # inference_pipeline에서 이미 받은 videoId 사용
-            self.video_id = video_id
-            print(f"✅ [Full] videoId 전달받음: {video_id}")
+        if request_video_id:
+            if video_id:
+                # inference_pipeline에서 이미 받은 videoId 사용
+                self.video_id = video_id
+                print(f"✅ [Full] videoId 전달받음: {video_id}")
+            else:
+                # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
+                print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
+                self.video_id = asyncio.run(notify_video_start(
+                    session_id=self.session_id,
+                    camera_role="MAIN_HALL"
+                ))
+            
+            if not self.video_id:
+                print(f"❌ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
+                print(f"⚠️ [Full] S3 업로드 및 Backend 알림은 생략됩니다.")
         else:
-            # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
-            print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
-            self.video_id = asyncio.run(notify_video_start(
-                session_id=self.session_id,
-                camera_role="MAIN_HALL"
-            ))
-        
-        if not self.video_id:
-            print(f"❌ [Full] videoId를 받지 못해 녹화를 시작할 수 없습니다.")
-            return  # videoId 없으면 녹화 시작 안 함!
+            # videoId 요청 비활성화 (키오스크 녹화 등)
+            self.video_id = video_id  # None일 수 있음
+            if not self.video_id:
+                print(f"ℹ️ [Full] videoId 없이 로컬 녹화만 수행합니다.")
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
-        # 코덱 설정 (H.264 - 웹 브라우저 호환)
-        # 'avc1' 또는 'H264' - 웹에서 재생 가능한 코덱
-        fourcc = cv2.VideoWriter_fourcc(*'avc1')
+        # 코덱 설정 (MPEG-4 - 호환성 우수)
+        # mp4v: 대부분의 시스템에서 지원, 웹 브라우저 호환
+        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
         self.writer = cv2.VideoWriter(self.video_path, fourcc, fps, (int(width), int(height)))
         
         self.is_recording = True
         self.start_time = time.time()
+        self.fps = fps  # FPS 저장
         
         # 시작 로그
         self.add_event("session_start", {"timestamp": self.start_time, "videoId": self.video_id})
@@ -92,7 +109,7 @@ class FullSessionRecorder:
         }
         self.event_logs.append(event_record)
 
-    def stop_recording(self):
+    def stop_recording(self, auto_upload=True):
         if not self.is_recording:
             return None, None
 
@@ -124,7 +141,7 @@ class FullSessionRecorder:
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
-        if self.video_id:
+        if auto_upload and self.video_id:
             # duration 계산 (초 → 밀리초)
             duration_ms = int((time.time() - self.start_time) * 1000)
             

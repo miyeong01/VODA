@@ -39,11 +39,11 @@ export function AppealModal({ isOpen, onClose }) {
           </button>
 
           <div className={styles.completeIcon}>✓</div>
-          <h2 className={styles.title}>소명이 완료되었습니다</h2>
+          <h2 className={styles.title}>전송이 완료되었습니다</h2>
           <p className={styles.completeMessage}>
-            남겨주신 설명과 당시 영상이 사장님께 안전하게 전달되었습니다.
+            전달해주신 내용은 영상과 함께 사장님이 직접 확인할 예정입니다.
             <br /><br />
-            사장님이 확인 후 오해를 풀 예정이니, 안심하고 이용을 계속하시거나 귀가하셔도 좋습니다.
+            지금 바로 안심하고 귀가하시거나 이용을 계속하셔도 좋습니다.
             <br /><br />
             감사합니다.
           </p>
@@ -65,12 +65,14 @@ export function AppealModal({ isOpen, onClose }) {
           </svg>
         </button>
 
-        <h2 className={styles.title}>상황 설명</h2>
+        <h2 className={styles.title}>이용에 불편을 드려 죄송합니다.</h2>
 
         <p className={styles.description}>
-          현재 시스템이 이용자님의 행동을 이상 징후로 감지했습니다.
+          매장 이용 중 오해가 발생했나요?
           <br /><br />
-          사장님과 연결이 되지 않아, 대신 상황 설명을 남겨주시면 녹화된 영상과 함께 사장님께 즉시 전달되어 오해를 풀 수 있습니다.
+          현재 사장님 부재로 연결이 어렵습니다.
+          <br /><br />
+          아래 내용을 작성해 주시면 사장님이 나중에 영상을 통해 확인하실 수 있습니다.
         </p>
 
         <label className={styles.checkboxLabel}>
@@ -87,7 +89,7 @@ export function AppealModal({ isOpen, onClose }) {
 
         <textarea
           className={styles.textarea}
-          placeholder="사장님이 영상을 확인하실 때 참고할 수 있도록 당시 상황을 적어주세요. (예: 물건을 고르다 잠시 내려놓았습니다 / 가방에서 개인 소지품을 꺼냈습니다)"
+          placeholder="예: 물건을 고르다 잠시 내려놓았습니다 / 가방에서 개인 소지품을 꺼냈습니다"
           value={explanation}
           onChange={(e) => setExplanation(e.target.value)}
           rows={4}

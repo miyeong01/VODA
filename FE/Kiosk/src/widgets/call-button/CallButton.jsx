@@ -54,6 +54,18 @@ export function CallButton({ disabled = false }) {
     }
   };
 
+  const handleNotification = (notification) => {
+    if (notification.type === 'THEFT' && notification.voiceUrl) {
+      console.log('[CallButton] 🚨 절도 감지! 음성 파일 재생:', notification.voiceUrl);
+      try {
+        const audio = new Audio(notification.voiceUrl);
+        audio.play().catch(e => console.error('음성 재생 실패:', e));
+      } catch (error) {
+        console.error('Audio 객체 생성 실패:', error);
+      }
+    }
+  };
+
   // WebSocket 연결
   useKioskWebSocket(effectiveStoreId, handleCallAccepted, handleCallRejected, handleCallEnded);
 

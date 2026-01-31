@@ -32,20 +32,25 @@
   font-weight: 600;
 }
 
-.record-card-type--theft {
+.record-card-label--theft {
   color: #DC2626;
 }
 
-.record-card-type--mismatch {
+.record-card-label--mismatch {
   color: #F59E0B;
 }
 
-.record-card-type--longstay {
+.record-card-label--longstay {
   color: #8B5CF6;
 }
 
-.record-card-type--normal {
+.record-card-label--normal {
   color: #111;
+}
+
+.record-card-separator {
+  display: inline-block;
+  width: 12px;
 }
 
 .record-card-duration {
