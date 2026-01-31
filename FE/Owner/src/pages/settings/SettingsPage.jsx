@@ -16,6 +16,7 @@ import {
 import {
   StoreRegistrationModal,
   useGetStoreSettings,
+  useGetStores,
   useSelectedStore,
 } from '@/features/store';
 import { CameraTab, CameraCard, ConfirmModal } from '@/shared/ui';
@@ -31,16 +32,15 @@ function SettingsPage() {
   // 선택된 점포 ID
   const { selectedStoreId } = useSelectedStore();
 
-  // 점포 설정 상세 조회 API (myStores도 함께 제공됨)
+  // 점포 설정 상세 조회 API
   const {
     data: storeSettingsData,
     isLoading: isSettingsLoading,
     refetch: refetchSettings,
   } = useGetStoreSettings(selectedStoreId);
 
-  // storeSettings에서 myStores 추출
-  const stores = storeSettingsData?.myStores || [];
-  const isStoresLoading = isSettingsLoading;
+  // 점포 목록 조회 API (sessionId 포함)
+  const { data: stores = [], isLoading: isStoresLoading, refetch: refetchStores } = useGetStores();
 
   // TTS 폴링 훅
   const { isTtsLoading, ttsUrls, startTtsPolling } = useTtsPolling(selectedStoreId);
@@ -84,6 +84,10 @@ function SettingsPage() {
   } = useCameraManagement(selectedStoreId);
 
   // 점포 관리 훅
+  const handleRefetch = () => {
+    refetchSettings();
+    refetchStores();
+  };
   const {
     handleDeleteStore,
     isDeleting,
@@ -93,7 +97,7 @@ function SettingsPage() {
     isStoreModalOpen,
     setIsStoreModalOpen,
     handleStoreRegistrationSuccess,
-  } = useStoreManagement(refetchSettings);
+  } = useStoreManagement(handleRefetch);
 
   const tabs = [
     { id: 'store', label: '일반' },

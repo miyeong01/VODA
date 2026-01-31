@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useVideoPublish, usePublishStore, getAvailableCameras } from '@/features/video-publish';
+import { useKioskStore } from '@/features/store';
 import styles from './DevPublisherPage.module.css';
 
 function CameraPanel({ cameraId, sessionId }) {
@@ -115,15 +116,37 @@ function DevPublisherPage() {
   const [sessionId, setSessionId] = useState('store_105');
   const { loadCameraNames } = usePublishStore();
 
+  // Kiosk 전역 설정
+  const { storeId, setStore } = useKioskStore();
+  const [inputStoreId, setInputStoreId] = useState(storeId?.toString() || '1');
+
   useEffect(() => {
     loadCameraNames();
   }, []);
+
+  const handleStoreIdChange = (e) => {
+    const value = e.target.value;
+    setInputStoreId(value);
+    const numValue = parseInt(value, 10);
+    if (!isNaN(numValue)) {
+      setStore({ storeId: numValue, sessionId: sessionId, name: `Store ${numValue}` });
+    }
+  };
 
   return (
     <div className={styles.page}>
       <h1>영상 송출 (개발자용)</h1>
 
       <div className={styles.sessionConfig}>
+        <label>
+          Store ID:
+          <input
+            type="number"
+            value={inputStoreId}
+            onChange={handleStoreIdChange}
+            style={{ width: '80px', marginRight: '20px' }}
+          />
+        </label>
         <label>
           세션 ID:
           <input

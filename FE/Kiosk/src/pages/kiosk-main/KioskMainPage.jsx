@@ -5,6 +5,7 @@ import KioskMain from '@/assets/KioskMain.png';
 import { PaymentStartModal } from '@/features/payment-start';
 import { AppealModal } from '@/features/appeal';
 import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
+import { useKioskStore } from '@/features/store';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
@@ -12,14 +13,18 @@ export function KioskMainPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAppealModalOpen, setIsAppealModalOpen] = useState(false);
 
+  // 점포 설정 가져오기 (없으면 기본값 1 사용)
+  const { storeId } = useKioskStore();
+  const effectiveStoreId = storeId || 1;
+
   const handleSelfCheckout = () => {
     setIsModalOpen(true);
   };
 
   const handleModalConfirm = async () => {
     try {
-      const response = await startAnalysis(1);
-      const { analysisSessionId } = response.data;
+      const response = await startAnalysis(effectiveStoreId);
+      const { analysisSessionId } = response;
       setIsModalOpen(false);
       navigate('/product-scan', { state: { analysisSessionId } });
     } catch (error) {

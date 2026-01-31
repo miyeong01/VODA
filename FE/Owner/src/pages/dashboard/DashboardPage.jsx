@@ -5,7 +5,7 @@ import { CameraTab, CameraCard } from '@/shared/ui';
 import { useCallStore, useBidirectionalStore } from '@/features/voice-call';
 import { useVideoStream } from '@/features/video-stream';
 import { useGetCameraList } from '@/features/camera';
-import { useSelectedStore } from '@/features/store';
+import { useCurrentStore } from '@/features/store';
 import './DashboardPage.css';
 
 function VideoElement({ streamManager }) {
@@ -31,12 +31,12 @@ function VideoElement({ streamManager }) {
 function DashboardPage() {
   const [activeTab, setActiveTab] = useState('all');
 
-  // 선택된 매장의 등록된 카메라 목록
-  const selectedStoreId = useSelectedStore((state) => state.selectedStoreId);
-  const { data: cameras = [] } = useGetCameraList(selectedStoreId);
+  // 선택된 매장 정보 (storeId, sessionId 포함)
+  const { currentStore } = useCurrentStore();
+  const { data: cameras = [] } = useGetCameraList(currentStore?.storeId);
 
-  // WebRTC 영상 스트리밍
-  const { subscribers, isConnected } = useVideoStream('store_105');
+  // WebRTC 영상 스트리밍 (동적 sessionId 사용)
+  const { subscribers, isConnected } = useVideoStream(currentStore?.sessionId);
 
   // 등록된 카메라와 스트림 매칭 함수
   const findMatchingStream = useCallback((camera) => {
