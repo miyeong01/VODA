@@ -74,7 +74,7 @@ public class KioskController {
    * 결제하기 - 불일치 여부 확인
    * - 고객이 "결제하기" 버튼 클릭 시 호출
    * - AI 인식 결과와 고객 입력 비교
-   * - Event 저장 X (결제확인에서 저장), AnalysisSession에만 저장
+   * - Event 저장 X 결제확인에서 저장, AnalysisSession에만 저장
    */
   @PostMapping("/payment")
   public ResponseEntity<ResTemplate<PaymentResponse>> processPayment(
