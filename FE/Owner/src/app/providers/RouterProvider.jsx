@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AppRoutes } from '../routes';
 import { useAuthStore, useTokenValidator } from '@/features/auth';
 import { useCurrentStore } from '@/features/store';
@@ -21,6 +22,8 @@ function AuthenticatedWebSocket({ onCallRequest, onCallStatus, onNotification })
 // 실제 로직을 담당할 내부 컴포넌트 분리
 function RouterContent() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { currentStore } = useCurrentStore();
 
   // 토큰 유효성 검증 (앱 시작 시 1회)
   const { isValidating } = useTokenValidator();
@@ -144,12 +147,18 @@ function RouterContent() {
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
 
+    // 알림 목록 및 읽지 않은 개수 갱신
+    if (currentStore?.storeId) {
+      queryClient.invalidateQueries({ queryKey: ['alarmList', currentStore.storeId] });
+      queryClient.invalidateQueries({ queryKey: ['unreadCount', currentStore.storeId] });
+    }
+
     // THEFT 또는 MISMATCH 알림 시 모달 표시
     if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
       setAlertNotification(notification);
       setIsAlertModalOpen(true);
     }
-  }, []);
+  }, [currentStore?.storeId, queryClient]);
 
   // 알림 모달 - 확인하기 클릭
   const handleAlertConfirm = useCallback(() => {
