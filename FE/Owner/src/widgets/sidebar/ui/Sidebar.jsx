@@ -1,9 +1,9 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
 import './Sidebar.css'
 import profileImg from '@/assets/profile.png'
 import { useLogout, useAuthStore } from '../../../features/auth'
 import { useAudioPublish, useCallStore } from '../../../features/voice-call'
+import { queryClient } from '../../../app/providers/QueryProvider'
 
 function Sidebar() {
   const navigate = useNavigate()
@@ -75,31 +75,28 @@ function Sidebar() {
     // useAuthStore에서 user.email 가져오기
     const email = user?.email
 
-    if (!email) {
-      // 이메일이 없으면 그냥 로컬 정리만
+    // 로그아웃 시 TanStack Query 캐시 전체 초기화 (다른 계정 로그인 시 이전 데이터 방지)
+    const clearAllData = () => {
+      queryClient.clear()
       clearAuth()
       navigate('/login')
+    }
+
+    if (!email) {
+      // 이메일이 없으면 그냥 로컬 정리만
+      clearAllData()
       return
     }
 
     logoutMutate(email, {
       onSuccess: () => {
         // 서버 측 로그아웃 성공 -> 로컬 스토리지 및 상태 초기화
-        clearAuth()
-        navigate('/login')
+        clearAllData()
       },
       onError: (error) => {
         // 에러가 발생해도 로컬 정리는 수행
-        if (error.code === 401) {
-          // 토큰이 이미 만료됨 -> 그냥 로컬 정리만
-          clearAuth()
-          navigate('/login')
-        } else {
-          // 다른 에러의 경우에도 로그아웃 처리
-          console.error('로그아웃 에러:', error)
-          clearAuth()
-          navigate('/login')
-        }
+        console.error('로그아웃 에러:', error)
+        clearAllData()
       }
     })
   }

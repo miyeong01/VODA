@@ -6,11 +6,13 @@ import SockJS from 'sockjs-client';
  * WebSocket STOMP 연결 및 통화 알림 구독
  * @param {Function} onCallRequest - 통화 요청 수신 콜백
  * @param {Function} onCallStatus - 통화 상태 변경 콜백
+ * @param {Function} onNotification - 일반 알림 수신 콜백 (THEFT, MISMATCH)
  */
 export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
   const clientRef = useRef(null);
 
   useEffect(() => {
+
     // WebSocket 서버 URL - 상대 경로 사용 (프록시 방식)
     // - 로컬 개발: /ws → Vite 프록시 → localhost:8080/ws
     // - Docker/배포: /ws → Nginx 프록시 → backend:8080/ws
@@ -39,11 +41,8 @@ export const useWebSocket = (onCallRequest, onCallStatus, onNotification) => {
     client.onConnect = () => {
       console.log('[WebSocket] 연결 성공');
 
-      // TODO: storeId를 환경변수나 인증 정보에서 가져오기
-      const storeId = import.meta.env.VITE_STORE_ID || '1'; // 임시로 1 사용
-
-      // Owner 알림 구독 (BE 경로: /sub/owner/{storeId})
-      client.subscribe(`/sub/owner/${storeId}`, (message) => {
+      // Owner 알림 구독 (BE 경로: /sub/owner)
+      client.subscribe(`/sub/owner`, (message) => {
         try {
           const notification = JSON.parse(message.body);
           console.log('[WebSocket] Owner 알림 수신:', notification);

@@ -75,13 +75,16 @@ const getPrimaryCategory = (categories) => {
 }
 
 /**
- * categories 배열 → 한글 라벨 리스트 (LONGTERM 제외)
+ * categories 배열 → 한글 라벨 리스트 (LONGTERM 제외, 중복 제거, 우선순위 정렬)
  */
 const categoriesToLabels = (categories) => {
   if (!categories || categories.length === 0) return ['일반']
   const filtered = categories.filter(cat => cat !== 'LONGTERM')
   if (filtered.length === 0) return ['일반']
-  return filtered.map(cat => categoryToLabel[cat] || cat)
+  const unique = [...new Set(filtered)]
+  const order = ['THEFT', 'MISMATCH', 'NORMAL']
+  const sorted = unique.sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  return sorted.map(cat => categoryToLabel[cat] || cat)
 }
 
 /**
