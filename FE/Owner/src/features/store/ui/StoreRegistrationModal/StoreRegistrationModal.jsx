@@ -9,6 +9,17 @@ function StoreRegistrationModal({ isOpen, onClose, onSuccess }) {
 
   const { mutate: createStore, isPending } = useCreateStore();
 
+  // 다음 우편번호 스크립트 로드
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+    script.async = true;
+    document.body.appendChild(script);
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, []);
+
   // 모달이 열릴 때마다 초기화
   useEffect(() => {
     if (isOpen) {
@@ -16,6 +27,16 @@ function StoreRegistrationModal({ isOpen, onClose, onSuccess }) {
       setLocation('');
     }
   }, [isOpen]);
+
+  // 주소 검색 핸들러
+  const handleAddressSearch = () => {
+    new window.daum.Postcode({
+      oncomplete: (data) => {
+        const address = data.roadAddress || data.jibunAddress;
+        setLocation(address);
+      },
+    }).open();
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -62,11 +83,9 @@ function StoreRegistrationModal({ isOpen, onClose, onSuccess }) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="store-registration-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-content">
-          <h2 className="modal-title">점포 등록</h2>
-
           <form onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
             <div className="form-fields">
-              {/* 점포 등록 */}
+              {/* 점포명 */}
               <div className="input-group">
                 <div className="input-icon">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -75,7 +94,7 @@ function StoreRegistrationModal({ isOpen, onClose, onSuccess }) {
                     <path d="M2 12L12 17L22 12" stroke="#666" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                   </svg>
                 </div>
-                <label className="input-label">점포 등록</label>
+                <label className="input-label">점포명</label>
                 <input
                   type="text"
                   className="text-input"
@@ -94,13 +113,19 @@ function StoreRegistrationModal({ isOpen, onClose, onSuccess }) {
                   </svg>
                 </div>
                 <label className="input-label">점포 위치</label>
-                <input
-                  type="text"
-                  className="text-input"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder=""
-                />
+                <div className="input-with-button">
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="주소 검색을 눌러주세요"
+                    readOnly
+                  />
+                  <button type="button" className="btn-search" onClick={handleAddressSearch}>
+                    검색
+                  </button>
+                </div>
               </div>
             </div>
 
