@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     logger.info("=" * 50)
     logger.info("AI Frame Analysis Server Starting...")
+    logger.info(f"🏪 STORE_ID: {settings.STORE_ID}")
     logger.info(f"AI Viewer URL: {settings.AI_VIEWER_URL}")
     logger.info(f"OpenVidu URL: {settings.OPENVIDU_URL}")
     logger.info(f"Backend URL: {settings.BACKEND_URL}")

@@ -89,8 +89,11 @@ async def analyze_products(request: KioskAnalyzeRequest):
         state = session_manager.get_session_by_id(request.sessionId)
         if not state:
             logger.warning(f"[API] SessionAIState가 없어서 새로 생성: sessionId={request.sessionId}")
-            # 임시 client_id 생성 (hash 사용)
-            temp_client_id = hash(request.sessionId) % (10**8)
+            # deterministic client_id 생성 (해시 기반)
+            import hashlib
+            hash_obj = hashlib.md5(request.sessionId.encode())
+            temp_client_id = int(hash_obj.hexdigest()[:8], 16)
+            
             # SessionAIState 생성
             state = SessionAIState(request.sessionId)
             state.camera_role = "MAIN_HALL"
@@ -102,6 +105,12 @@ async def analyze_products(request: KioskAnalyzeRequest):
         
         detected_items = []
         kiosk_video_id = None  # KIOSK 카메라의 videoId 저장
+        
+        # ==========================================
+        # [NEW] 결제 프로세스 시작 → 절도 감지 OFF (모든 카메라)
+        # ==========================================
+        session_manager.set_payment_in_progress(request.sessionId, True)
+        logger.info(f"[API] 결제 프로세스 시작 → 절도 감지 비활성화: sessionId={request.sessionId}")
         
         # ========== 1. 녹화 시작 & videoId 받기 ==========
         state = session_manager.get_session_by_id(request.sessionId)
@@ -243,6 +252,12 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
         if not state:
             logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
             return
+        
+        # ==========================================
+        # [NEW] 결제 프로세스 종료 → 절도 감지 재활성화 (모든 카메라)
+        # ==========================================
+        session_manager.set_payment_in_progress(request.sessionId, False)
+        logger.info(f"[API] 결제 프로세스 종료 → 절도 감지 재활성화: sessionId={request.sessionId}")
         
         # Mismatch 여부에 따라 Upload 방식 결정
         auto_upload = not request.hasMismatch

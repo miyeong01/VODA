@@ -57,6 +57,11 @@ class SessionAIState:
         
         # 4. KIOSK 상품 분석용 최신 프레임 (단일 프레임만 유지)
         self.latest_kiosk_frame = None  # OpenCV 이미지 (BGR)
+        
+        # ==========================================
+        # [NEW] 결제 프로세스 진행 중 플래그
+        # ==========================================
+        self.is_payment_in_progress = False  # 결제 중에는 절도 감지 OFF
 
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
@@ -109,16 +114,35 @@ class SessionManager:
         return self._active_sessions.get(session_key)
     
     def get_session_by_id(self, session_id: str) -> Optional[SessionAIState]:
-        """sessionId로 상태 조회 (HTTP 요청용)"""
+        """sessionId로 세션 조회 (카메라 역할 무관)"""
         client_id = self._session_id_map.get(session_id)
-        if client_id is not None:
-            # _active_sessions의 키는 "{client_id}_{camera_role}" 형식이므로
-            # client_id로 시작하는 모든 키를 검색
-            for session_key, state in self._active_sessions.items():
-                if session_key.startswith(f"{client_id}_"):
-                    return state
-        return None
+        if not client_id:
+            return None
+        
+        # 임의로 MAIN_HALL 역할 키로 조회 (둘 다 같은 sessionId를 공유)
+        session_key = f"{client_id}_MAIN_HALL"
+        return self._active_sessions.get(session_key)
     
+    def set_payment_in_progress(self, session_id: str, value: bool):
+        """
+        sessionId에 해당하는 모든 카메라 세션(KIOSK, MAIN_HALL)의
+        is_payment_in_progress 플래그를 설정
+        """
+        client_id = self._session_id_map.get(session_id)
+        if not client_id:
+            print(f"⚠️ [SessionManager] sessionId를 찾을 수 없음: {session_id}")
+            return
+        
+        # KIOSK, MAIN_HALL 모든 세션에 플래그 설정
+        for camera_role in ["KIOSK", "MAIN_HALL"]:
+            session_key = f"{client_id}_{camera_role}"
+            state = self._active_sessions.get(session_key)
+            if state:
+                state.is_payment_in_progress = value
+                print(f"✅ [SessionManager] is_payment_in_progress={value} 설정: {session_key}")
+            else:
+                print(f"⚠️ [SessionManager] 세션을 찾을 수 없음: {session_key}")
+
     def update_session_id(self, client_id: int, old_session_id: str, new_session_id: str):
         """sessionId 업데이트 (WebSocket 첫 프레임 수신 시)"""
         # 기존 매핑 제거

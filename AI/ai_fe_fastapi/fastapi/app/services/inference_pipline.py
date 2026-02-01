@@ -166,6 +166,17 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     # ---------------------------------------------------------
     # [Step] TSM 추론 (입력: 이미 Crop된 224 이미지들)
     # ---------------------------------------------------------
+    # [NEW] 결제 프로세스 진행 중에는 절도 감지 스킵 (오탐 방지)
+    if state.is_payment_in_progress:
+        # 결제 중에는 절도 감지 로직을 실행하지 않음
+        return {
+            "is_theft": False,
+            "alert_url": None,
+            "confidence": 0.0,
+            "person_detected": bbox is not None,
+            "status": "Skipped (Payment in progress)"
+        }
+    
     # 150장 중 8장 샘플링
     if len(state.frame_buffer) >= 30 and state.frame_cnt % 5 == 0:
         indices = np.linspace(0, len(state.frame_buffer) - 1, 8, dtype=int)
