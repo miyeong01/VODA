@@ -177,7 +177,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         result = GLOBAL_AI_SERVICE.predict_pre_cropped(input_frames)
 
         # [Step] 도난 판단 및 기록, TSM 모델의 결과에 따라서 최종 결과(is_current_theft)를 판단
-        is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
+        is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.75)
         state.inference_history.append(1 if is_current_theft else 0)
 
         # [Event_log] 순간적인 도난 의심이 감지되면 메타데이터에 기록
