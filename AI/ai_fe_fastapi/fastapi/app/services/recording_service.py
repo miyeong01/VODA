@@ -341,6 +341,7 @@ class RealTimeClipRecorder:
         h, w = frames[0].shape[:2]
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
+        process = None
         try:
             # GPU 시도
             process = subprocess.Popen([
@@ -356,15 +357,21 @@ class RealTimeClipRecorder:
                 '-preset', 'p1',  # 가장 빠른 NVENC preset
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)  # 10MB 버퍼 (클립용)
             
             # GPU 확인
             import time
             time.sleep(0.05)
             if process.poll() is not None:
+                # GPU 실패 시 프로세스 정리
+                if process.stdin:
+                    try:
+                        process.stdin.close()
+                    except:
+                        pass
                 raise Exception("GPU encoding failed")
             
-            # 프레임 쓰기
+            # 프레임 쓰기 (GPU)
             for f in frames:
                 process.stdin.write(f.tobytes())
             process.stdin.close()
@@ -372,7 +379,19 @@ class RealTimeClipRecorder:
             
             print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
             
-        except Exception:
+        except Exception as e:
+            # GPU 실패 시 기존 process 정리 (중요!)
+            if process is not None:
+                try:
+                    if process.stdin and not process.stdin.closed:
+                        process.stdin.close()
+                    process.kill()
+                    process.wait()
+                except:
+                    pass
+            
+            print(f"⚠️ [Clip] GPU encoding failed, falling back to CPU: {e}")
+            
             # CPU fallback
             process = subprocess.Popen([
                 'ffmpeg', '-y',
@@ -389,7 +408,7 @@ class RealTimeClipRecorder:
                 filepath
             ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
             
-            # 프레임 쓰기
+            # 프레임 쓰기 (CPU)
             for f in frames:
                 process.stdin.write(f.tobytes())
             process.stdin.close()
