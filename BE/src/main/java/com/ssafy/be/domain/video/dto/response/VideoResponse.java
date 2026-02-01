@@ -19,11 +19,16 @@ public class VideoResponse {
   private final String videoUrl;
 
   public static VideoResponse of(Video video, List<String> categories) {
+    Integer duration = video.getDuration();
+    LocalDateTime endDateTime = duration != null 
+        ? video.getStartDateTime().plusSeconds(duration)
+        : video.getStartDateTime(); // 녹화 완료 전이면 startDateTime 사용
+    
     return VideoResponse.builder()
         .videoId(video.getVideoId())
         .startDateTime(video.getStartDateTime())
-        .endDateTime(video.getStartDateTime().plusSeconds(video.getDuration()))
-        .duration(video.getDuration())
+        .endDateTime(endDateTime)
+        .duration(duration != null ? duration : 0) // 녹화 완료 전이면 0
         .categories(categories)
         .videoUrl(video.getVideoUrl())
         .build();

@@ -1,6 +1,6 @@
 --
 -- ==========================================
--- 0. 초기화 (운영 환경용)
+-- 0. 초기화
 -- ==========================================
 TRUNCATE TABLE
     ai_detection_items,
@@ -16,13 +16,13 @@ TRUNCATE TABLE
     CASCADE;
 
 -- ==========================================
--- 1. Users (점주)
+-- 1. Users
 -- ==========================================
 INSERT INTO users (user_id, email, password, name, phone_number, service_agree, personal_info_agree, is_deleted, created_at, updated_at) VALUES
     (1, 'test@ssafy.com', '$2a$10$aiGrmsAaqWU6QVv2HZDYEem43QeURJ/Dp7EUJteVqhfMkRHD0/b8K', '김싸피', '010-1234-5678', true, true, false, NOW(), NOW());
 
 -- ==========================================
--- 2. Stores (점포 2개)
+-- 2. Stores - 점포 3개
 -- ==========================================
 INSERT INTO stores (
     store_id, user_id, name, location,
@@ -142,6 +142,9 @@ INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, i
 (8, 'https://voda-s3.ssafy.io/videos/busan_008.mp4', 600, NOW() - interval '8 hour', 2, false, NOW(), NOW()),
 (9, 'https://voda-s3.ssafy.io/videos/busan_009.mp4', 600, NOW() - interval '9 hour', 1, false, NOW(), NOW()),
 (10, 'https://voda-s3.ssafy.io/videos/busan_010.mp4', 600, NOW() - interval '10 hour', 2, false, NOW(), NOW());
+
+-- ⚠️ 시퀀스 리셋 (video_id를 명시적으로 지정했으므로 시퀀스를 11로 설정)
+SELECT setval('videos_video_id_seq', 11, false);
 
 -- ==========================================
 -- 8. Events (샘플 10개)

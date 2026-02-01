@@ -31,7 +31,7 @@ public class KioskController {
 
   /**
    * 상품 분석 시작
-   * - 고객이 "예" 버튼 클릭 시 호출
+   * - 고객이 '예' 버튼 클릭 시 호출
    * - AI로 상품 사진 촬영 및 분석 시작
    */
   @PostMapping("/analysis/start")
@@ -51,7 +51,7 @@ public class KioskController {
 
   /**
    * 상품 검색
-   * - 키워드로 상품 검색 (Slice 기반 페이징)
+   * 키워드로 상품 검색 - Slice 기반 페이징
    */
   @GetMapping("/items/search")
   public ResponseEntity<ResTemplate<ProductSearchResponse>> searchProducts(
@@ -72,9 +72,9 @@ public class KioskController {
 
   /**
    * 결제하기 - 불일치 여부 확인
-   * - 고객이 "결제하기" 버튼 클릭 시 호출
+   * - 고객이 '결제하기' 버튼 클릭 시 호출
    * - AI 인식 결과와 고객 입력 비교
-   * - Event 저장 X (결제확인에서 저장), AnalysisSession에만 저장
+   * - Event 저장 X 결제확인에서 저장, AnalysisSession에만 저장
    */
   @PostMapping("/payment")
   public ResponseEntity<ResTemplate<PaymentResponse>> processPayment(
