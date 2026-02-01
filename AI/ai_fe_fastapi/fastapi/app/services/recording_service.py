@@ -30,6 +30,12 @@ class FullSessionRecorder:
         self.video_id = None  # 백엔드에서 받은 videoId
         self.frame_count = 0  # 녹화된 총 프레임 수 추적
         self.fps = 10.0       # FPS 저장
+        
+        # 비동기 프레임 쓰기용 큐 및 스레드
+        from queue import Queue
+        self.frame_queue = Queue(maxsize=30)  # 최대 30프레임 버퍼
+        self.writer_thread = None
+        self.writer_running = False
 
     def start_recording(self, width, height, fps=10.0, video_id=None, request_video_id=True):
         """
@@ -71,40 +77,110 @@ class FullSessionRecorder:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
         
+        # [수정] 너비와 높이를 무조건 짝수(2의 배수)로 맞춤 (H.264/YUV420p 필수)
+        width = int(width)
+        height = int(height)
+        
+        if width % 2 != 0:
+            width -= 1
+            print(f"⚠️ [Full] 너비가 홀수여서 {width+1} → {width}로 조정")
+        if height % 2 != 0:
+            height -= 1
+            print(f"⚠️ [Full] 높이가 홀수여서 {height+1} → {height}로 조정")
+            
+        self.width = width   # 저장 (write_frame에서 사용)
+        self.height = height
+        
         # FFmpeg subprocess로 H264 인코딩
-        # libx264: 웹 브라우저 호환 (Chrome, Safari, Firefox)
-        self.ffmpeg_process = subprocess.Popen([
-            'ffmpeg', '-y',
-            '-f', 'rawvideo',
-            '-vcodec', 'rawvideo',
-            '-s', f'{int(width)}x{int(height)}',
-            '-pix_fmt', 'bgr24',
-            '-r', str(fps),
-            '-i', '-',  # stdin
-            '-an',  # no audio
-            '-vcodec', 'libx264',
-            '-preset', 'ultrafast',
-            '-pix_fmt', 'yuv420p',
-            self.video_path
-        ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        # GPU (h264_nvenc) 우선 시도, 실패 시 CPU (libx264) fallback
+        gpu_success = False
+        
+        try:
+            # GPU 인코딩 시도 (NVENC)
+            self.ffmpeg_process = subprocess.Popen([
+                'ffmpeg', '-y',
+                '-f', 'rawvideo',
+                '-vcodec', 'rawvideo',
+                '-s', f'{self.width}x{self.height}',  # 정규화된 짝수 해상도 사용
+                '-pix_fmt', 'bgr24',
+                '-r', str(fps),
+                '-i', '-',  # stdin
+                '-an',  # no audio
+                '-vcodec', 'h264_nvenc',  # GPU 인코더
+                '-preset', 'p1',  # 가장 빠른 NVENC preset (실시간 인코딩 최적화)
+                '-pix_fmt', 'yuv420p',
+                self.video_path
+            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
+            
+            # 잠시 대기 후 프로세스 상태 확인
+            import time
+            time.sleep(0.1)
+            
+            if self.ffmpeg_process.poll() is None:
+                gpu_success = True
+                print(f"✅ [Full] GPU(NVENC) preset=p1 인코딩 사용")
+            else:
+                raise Exception("GPU encoding failed to start")
+                
+        except Exception as e:
+            # GPU 실패 시 CPU fallback
+            print(f"⚠️ [Full] GPU 인코딩 실패, CPU로 fallback: {e}")
+            self.ffmpeg_process = subprocess.Popen([
+                'ffmpeg', '-y',
+                '-f', 'rawvideo',
+                '-vcodec', 'rawvideo',
+                '-s', f'{self.width}x{self.height}',  # 정규화된 짝수 해상도 사용
+                '-pix_fmt', 'bgr24',
+                '-r', str(fps),
+                '-i', '-',  # stdin
+                '-an',  # no audio
+                '-vcodec', 'libx264',  # CPU 인코더
+                '-preset', 'ultrafast',
+                '-pix_fmt', 'yuv420p',
+                self.video_path
+            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
+            print(f"✅ [Full] CPU(libx264) 인코딩 사용")
         
         self.is_recording = True
         self.start_time = time.time()
         self.fps = fps  # FPS 저장
+        
+        # 프레임 쓰기 스레드 시작
+        self.writer_running = True
+        self.writer_thread = threading.Thread(target=self._frame_writer_loop, daemon=True)
+        self.writer_thread.start()
         
         # 시작 로그
         self.add_event("session_start", {"timestamp": self.start_time, "videoId": self.video_id})
         print(f"🎥 [Full] 세션 녹화 시작 (videoId: {self.video_id}): {self.video_path}")
 
 
+    def _frame_writer_loop(self):
+        """별도 스레드에서 큐의 프레임을 FFmpeg로 쓰기 (블로킹 방지)"""
+        while self.writer_running or not self.frame_queue.empty():
+            try:
+                frame = self.frame_queue.get(timeout=0.1)
+                if frame is None:  # 종료 신호
+                    break
+                self.ffmpeg_process.stdin.write(frame.tobytes())
+                self.ffmpeg_process.stdin.flush()
+                self.frame_queue.task_done()
+            except Exception:
+                pass  # 타임아웃 또는 종료
+
     def write_frame(self, frame):
         if self.is_recording and self.ffmpeg_process is not None:
             try:
-                self.ffmpeg_process.stdin.write(frame.tobytes())
+                # [수정] 프레임 크기를 FFmpeg 설정 크기와 강제로 맞춤
+                if frame.shape[1] != self.width or frame.shape[0] != self.height:
+                    frame = cv2.resize(frame, (self.width, self.height))
+                
+                # 큐에 넣기 (블로킹 없음)
+                self.frame_queue.put_nowait(frame.copy())  # 프레임 복사 (안전)
                 self.frame_count += 1
-            except BrokenPipeError:
-                print("⚠️ [Full] FFmpeg 프로세스가 예기치 않게 종료되었습니다")
-                self.is_recording = False
+            except:
+                # 큐 가득 차면 프레임 skip (실시간 유지)
+                pass
 
     def add_event(self, event_type, metadata=None):
         """도난 등 이벤트 발생 시 메타데이터에 기록"""
@@ -131,9 +207,20 @@ class FullSessionRecorder:
             return None, None
 
         self.is_recording = False
+        
+        # 1. 프레임 쓰기 스레드 종료 (큐 비우기 대기)
+        if self.writer_thread and self.writer_thread.is_alive():
+            self.writer_running = False  # 종료 신호
+            self.frame_queue.put(None)  # 종료 신호 명시
+            self.writer_thread.join(timeout=5.0)  # 최대 5초 대기
+        
+        # 2. FFmpeg 종료
         if self.ffmpeg_process:
-            self.ffmpeg_process.stdin.close()
-            self.ffmpeg_process.wait()
+            try:
+                self.ffmpeg_process.stdin.close()
+                self.ffmpeg_process.wait(timeout=10.0)
+            except:
+                pass
             self.ffmpeg_process = None
             
         # 종료 로그
@@ -252,15 +339,63 @@ class RealTimeClipRecorder:
         if not frames: return
         
         h, w = frames[0].shape[:2]
-        # H.264 코덱 사용 (웹 브라우저 호환)
-        fourcc = cv2.VideoWriter_fourcc(*'avc1')
-        out = cv2.VideoWriter(filepath, fourcc, self.fps, (w, h))
         
-        for f in frames:
-            out.write(f)
-        out.release()
-        
-        print(f"🚨 [Clip] 긴급 알림 영상 생성: {filepath}")
+        # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
+        try:
+            # GPU 시도
+            process = subprocess.Popen([
+                'ffmpeg', '-y',
+                '-f', 'rawvideo',
+                '-vcodec', 'rawvideo',
+                '-s', f'{w}x{h}',
+                '-pix_fmt', 'bgr24',
+                '-r', str(self.fps),
+                '-i', '-',
+                '-an',
+                '-vcodec', 'h264_nvenc',
+                '-preset', 'p1',  # 가장 빠른 NVENC preset
+                '-pix_fmt', 'yuv420p',
+                filepath
+            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            
+            # GPU 확인
+            import time
+            time.sleep(0.05)
+            if process.poll() is not None:
+                raise Exception("GPU encoding failed")
+            
+            # 프레임 쓰기
+            for f in frames:
+                process.stdin.write(f.tobytes())
+            process.stdin.close()
+            process.wait()
+            
+            print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
+            
+        except Exception:
+            # CPU fallback
+            process = subprocess.Popen([
+                'ffmpeg', '-y',
+                '-f', 'rawvideo',
+                '-vcodec', 'rawvideo',
+                '-s', f'{w}x{h}',
+                '-pix_fmt', 'bgr24',
+                '-r', str(self.fps),
+                '-i', '-',
+                '-an',
+                '-vcodec', 'libx264',
+                '-preset', 'ultrafast',
+                '-pix_fmt', 'yuv420p',
+                filepath
+            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            
+            # 프레임 쓰기
+            for f in frames:
+                process.stdin.write(f.tobytes())
+            process.stdin.close()
+            process.wait()
+            
+            print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
         
         # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
         threading.Thread(
