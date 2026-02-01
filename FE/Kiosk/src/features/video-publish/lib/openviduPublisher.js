@@ -60,8 +60,11 @@ export const createPublisher = async (videoSource = undefined, cameraId = '') =>
 export const connectAndPublish = async (session, publisher, token, cameraName) => {
   console.log(`[OpenVidu] 세션 연결 시작... (이름: ${cameraName})`);
   // JSON 문자열로 전송하여 Owner/AI Viewer에서 파싱 용이하게
-  // AI Viewer는 { cameraRole: ... } 형태를 기대함
-  await session.connect(token, JSON.stringify({ cameraRole: cameraName }));
+  // Owner는 { name: ... }, AI Viewer는 { cameraRole: ... } 형태를 기대함
+  await session.connect(token, JSON.stringify({
+    name: cameraName,           // Owner의 parseConnectionData가 사용
+    cameraRole: cameraName      // AI Viewer가 사용
+  }));
   console.log(`[OpenVidu] Publisher publish 시작...`);
   await session.publish(publisher);
   console.log(`[OpenVidu] Publisher publish 완료`);
