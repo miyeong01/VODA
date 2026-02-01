@@ -46,6 +46,15 @@ public class VideoService {
     // 1. 권한 체크
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
+    
+    // ▼▼▼▼▼ [디버깅] VideoService 403 추적 ▼▼▼▼▼
+    System.out.println("========== [VideoService 403 추적] ==========");
+    System.out.println("👉 내 토큰 ID: " + userId + " (타입: " + userId.getClass().getSimpleName() + ")");
+    System.out.println("👉 점포 주인 ID: " + store.getUser().getUserId() + " (타입: " + store.getUser().getUserId().getClass().getSimpleName() + ")");
+    System.out.println("👉 equals() 결과: " + store.getUser().getUserId().equals(userId));
+    System.out.println("============================================");
+    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+    
     if (!store.getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();
     }
