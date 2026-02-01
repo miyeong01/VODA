@@ -21,9 +21,13 @@ class SessionAIState:
         self.person_patience = 0
         self.MAX_PATIENCE = 30 
         self.is_person_detected = False
-        self.THEFT_THRESHOLD = 0.6
+        self.SINGLE_FRAME_THRESHOLD = 0.85  # 단일 프레임 AI 신뢰도 임계값
+        self.THEFT_THRESHOLD = 0.6          # 10개 프레임 투표 임계값
         self.current_status = "Initializing"
         self.is_theft = False
+        
+        # [NEW] 오탐율 감소: 쿨다운 기능
+        self.last_alert_time = 0  # 마지막 도난 알림 시각 (초)
         
         # ==========================================
         # [NEW] Backend API 응답 캐싱
