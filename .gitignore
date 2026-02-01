@@ -2,5 +2,3 @@
 .idea/
 db-data/
 .DS_Store
-docker-compose backkup_update.yml
-docker-compose backup.yml

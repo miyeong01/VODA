@@ -176,7 +176,12 @@ export function ProductScanPage() {
 
     // ========== [AI 연동 후] 아래 임시 코드 삭제 (시작) ==========
     setShowMismatchModal(false);
-    navigate('/payment-complete');
+    navigate('/payment-complete', {
+      state: {
+        analysisSessionId,
+        hasMismatch: true  // 불일치 무시하고 결제 진행
+      }
+    });
     // ========== [AI 연동 후] 임시 코드 삭제 (끝) ==========
   };
 

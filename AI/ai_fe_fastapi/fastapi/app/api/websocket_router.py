@@ -122,11 +122,27 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     }
 
                 elif camera_role == "KIOSK":
-                    # 상품인식은 실시간으로 처리하지 않기 때문에 스킵
-                    # 프레임은 frame_processor의 버퍼 시스템에서 자동 관리됨
-                    continue
+                    # KIOSK 카메라: 상품 인식용 프레임 저장
+                    # latest_kiosk_frame 업데이트 (API에서 사용)
+                    current_state.latest_kiosk_frame = image
+                    
+                    # [NEW] 미결제 클립 레코더에 프레임 전달
+                    if current_state.kiosk_clip_recorders.get("KIOSK"):
+                        recorder = current_state.kiosk_clip_recorders["KIOSK"]
+                        if recorder.is_recording:
+                            recorder.write_frame(image)
+                    
+                    # KIOSK는 실시간 응답 불필요 (상품 인식은 API로 처리)
+                    response = {
+                        "sessionId": current_state.session_id,
+                        "cameraRole": camera_role,
+                        "timestamp": frame_data.get("timestamp"),
+                        "status": "FrameReceived",
+                        "message": "KIOSK frame stored for product detection"
+                    }
 
                 else:
+
                     # UNKNOWN 카메라 - 경고 로그 및 기본 응답
                     logger.warning(f"[WebSocket] 알 수 없는 cameraRole: {camera_role}")
                     response = {

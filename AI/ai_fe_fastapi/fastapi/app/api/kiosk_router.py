@@ -83,72 +83,41 @@ async def analyze_products(request: KioskAnalyzeRequest):
     logger.info(f"[API] 상품 분석 요청: sessionId={request.sessionId}, cameras={request.cameraRoles}")
     
     try:
-        # 1. session_manager에서 state 가져오기
+        # 1. session_manager에서 state 가져오기 (없으면 자동 생성)
         from app.services.session_manager import session_manager
         
         state = session_manager.get_session_by_id(request.sessionId)
         if not state:
-            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
-            return KioskAnalyzeResponse(items=[])
+            logger.warning(f"[API] SessionAIState가 없어서 새로 생성: sessionId={request.sessionId}")
+            # 임시 client_id 생성 (hash 사용)
+            temp_client_id = hash(request.sessionId) % (10**8)
+            # SessionAIState 생성
+            state = SessionAIState(request.sessionId)
+            state.camera_role = "MAIN_HALL"
+            # SessionManager에 등록 (내부 구조에 맞춰)
+            session_key = f"{temp_client_id}_MAIN_HALL"
+            session_manager._active_sessions[session_key] = state
+            session_manager._session_id_map[request.sessionId] = temp_client_id
+            logger.info(f"[API] 세션 등록 완료: client_id={temp_client_id}, key={session_key}")
         
         detected_items = []
+        kiosk_video_id = None  # KIOSK 카메라의 videoId 저장
         
-        # 2. AI 모델로 상품 인식 (latest_kiosk_frame 사용)
-        if state.latest_kiosk_frame is not None:
-            logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape}")
-            
-            # session_manager에서 state 가져오기 (pipeline에 필요)
-            state = session_manager.get_session_by_id(request.sessionId)
-            if not state:
-                # state 없어도 추론은 시도 (임시 state 생성)
-                
-                state = SessionAIState(request.sessionId)
-            
-            # AI 모델로 상품 인식 (product_pipeline 사용)
-
-            
-            # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
-            loop = asyncio.get_event_loop()
-            try:
-                # product_pipeline을 통한 상품 인식
-                product_result = await loop.run_in_executor(
-                    None,
-                    run_product_pipeline,
-                    latest_frame.image,
-                    state
-                )
-                
-                # 결과를 Pydantic 모델로 변환
-                detected_items = [DetectedProduct(**item) for item in product_result.get("products", [])]
-                logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
-                
-                # Backend에 인식 결과 전송
-                items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
-                await notify_mismatch_event(
-                    video_id=0,
-                    session_id=request.sessionId,
-                    items=items_payload
-                )
-                
-            except Exception as e:
-                logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
-                # 추론 실패 시 빈 리스트 반환
-                detected_items = []
-        else:
-            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
-        
-        # 3. session_manager에서 state 가져오기
-        
+        # ========== 1. 녹화 시작 & videoId 받기 ==========
         state = session_manager.get_session_by_id(request.sessionId)
         if not state:
             logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
             return KioskAnalyzeResponse(items=detected_items)
         
-        # 4. 각 카메라별로 클립 녹화 시작
+        # 각 카메라별로 클립 녹화 시작
         for camera_role in request.cameraRoles:
-            # 이미 녹화 중이면 스킵
+            # 이미 녹화 중이면 기존 recorder에서 videoId 가져오기
             if state.kiosk_clip_recorders[camera_role] is not None:
                 logger.info(f"[API] 이미 녹화 중: sessionId={request.sessionId}, camera={camera_role}")
+                existing_recorder = state.kiosk_clip_recorders[camera_role]
+                if camera_role == "KIOSK" and existing_recorder.video_id:
+                    kiosk_video_id = existing_recorder.video_id
+                    logger.info(f"✅ [API] 기존 recorder에서 videoId 사용: {kiosk_video_id}")
                 continue
             
             # Backend에서 video_id 요청
@@ -161,21 +130,21 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 
                 if video_id:
                     logger.info(f"✅ [API] videoId 받음: {video_id} (camera={camera_role})")
+                    # KIOSK 카메라의 videoId 저장 (나중에 notify_mismatch_event에 사용)
+                    if camera_role == "KIOSK":
+                        kiosk_video_id = video_id
                 else:
                     logger.warning(f"⚠️ [API] videoId를 받지 못했지만 녹화는 시작합니다 (camera={camera_role})")
             except Exception as e:
                 logger.error(f"❌ [API] notify_video_start 실패 (camera={camera_role}): {e}")
             
             # FullSessionRecorder 생성 및 녹화 시작
-            
-
-            
             recorder = FullSessionRecorder(f"{request.sessionId}_{camera_role}_mismatch")
             
             # 프레임 크기 결정
-            if camera_role == "KIOSK" and recent_frames:
-                # KIOSK 카메라는 recent_frames 사용
-                h, w = recent_frames[-1].image.shape[:2]
+            if camera_role == "KIOSK" and state.latest_kiosk_frame is not None:
+                # KIOSK 카메라는 latest_kiosk_frame 사용
+                h, w = state.latest_kiosk_frame.shape[:2]
                 recorder.start_recording(width=w, height=h, fps=30.0, video_id=video_id)
             else:
                 # MAIN_HALL 또는 프레임 없을 때는 기본 해상도
@@ -184,6 +153,45 @@ async def analyze_products(request: KioskAnalyzeRequest):
             # state에 저장
             state.kiosk_clip_recorders[camera_role] = recorder
             logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
+
+        
+        # ========== 2. AI 모델로 상품 인식 ==========
+        if state.latest_kiosk_frame is not None:
+            logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape}")
+            
+            # AI 모델로 상품 인식 (product_pipeline 사용)
+            # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
+            loop = asyncio.get_event_loop()
+            try:
+                # product_pipeline을 통한 상품 인식
+                product_result = await loop.run_in_executor(
+                    None,
+                    run_product_pipeline,
+                    state.latest_kiosk_frame,
+                    state
+                )
+                
+                # 결과를 Pydantic 모델로 변환
+                detected_items = [DetectedProduct(**item) for item in product_result.get("products", [])]
+                logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
+                
+                # ========== 3. Backend에 인식 결과 전송 (videoId 포함) ==========
+                if kiosk_video_id:
+                    items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
+                    await notify_mismatch_event(
+                        video_id=kiosk_video_id,  # ✅ 실제 videoId 사용
+                        session_id=request.sessionId,
+                        items=items_payload
+                    )
+                else:
+                    logger.warning(f"⚠️ [API] KIOSK videoId가 없어서 notify_mismatch_event 스킵")
+                
+            except Exception as e:
+                logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
+                # 추론 실패 시 빈 리스트 반환
+                detected_items = []
+        else:
+            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
         
         logger.info(f"[API] 상품 인식 완료: {len(detected_items)}개 상품 검출")
         
