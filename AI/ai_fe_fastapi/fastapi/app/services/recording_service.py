@@ -51,22 +51,11 @@ class FullSessionRecorder:
         if self.is_recording:
             return
         
-        # 1. videoId 설정 (외부에서 전달받거나 API 호출)
+        # 1. videoId 설정 (외부에서 전달받음)
         if request_video_id:
-            if video_id:
-                # inference_pipeline에서 이미 받은 videoId 사용
-                self.video_id = video_id
-                print(f"✅ [Full] videoId 전달받음: {video_id}")
-            else:
-                # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
-                print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
-                self.video_id = asyncio.run(notify_video_start(
-                    session_id=self.session_id,
-                    camera_role="MAIN_HALL"
-                ))
-            
+            self.video_id = video_id  # 외부에서 전달받은 값 사용
             if not self.video_id:
-                print(f"❌ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
+                print(f"⚠️ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
                 print(f"⚠️ [Full] S3 업로드 및 Backend 알림은 생략됩니다.")
         else:
             # videoId 요청 비활성화 (키오스크 녹화 등)
@@ -302,12 +291,38 @@ class RealTimeClipRecorder:
                 else:
                     ai_score = 80  # 기본값
                 
-                event_id = asyncio.run(notify_theft_event(
-                    video_id=state.current_video_id,
-                    session_id=session_id,
-                    camera_role=state.camera_role,
-                    ai_score=ai_score
-                ))
+                # 새 이벤트 루프 생성 (스레드에서 실행될 수 있으므로)
+                try:
+                    loop = asyncio.get_event_loop()
+                    if loop.is_running():
+                        # 이미 실행 중인 루프가 있으면 새로 생성
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                        event_id = loop.run_until_complete(notify_theft_event(
+                            video_id=state.current_video_id,
+                            session_id=session_id,
+                            camera_role=state.camera_role,
+                            ai_score=ai_score
+                        ))
+                        loop.close()
+                    else:
+                        event_id = loop.run_until_complete(notify_theft_event(
+                            video_id=state.current_video_id,
+                            session_id=session_id,
+                            camera_role=state.camera_role,
+                            ai_score=ai_score
+                        ))
+                except RuntimeError:
+                    # 루프가 없으면 새로 생성
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    event_id = loop.run_until_complete(notify_theft_event(
+                        video_id=state.current_video_id,
+                        session_id=session_id,
+                        camera_role=state.camera_role,
+                        ai_score=ai_score
+                    ))
+                    loop.close()
                 
                 if event_id:
                     state.current_theft_event_id = event_id
