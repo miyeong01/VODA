@@ -167,7 +167,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     # [Step] TSM 추론 (입력: 이미 Crop된 224 이미지들)
     # ---------------------------------------------------------
     # 150장 중 8장 샘플링
-    if len(state.frame_buffer) >= 8 and state.frame_cnt % 10 == 0:
+    if len(state.frame_buffer) >= 30 and state.frame_cnt % 5 == 0:
         indices = np.linspace(0, len(state.frame_buffer) - 1, 8, dtype=int)
         
         # 이미 224x224로 Crop된 이미지들을 꺼냄
@@ -176,6 +176,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         # AI 서비스 호출
         result = GLOBAL_AI_SERVICE.predict_pre_cropped(input_frames)
 
+        # [Step] 도난 판단 및 기록, TSM 모델의 결과에 따라서 최종 결과(is_current_theft)를 판단
         is_current_theft = (result['label'] == 'Theft' and result['confidence'] > 0.6)
         state.inference_history.append(1 if is_current_theft else 0)
 
@@ -183,11 +184,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         if is_current_theft:
             state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
 
-
-        print(f"[AI Result] {result['label']} {result['confidence']}")       # 디버깅용 print문, 서버 배포시 삭제
+        logger.info(f"[AI Result] {result['label']} {result['confidence']}")
 
     else:
-        if state.frame_cnt % 10 == 0:
+        if state.frame_cnt % 5 == 0:
             state.inference_history.append(0)
 
 
@@ -196,7 +196,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     # ---------------------------------------------------------
     current_alert_url = None    # 이번 프래임에 생성된 알림 영상 URL
 
-    if len(state.inference_history) > 0:
+    if len(state.inference_history) >= 10:
         confidence = sum(state.inference_history) / len(state.inference_history)
         
         if confidence >= state.THEFT_THRESHOLD:
@@ -215,7 +215,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                         # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
                         current_alert_url = os.path.basename(clip_path)
                 else:
-                    print(f"⚠️ [Clip] videoId가 없어 절도 클립 생성 생략")
+                    logger.warning(f"⚠️ [Clip] videoId가 없어 절도 클립 생성 생략")
 
             state.is_theft = True
             state.current_status = "THEFT DETECTED"
