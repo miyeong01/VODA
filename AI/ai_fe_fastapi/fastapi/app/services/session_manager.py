@@ -12,18 +12,22 @@ class SessionAIState:
         self.session_id = session_id
         
         # AI 분석용 버퍼
-        self.frame_buffer = deque(maxlen=150)
-        self.bbox_buffer = deque(maxlen=150)
-        self.inference_history = deque(maxlen=5)
+        self.frame_buffer = deque(maxlen=50)
+        self.bbox_buffer = deque(maxlen=50)
+        self.inference_history = deque(maxlen=10)
         
         # 상태 변수
         self.frame_cnt = 0
         self.person_patience = 0
         self.MAX_PATIENCE = 30 
         self.is_person_detected = False
-        self.THEFT_THRESHOLD = 0.6
+        self.SINGLE_FRAME_THRESHOLD = 0.85  # 단일 프레임 AI 신뢰도 임계값
+        self.THEFT_THRESHOLD = 0.6          # 10개 프레임 투표 임계값
         self.current_status = "Initializing"
         self.is_theft = False
+        
+        # [NEW] 오탐율 감소: 쿨다운 기능
+        self.last_alert_time = 0  # 마지막 도난 알림 시각 (초)
         
         # ==========================================
         # [NEW] Backend API 응답 캐싱
