@@ -40,7 +40,8 @@ function DashboardPage() {
 
   // 등록된 카메라와 스트림 매칭 함수
   const findMatchingStream = useCallback((camera) => {
-    return subscribers.find((sub) => sub.name === camera.customName);
+    // Publisher는 role 기반 이름(KIOSK, MAIN_HALL)을 전송하므로 role로 매칭
+    return subscribers.find((sub) => sub.name === camera.role);
   }, [subscribers]);
 
   // 통화 상태 관리 (단방향 + 양방향)
