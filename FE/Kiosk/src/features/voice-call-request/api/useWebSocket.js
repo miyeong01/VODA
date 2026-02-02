@@ -90,7 +90,8 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
               }
               break;
             default:
-              if (notification.type === 'THEFT') {
+              // THEFT, MISMATCH 등 기타 알림 처리
+              if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
                 if (callbacksRef.current.onNotification) {
                   callbacksRef.current.onNotification(notification);
                 }

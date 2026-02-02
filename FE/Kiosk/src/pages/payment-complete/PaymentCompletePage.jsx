@@ -9,23 +9,10 @@ export function PaymentCompletePage() {
   const location = useLocation();
   const [countdown, setCountdown] = useState(5);
 
-  // 결제 완료 시 녹화 종료 API 호출
+  // 결제 완료 페이지 (endPayment는 ProductScanPage에서 이미 호출됨)
+  // 중복 호출 방지를 위해 제거
   useEffect(() => {
-    const sessionId = location.state?.analysisSessionId;
-    const hasMismatch = location.state?.hasMismatch || false;
-
-    if (sessionId) {
-      console.log('🎬 녹화 종료 요청:', { sessionId, hasMismatch });
-      endPayment(sessionId, hasMismatch)
-        .then(() => {
-          console.log('✅ 녹화 종료 성공');
-        })
-        .catch((error) => {
-          console.error('❌ 녹화 종료 실패:', error);
-        });
-    } else {
-      console.warn('⚠️ sessionId가 없어서 녹화 종료 요청을 보낼 수 없습니다');
-    }
+    // endPayment는 ProductScanPage에서 처리하므로 여기서는 호출하지 않음
   }, [location.state]);
 
 
