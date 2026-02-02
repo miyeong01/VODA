@@ -94,7 +94,7 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     continue
                 
                 # 카메라 역할 확인
-                camera_role = frame_data.get("cameraRole", "MAIN_HALL")  # 기본값: MAIN_HALL
+                # camera_role = frame_data.get("cameraRole", "MAIN_HALL")  # 기본값: MAIN_HALL
 
                 # AI 파이프라인 실행 - 카메라 역할에 따라 분기
                 loop = asyncio.get_event_loop()
@@ -125,6 +125,9 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     # KIOSK 카메라: 상품 인식용 프레임 저장
                     # latest_kiosk_frame 업데이트 (API에서 사용)
                     current_state.latest_kiosk_frame = image
+                    # 프레임 수신 시간 기록
+                    import time
+                    current_state.frame_timestamp = time.monotonic()
                     
                     # [NEW] 미결제 클립 레코더에 프레임 전달
                     if current_state.kiosk_clip_recorders.get("KIOSK"):

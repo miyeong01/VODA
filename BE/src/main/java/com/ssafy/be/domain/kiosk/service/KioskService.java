@@ -143,6 +143,14 @@ public class KioskService {
     // 4. 비교
     List<DetectedItemDto> aiItems = parseAiDetectedItems(session.getAiDetectedItems());
     List<CustomerItemForComparison> customerItems = parseCustomerItems(session.getCustomerItems());
+    
+    // 🔍 비교 로그 추가
+    log.info("=== 📊 상품 비교 시작 ===");
+    log.info("🤖 [AI 감지] 총 {}종", aiItems.size());
+    aiItems.forEach(item -> log.info("   - {}: {}개", item.getName(), item.getCount()));
+    log.info("🛒 [고객 입력] 총 {}종", customerItems.size());
+    customerItems.forEach(item -> log.info("   - {}: {}개", item.getName(), item.getCount()));
+    
     List<PaymentResponse.MismatchItemDto> mismatchItems = findMismatchItems(aiItems, customerItems);
 
     boolean hasMismatch = !mismatchItems.isEmpty();
@@ -195,7 +203,8 @@ public class KioskService {
 
   private boolean hasAiResults(AnalysisSession session) {
     String ai = session.getAiDetectedItems();
-    return ai != null && !ai.isEmpty() && !ai.equals("[]");
+    // 빈 배열 []도 유효한 AI 결과 (상품 없음)
+    return ai != null && !ai.isEmpty();
   }
 
   /**

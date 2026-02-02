@@ -191,11 +191,14 @@ class FullSessionRecorder:
         }
         self.event_logs.append(event_record)
 
-    def stop_recording(self, auto_upload=True):
+    def stop_recording(self, auto_upload=True, video_id=None):
         if not self.is_recording:
             return None, None
 
         self.is_recording = False
+        
+        # video_id 매개변수로 전달받은 값 사용 (우선순위)
+        effective_video_id = video_id if video_id is not None else self.video_id
         
         # 1. 프레임 쓰기 스레드 종료 (큐 비우기 대기)
         if self.writer_thread and self.writer_thread.is_alive():
@@ -235,13 +238,13 @@ class FullSessionRecorder:
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
-        if auto_upload and self.video_id:
+        if auto_upload and effective_video_id:
             # duration 계산 (초 → 밀리초)
             duration_ms = int((time.time() - self.start_time) * 1000)
             
             threading.Thread(
                 target=upload_full_session_async,
-                args=(self.video_path, json_path, self.session_id, self.video_id, duration_ms)
+                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_ms)
             ).start()
         else:
             print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")

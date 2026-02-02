@@ -10,5 +10,5 @@ import lombok.NoArgsConstructor;
 public class DetectionItemDto {
 
   private String name;
-  private Integer aiCount;
+  private Integer count;
 }

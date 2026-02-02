@@ -249,11 +249,26 @@ public class EventService {
   public String saveMismatchToSession(AiMismatchEventRequest request) {
     Store store = findStoreBySession(request.getSessionId());
 
-    // 해당 Store의 최근 활성 AnalysisSession 조회
-    List<AnalysisStatus> activeStatuses = List.of(AnalysisStatus.PENDING, AnalysisStatus.PAYMENT_CHECKED);
-    AnalysisSession session = analysisSessionRepository
-        .findTopByStoreAndStatusInOrderByCreatedAtDesc(store, activeStatuses)
-        .orElseThrow(() -> new InvalidSessionException(request.getSessionId()));
+    // 1. sessionId로 직접 조회 (중복 방지)
+    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getSessionId())
+        .orElseGet(() -> {
+          // 2. sessionId로 못 찾았으면 Store의 최근 활성 세션 조회
+          List<AnalysisStatus> activeStatuses = List.of(AnalysisStatus.PENDING, AnalysisStatus.PAYMENT_CHECKED);
+          return analysisSessionRepository
+              .findTopByStoreAndStatusInOrderByCreatedAtDesc(store, activeStatuses)
+              .orElseGet(() -> {
+                // 3. 그래도 없으면 새로 생성
+                log.info("활성 AnalysisSession이 없어서 새로 생성: sessionId={}, storeId={}", 
+                    request.getSessionId(), store.getStoreId());
+                AnalysisSession newSession = AnalysisSession.builder()
+                    .sessionId(request.getSessionId())
+                    .store(store)
+                    .status(AnalysisStatus.PENDING)
+                    .expiresAt(LocalDateTime.now().plusMinutes(10))
+                    .build();
+                return analysisSessionRepository.save(newSession);
+              });
+        });
 
     // AI 인식 항목을 JSON으로 변환하여 세션에 저장
     String aiDetectedItemsJson = convertDetectionItemsToJson(request.getItems());
@@ -386,9 +401,6 @@ public class EventService {
           .map(item -> {
              String name = (String) item.get("name");
              Integer count = item.get("count") != null ? ((Number) item.get("count")).intValue() : 0;
-             if (count == 0 && item.containsKey("aiCount")) {
-                 count = ((Number) item.get("aiCount")).intValue();
-             }
              return new DetectionItemDto(name, count);
           })
           .collect(Collectors.toList());
@@ -408,7 +420,7 @@ public class EventService {
       AiDetectionItem detectionItem = AiDetectionItem.builder()
           .productName(productName)
           .count(0)
-          .aiCount(itemDto.getAiCount())
+          .aiCount(itemDto.getCount())
           .product(product)
           .event(event)
           .build();
