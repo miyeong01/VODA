@@ -94,7 +94,7 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     continue
                 
                 # 카메라 역할 확인
-                camera_role = frame_data.get("cameraRole", "MAIN_HALL")  # 기본값: MAIN_HALL
+                # camera_role = frame_data.get("cameraRole", "MAIN_HALL")  # 기본값: MAIN_HALL
 
                 # AI 파이프라인 실행 - 카메라 역할에 따라 분기
                 loop = asyncio.get_event_loop()
