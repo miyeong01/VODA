@@ -53,6 +53,7 @@ class SessionAIState:
         
         # 4. KIOSK 상품 분석용 최신 프레임 (단일 프레임만 유지)
         self.latest_kiosk_frame = None  # OpenCV 이미지 (BGR)
+        self.frame_timestamp = None  # 프레임 수신 시간 (재사용 방지)
 
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
