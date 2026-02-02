@@ -2,6 +2,7 @@ package com.ssafy.be.domain.video.dto.response;
 
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.enums.EventType;
+import com.ssafy.be.global.common.util.S3UrlUtil;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,7 +27,7 @@ public class VideoDetailResponse {
     private LocalDateTime endDateTime;
   }
 
-  public static VideoDetailResponse of(Video video) {
+  public static VideoDetailResponse of(Video video, S3UrlUtil s3UrlUtil) {
     List<EventInfo> events = video.getEvents().stream()
         .map(e -> EventInfo.builder()
             .eventId(e.getEventId())
@@ -38,7 +39,7 @@ public class VideoDetailResponse {
 
     return VideoDetailResponse.builder()
         .videoId(video.getVideoId())
-        .videoUrl(video.getVideoUrl())
+        .videoUrl(s3UrlUtil.toUrl(video.getVideoUrl())) // S3 키 → CloudFront URL
         .videoStartDateTime(video.getStartDateTime())
         .duration(video.getDuration())
         .events(events)

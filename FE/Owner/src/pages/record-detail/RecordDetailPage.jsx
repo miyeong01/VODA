@@ -160,7 +160,9 @@ function RecordDetailPage() {
   // 표시용 데이터 (API 우선, 없으면 state)
   const videoUrl = videoDetail?.videoUrl || stateRecord?.videoUrl
   const timestamp = formatDateDisplay(videoDetail?.videoStartDateTime || stateRecord?.startDateTime)
-  const duration = formatDuration(videoDetail?.duration || stateRecord?.durationSeconds)
+  // duration은 BE에서 ms 단위로 저장되므로 ÷ 1000 하여 초 단위로 변환
+  const durationInSeconds = videoDetail?.duration ? Math.floor(videoDetail.duration / 1000) : stateRecord?.durationSeconds
+  const duration = formatDuration(durationInSeconds)
   const timeRange = stateRecord?.timeRange || ''
 
   // 카테고리 목록 (API events에서 추출 또는 state에서)

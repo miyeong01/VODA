@@ -67,6 +67,8 @@ public class EventService {
   private final AnalysisSessionRepository analysisSessionRepository;
   private final VideoRepository videoRepository;
   private final ObjectMapper objectMapper;
+  private final com.ssafy.be.global.common.util.S3UrlUtil s3UrlUtil; // S3 URL 변환 유틸리티
+
 
   public EventListResponse getEvents(Long userId, Long storeId, EventListRequest request) {
     Store store = storeRepository.findById(storeId)
@@ -117,7 +119,7 @@ public class EventService {
 
     // 2. DTO 변환 및 Slice 메서드 활용
     List<EventSummaryResponse> eventDtos = eventSlice.getContent().stream()
-        .map(EventSummaryResponse::of)
+        .map(e -> EventSummaryResponse.of(e, s3UrlUtil)) // S3 URL 변환
         .collect(Collectors.toList());
 
     // 3. nextCursor 계산 (마지막 이벤트의 ID)
@@ -176,7 +178,7 @@ public class EventService {
       throw new StoreAccessDeniedException(); // 403
     }
 
-    return EventDetailResponse.of(event);
+    return EventDetailResponse.of(event, s3UrlUtil);
   }
 
   public MismatchResponse getMismatchResults(Long userId, Long eventId) {
