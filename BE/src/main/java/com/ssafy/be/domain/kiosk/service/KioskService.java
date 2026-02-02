@@ -199,7 +199,7 @@ public class KioskService {
      session.complete();
 
      // 4. AI 서버로 녹화 종료 요청
-     aiAnalysisService.stopVideoRecording(sessionId, hasMismatch);
+     aiAnalysisService.stopVideoRecording(sessionId, session.getStore().getSessionId(), hasMismatch);
   }
 
   // ==================== AI 결과 대기 ====================

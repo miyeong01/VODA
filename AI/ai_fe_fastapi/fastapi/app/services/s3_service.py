@@ -252,7 +252,8 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
 def upload_mismatch_session_and_notify(
     hall_video_path: str, hall_json_path: str, hall_video_id: Optional[int],
     kiosk_video_path: str, kiosk_json_path: str, kiosk_video_id: Optional[int],
-    session_id: str
+    session_id: str,  # analysisSessionId
+    store_session_id: str  # storeSessionId (Store 조회용)
 ):
     """
     Mismatch 발생 시: Hall/Kiosk 영상 업로드 + Video End + Mismatch End 알림
@@ -297,7 +298,7 @@ def upload_mismatch_session_and_notify(
                 thumb_key = None
             
             send_mismatch_event_end(
-                session_id=session_id,
+                session_id=store_session_id,  # storeSessionId로 Store 조회
                 hall_clip_url=hall_key,
                 kiosk_clip_url=kiosk_key,
                 end_time=datetime.now().isoformat(),

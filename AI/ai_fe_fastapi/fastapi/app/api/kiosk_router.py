@@ -161,18 +161,21 @@ async def analyze_products(request: KioskAnalyzeRequest):
         logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: storeSessionId={request.storeSessionId}")
         
         # ========== 2. AI 모델로 상품 인식 ==========
-        if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
+        # 프레임은 storeSessionId + KIOSK 카메라로 저장되므로 정확히 조회
+        frame_state = session_manager.get_session_by_id(request.storeSessionId, camera_role="KIOSK")
+        
+        if frame_state and frame_state.latest_kiosk_frame is not None and frame_state.frame_timestamp is not None:
             # 프레임 유효성 검증 (5초 이상 오래된 프레임 거부)
             import time
-            frame_age = time.monotonic() - state.frame_timestamp
+            frame_age = time.monotonic() - frame_state.frame_timestamp
             
             if frame_age > 5.0:
                 logger.warning(f"[API] 프레임이 너무 오래됨 ({frame_age:.1f}초). 새 프레임 필요.")
                 # 오래된 프레임 제거
-                state.latest_kiosk_frame = None
-                state.frame_timestamp = None
+                frame_state.latest_kiosk_frame = None
+                frame_state.frame_timestamp = None
             else:
-                logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape} (age: {frame_age:.1f}초)")
+                logger.info(f"[API] KIOSK 프레임 획득: {frame_state.latest_kiosk_frame.shape} (age: {frame_age:.1f}초)")
             
             # AI 모델로 상품 인식 (product_pipeline 사용)
             # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
@@ -182,7 +185,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 product_result = await loop.run_in_executor(
                     None,
                     run_product_pipeline,
-                    state.latest_kiosk_frame,
+                    frame_state.latest_kiosk_frame,
                     state
                 )
                 
@@ -201,7 +204,8 @@ async def analyze_products(request: KioskAnalyzeRequest):
                     items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
                     await notify_mismatch_event(
                         video_id=kiosk_video_id,
-                        session_id=request.sessionId,
+                        session_id=request.sessionId,  # analysisSessionId
+                        store_session_id=request.storeSessionId,  # storeSessionId
                         items=items_payload
                     )
                 
@@ -211,11 +215,11 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 detected_items = []
             
             # ✅ 상품 인식 완료 후 프레임 및 타임스탬프 초기화 (재사용 방지)
-            state.latest_kiosk_frame = None
-            state.frame_timestamp = None
+            frame_state.latest_kiosk_frame = None
+            frame_state.frame_timestamp = None
             logger.debug("[API] 프레임 및 타임스탬프 초기화 완료 (재사용 방지)")
         else:
-            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
+            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: storeSessionId={request.storeSessionId}")
             
         return KioskAnalyzeResponse(items=detected_items)
         
@@ -233,7 +237,8 @@ class VideoRecordRequest(BaseModel):
     - sessionId: 세션 ID
     - hasMismatch: 불일치 여부 (선택, 기본값 False)
     """
-    sessionId: str
+    sessionId: str  # analysisSessionId
+    storeSessionId: str = ""  # storeSessionId (Store 조회용)
     hasMismatch: bool = False
     # Legacy fields (optional)
     cameraRoles: List[str] = []
@@ -310,7 +315,8 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
                 args=(
                     hall_info["v"], hall_info["j"], hall_info["id"],
                     kiosk_info["v"], kiosk_info["j"], kiosk_info["id"],
-                    request.sessionId
+                    request.sessionId,  # analysisSessionId
+                    request.storeSessionId  # storeSessionId (Store 조회용)
                 )
             ).start()
         

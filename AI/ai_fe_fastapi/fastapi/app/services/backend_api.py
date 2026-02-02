@@ -155,13 +155,14 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
         return None
 
 
-async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> Optional[str]:
+async def notify_mismatch_event(video_id: int, session_id: str, store_session_id: str, items: list) -> Optional[str]:
     """
     상품 불일치 이벤트 알림 (비동기) - 추후 사용
     
     Args:
         video_id: 영상 ID
-        session_id: AI 세션 ID
+        session_id: analysisSessionId
+        store_session_id: storeSessionId (Store 조회용)
         items: 상품 리스트 [{"name": "콜라", "count": 2}, ...]
     
     Returns:
@@ -176,6 +177,7 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
     payload = {
         "videoId": video_id,
         "sessionId": session_id,
+        "storeSessionId": store_session_id,
         "startDateTime": start_datetime,
         "items": items
     }

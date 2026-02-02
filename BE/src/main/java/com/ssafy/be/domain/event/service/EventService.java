@@ -78,13 +78,6 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
-    // ▼▼▼▼▼ [여기 3줄 추가] 서버 콘솔에 범인을 출력합니다 ▼▼▼▼▼
-    System.out.println("================= [403 추적] =================");
-    System.out.println("👉 내 토큰 ID: " + userId + " (타입: " + userId.getClass().getSimpleName() + ")");
-    System.out.println("👉 점포 주인 ID: " + store.getUser().getUserId() + " (타입: " + store.getUser().getUserId().getClass().getSimpleName() + ")");
-    System.out.println("==============================================");
-    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
-
     LocalDate targetDate = request.getSearchDate() != null ? request.getSearchDate() : LocalDate.now();
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
@@ -249,7 +242,8 @@ public class EventService {
 
   @Transactional
   public String saveMismatchToSession(AiMismatchEventRequest request) {
-    Store store = findStoreBySession(request.getSessionId());
+    // storeSessionId로 Store 조회
+    Store store = findStoreBySession(request.getStoreSessionId());
 
     // 1. sessionId로 직접 조회 (중복 방지)
     AnalysisSession session = analysisSessionRepository.findBySessionId(request.getSessionId())

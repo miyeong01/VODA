@@ -10,12 +10,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AiVideoStopRequest {
-    private String sessionId;
+    private String sessionId;  // analysisSessionId
+    private String storeSessionId;  // storeSessionId
     private boolean hasMismatch;
 
-    public static AiVideoStopRequest stop(String sessionId, boolean hasMismatch) {
+    public static AiVideoStopRequest stop(String sessionId, String storeSessionId, boolean hasMismatch) {
         return AiVideoStopRequest.builder()
                 .sessionId(sessionId)
+                .storeSessionId(storeSessionId)
                 .hasMismatch(hasMismatch)
                 .build();
     }
