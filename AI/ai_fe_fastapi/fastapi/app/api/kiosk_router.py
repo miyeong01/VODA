@@ -154,6 +154,9 @@ async def analyze_products(request: KioskAnalyzeRequest):
             state.kiosk_clip_recorders[camera_role] = recorder
             logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
 
+        # ========== AI 차단 플래그 켜기 (결제 시작) ==========
+        session_manager.set_payment_in_progress(request.sessionId, True)
+        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: sessionId={request.sessionId}")
         
         # ========== 2. AI 모델로 상품 인식 ==========
         if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
