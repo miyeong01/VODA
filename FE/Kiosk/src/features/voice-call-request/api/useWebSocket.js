@@ -13,6 +13,24 @@ import SockJS from 'sockjs-client';
 export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCallEnded, onNotification) => {
   const clientRef = useRef(null);
 
+  // 콜백 함수들을 ref로 저장하여 최신 값 유지 (의존성 배열에서 제외)
+  const callbacksRef = useRef({
+    onCallAccepted,
+    onCallRejected,
+    onCallEnded,
+    onNotification
+  });
+
+  // 콜백이 변경되면 ref 업데이트
+  useEffect(() => {
+    callbacksRef.current = {
+      onCallAccepted,
+      onCallRejected,
+      onCallEnded,
+      onNotification
+    };
+  }, [onCallAccepted, onCallRejected, onCallEnded, onNotification]);
+
   useEffect(() => {
     // storeId가 없으면 연결하지 않음
     if (!storeId) {
@@ -54,27 +72,27 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
           const notification = JSON.parse(message.body);
           console.log('[Kiosk WebSocket] 알림 수신:', notification);
 
-          // 알림 타입에 따라 분기 처리
+          // 알림 타입에 따라 분기 처리 (최신 콜백 사용)
           switch (notification.type) {
             case 'CALL_ACCEPTED':
-              if (onCallAccepted) {
-                onCallAccepted(notification);
+              if (callbacksRef.current.onCallAccepted) {
+                callbacksRef.current.onCallAccepted(notification);
               }
               break;
             case 'CALL_REJECTED':
-              if (onCallRejected) {
-                onCallRejected(notification);
+              if (callbacksRef.current.onCallRejected) {
+                callbacksRef.current.onCallRejected(notification);
               }
               break;
             case 'CALL_ENDED':
-              if (onCallEnded) {
-                onCallEnded(notification);
+              if (callbacksRef.current.onCallEnded) {
+                callbacksRef.current.onCallEnded(notification);
               }
               break;
             default:
               if (notification.type === 'THEFT') {
-                if (onNotification) {
-                  onNotification(notification);
+                if (callbacksRef.current.onNotification) {
+                  callbacksRef.current.onNotification(notification);
                 }
               } else {
                 console.log('[Kiosk WebSocket] 알 수 없는 알림 타입:', notification.type);
@@ -113,7 +131,7 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
         clientRef.current.deactivate();
       }
     };
-  }, [storeId, onCallAccepted, onCallRejected, onCallEnded, onNotification]);
+  }, [storeId]); // storeId만 의존성으로 유지
 
   return {
     client: clientRef.current,
