@@ -35,7 +35,7 @@ public class AiAnalysisService {
 	 * 1. KIOSK 카메라로 사진 촬영 및 상품 분석
 	 * 2. KIOSK, MAIN_HALL 카메라 영상 녹화 시작
 	 */
-	public AiProductAnalysisResponse analyzeProducts(String sessionId) {
+	public AiProductAnalysisResponse analyzeProducts(String sessionId, String storeSessionId) {
 		String apiUrl = aiServerUrl + "/kiosk/analyze";
 
 		List<String> cameraRoles = Arrays.asList(
@@ -44,6 +44,7 @@ public class AiAnalysisService {
 
 		AiProductAnalysisRequest requestDto = AiProductAnalysisRequest.builder()
 				.sessionId(sessionId)
+				.storeSessionId(storeSessionId)
 				.cameraRoles(cameraRoles)
 				.build();
 
@@ -52,7 +53,7 @@ public class AiAnalysisService {
 		HttpEntity<AiProductAnalysisRequest> requestEntity = new HttpEntity<>(requestDto, headers);
 
 		try {
-			log.info("AI 서버로 상품 분석 및 녹화 시작 요청: sessionId={}, cameras={}", sessionId, cameraRoles);
+			log.info("AI 서버로 상품 분석 및 녹화 시작 요청: sessionId={}, storeSessionId={}, cameras={}", sessionId, storeSessionId, cameraRoles);
 			AiProductAnalysisResponse response = restTemplate.postForObject(
 					apiUrl, requestEntity, AiProductAnalysisResponse.class);
 			log.info("AI 상품 분석 및 녹화 시작 완료: items={}", response != null ? response.getItems().size() : 0);

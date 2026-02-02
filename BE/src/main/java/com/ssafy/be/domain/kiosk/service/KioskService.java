@@ -77,7 +77,7 @@ public class KioskService {
     log.info("새로운 분석 세션 생성: sessionId={}, storeId={}", sessionId, storeId);
 
     // AI 분석 시작 요청
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
+    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId, store.getSessionId());
 
     log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
     
