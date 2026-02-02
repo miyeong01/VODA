@@ -72,7 +72,9 @@ public class KioskService {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
-    String sessionId = store.getSessionId();
+    // 매번 새로운 sessionId 생성 (AnalysisSession 재사용 방지)
+    String sessionId = UUID.randomUUID().toString();
+    log.info("새로운 분석 세션 생성: sessionId={}, storeId={}", sessionId, storeId);
 
     // AI 분석 시작 요청
     AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
