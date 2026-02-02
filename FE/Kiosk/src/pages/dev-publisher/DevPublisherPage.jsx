@@ -67,13 +67,14 @@ function CameraPanel({ cameraId, sessionId }) {
       </div>
 
       <div className={styles.controls}>
-        <input
-          type="text"
+        <select
           value={cameraName}
           onChange={(e) => updateCameraName(e.target.value)}
-          placeholder="카메라 이름"
           className={styles.nameInput}
-        />
+        >
+          <option value="KIOSK">KIOSK</option>
+          <option value="MAIN_HALL">MAIN_HALL</option>
+        </select>
 
         <select
           value={selectedDevice}

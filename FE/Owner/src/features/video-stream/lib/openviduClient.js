@@ -60,7 +60,7 @@ const parseConnectionData = (data) => {
       if (typeof parsed.clientData === 'string') {
         try {
           const innerParsed = JSON.parse(parsed.clientData);
-          return innerParsed.name || innerParsed.clientData || parsed.clientData;
+          return innerParsed.cameraRole || innerParsed.name || parsed.clientData;
         } catch {
           // JSON이 아닌 단순 문자열이면 그대로 반환 (예: "CAM1")
           return parsed.clientData;
@@ -68,11 +68,11 @@ const parseConnectionData = (data) => {
       }
       // clientData가 객체인 경우
       if (typeof parsed.clientData === 'object') {
-        return parsed.clientData.name || parsed.clientData.clientData || '알 수 없음';
+        return parsed.clientData.cameraRole || parsed.clientData.name || '알 수 없음';
       }
     }
 
-    return parsed.name || '알 수 없음';
+    return parsed.cameraRole || parsed.name || '알 수 없음';
   } catch {
     return data || '알 수 없음';
   }
