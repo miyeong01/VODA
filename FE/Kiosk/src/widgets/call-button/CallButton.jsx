@@ -19,13 +19,21 @@ export function CallButton({ disabled = false }) {
 
   // WebSocket 알림 핸들러
   const handleCallAccepted = (notification) => {
-    console.log('[CallButton] 🔔 통화 수락됨:', notification);
+    console.log('[CallButton] 🔔 통화 수락됨!');
+    console.log('[CallButton] 📋 전체 notification:', JSON.stringify(notification, null, 2));
     console.log('[CallButton] 📋 notification.data:', notification.data);
     console.log('[CallButton] 🆔 notification.sessionId:', notification.sessionId);
     console.log('[CallButton] 🆔 notification.data?.sessionId:', notification.data?.sessionId);
 
     const receivedSessionId = notification.data?.sessionId || notification.sessionId || notification.callId;
     console.log('[CallButton] ✅ 최종 sessionId:', receivedSessionId);
+
+    if (!receivedSessionId) {
+      console.error('[CallButton] ❌ sessionId를 받지 못했습니다!');
+      alert('세션 정보를 받지 못했습니다. 다시 시도해주세요.');
+      resetRequest();
+      return;
+    }
 
     setSessionId(receivedSessionId);
     acceptRequest();
@@ -146,18 +154,27 @@ export function CallButton({ disabled = false }) {
       console.log('[CallButton] ✅ 사용할 sessionId:', sessionId);
       console.log('[CallButton] ✅ 사용할 callId:', callId);
 
+      // ⭐ sessionId validation
+      if (!sessionId) {
+        console.error('[CallButton] ❌ sessionId가 없습니다!');
+        alert('세션 ID가 없어 통화를 시작할 수 없습니다. 다시 시도해주세요.');
+        resetRequest();
+        return;
+      }
+
       // 양방향 음성 통신 시작
       console.log('[CallButton] connect() 호출 중... sessionId:', sessionId, 'role: KIOSK, callId:', callId);
       await connect(sessionId, 'KIOSK', callId);
-      console.log('[CallButton] connect() 완료');
+      console.log('[CallButton] ✅ connect() 완료');
 
       // 통화 화면으로 이동
       console.log('[CallButton] navigate("/communication") 호출');
       navigate('/communication');
 
-      console.log('[CallButton] 양방향 통화 시작 완료');
+      console.log('[CallButton] ✅ 양방향 통화 시작 완료');
     } catch (error) {
-      console.error('[CallButton] 통화 시작 실패:', error);
+      console.error('[CallButton] ❌ 통화 시작 실패:', error);
+      alert('통화 연결에 실패했습니다: ' + (error.message || '알 수 없는 오류'));
       resetRequest();
     }
   };

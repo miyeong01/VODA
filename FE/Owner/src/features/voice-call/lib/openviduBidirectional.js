@@ -42,9 +42,16 @@ class OpenViduBidirectional {
         this.audioElement.srcObject = event.stream.getMediaStream();
         this.audioElement.autoplay = true;
         this.audioElement.volume = 1.0;
+        this.audioElement.id = 'remote-audio-owner';
         document.body.appendChild(this.audioElement);
 
-        console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작');
+        // ⭐ 명시적으로 play() 호출하여 autoplay 차단 해결
+        this.audioElement.play().then(() => {
+          console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작');
+        }).catch(err => {
+          console.error('[OpenViduBidirectional] ❌ autoplay 차단됨:', err);
+          console.warn('[OpenViduBidirectional] 💡 페이지를 클릭하면 소리가 재생됩니다.');
+        });
 
         if (onStreamCreated) {
           onStreamCreated(this.subscriber);
@@ -76,15 +83,22 @@ class OpenViduBidirectional {
       // Publisher 발행
       await this.session.publish(this.publisher);
 
-      // 🔍 Publisher 오디오 트랙 확인
+      // 🔍 Publisher 오디오 트랙 상태 확인
       const audioTrack = this.publisher.stream.getMediaStream().getAudioTracks()[0];
       console.log('[OpenViduBidirectional] 로컬 오디오 발행 시작');
       console.log('[OpenViduBidirectional] 🔊 오디오 트랙:', {
         hasAudio: this.publisher.stream.hasAudio,
         audioEnabled: audioTrack?.enabled,
         audioLabel: audioTrack?.label,
-        readyState: audioTrack?.readyState
+        readyState: audioTrack?.readyState,
+        muted: audioTrack?.muted
       });
+
+      // ⚠️ 오디오 트랙이 muted 상태면 강제로 unmute
+      if (audioTrack && audioTrack.muted) {
+        audioTrack.enabled = true;
+        console.log('[OpenViduBidirectional] ⚠️ 오디오 트랙 unmute 처리 완료');
+      }
 
       this.connectionState = 'connected';
 
