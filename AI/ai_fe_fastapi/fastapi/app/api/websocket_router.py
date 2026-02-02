@@ -127,7 +127,7 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                     current_state.latest_kiosk_frame = image
                     # 프레임 수신 시간 기록
                     import time
-                    current_state.frame_timestamp = time.time()
+                    current_state.frame_timestamp = time.monotonic()
                     
                     # [NEW] 미결제 클립 레코더에 프레임 전달
                     if current_state.kiosk_clip_recorders.get("KIOSK"):

@@ -159,7 +159,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
         if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
             # 프레임 유효성 검증 (5초 이상 오래된 프레임 거부)
             import time
-            frame_age = time.time() - state.frame_timestamp
+            frame_age = time.monotonic() - state.frame_timestamp
             
             if frame_age > 5.0:
                 logger.warning(f"[API] 프레임이 너무 오래됨 ({frame_age:.1f}초). 새 프레임 필요.")
