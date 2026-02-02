@@ -45,10 +45,26 @@ class OpenViduBidirectional {
         this.audioElement.id = 'remote-audio-bidirectional-owner';
         this.audioElement.srcObject = event.stream.getMediaStream();
         this.audioElement.autoplay = true;
+        this.audioElement.playsInline = true;
         this.audioElement.volume = 1.0;
         document.body.appendChild(this.audioElement);
 
-        console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작 - srcObject 설정됨');
+        // 명시적으로 play() 호출 (브라우저 자동재생 정책 대응)
+        this.audioElement.play()
+          .then(() => {
+            console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작');
+          })
+          .catch((err) => {
+            console.error('[OpenViduBidirectional] ❌ 오디오 재생 실패 (자동재생 정책):', err);
+            // 사용자 상호작용 후 재생 시도를 위해 이벤트 리스너 추가
+            const playOnInteraction = () => {
+              this.audioElement?.play().catch(console.error);
+              document.removeEventListener('click', playOnInteraction);
+            };
+            document.addEventListener('click', playOnInteraction);
+          });
+
+        console.log('[OpenViduBidirectional] ✅ 원격 오디오 구독 완료 - srcObject 설정됨');
 
         if (onStreamCreated) {
           onStreamCreated(this.subscriber);
