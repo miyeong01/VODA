@@ -361,6 +361,17 @@ class RealTimeClipRecorder:
         
         h, w = frames[0].shape[:2]
         
+        # 너비와 높이를 짝수로 맞춤 (H.264/YUV420p 필수)
+        if w % 2 != 0:
+            w -= 1
+        if h % 2 != 0:
+            h -= 1
+        
+        # 해상도가 보정되었다면 모든 프레임을 리사이즈
+        if frames[0].shape[:2] != (h, w):
+            import cv2
+            frames = [cv2.resize(f, (w, h)) for f in frames]
+        
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
         try:
             # GPU 시도
@@ -368,7 +379,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -399,7 +410,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
