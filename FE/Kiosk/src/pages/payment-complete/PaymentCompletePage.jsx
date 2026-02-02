@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import KioskComplete from '@/assets/KioskComplete.png';
+import { endPayment } from '@/features/payment/api/endPayment';
 import styles from './PaymentCompletePage.module.css';
 
 export function PaymentCompletePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [countdown, setCountdown] = useState(5);
+
+  // 결제 완료 페이지 (endPayment는 ProductScanPage에서 이미 호출됨)
+  // 중복 호출 방지를 위해 제거
+  useEffect(() => {
+    // endPayment는 ProductScanPage에서 처리하므로 여기서는 호출하지 않음
+  }, [location.state]);
+
 
   useEffect(() => {
     if (countdown <= 0) {
@@ -19,6 +28,7 @@ export function PaymentCompletePage() {
 
     return () => clearTimeout(timer);
   }, [countdown, navigate]);
+
 
   return (
     <div className={styles.container}>

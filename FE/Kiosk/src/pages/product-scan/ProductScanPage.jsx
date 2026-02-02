@@ -4,6 +4,7 @@ import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
 import { processPayment, endPayment } from '@/features/payment';
 import { searchItems } from '@/features/item-search/api/searchItems';
+import useKioskStore from '@/features/store/model/useKioskStore';
 import styles from './ProductScanPage.module.css';
 
 export function ProductScanPage() {
@@ -125,32 +126,29 @@ export function ProductScanPage() {
 
   // 결제 처리
   const handlePayment = async () => {
-    // ========== [AI 연동 후] 아래 주석 해제 (시작) ==========
-    // try {
-    //   const customerItems = cartItems.map((item) => ({
-    //     name: item.name,
-    //     count: item.quantity,
-    //   }));
-    //   const response = await processPayment(analysisSessionId, customerItems);
-    //   if (response.data.hasMismatch) {
-    //     if (response.data.mismatchItems && response.data.mismatchItems.length > 0) {
-    //       const firstMismatch = response.data.mismatchItems[0];
-    //       setMismatchedProduct({ name: firstMismatch.name, quantity: firstMismatch.aiCount });
-    //     }
-    //     setShowMismatchModal(true);
-    //   } else {
-    //     await endPayment(analysisSessionId, false);
-    //     navigate('/payment-complete');
-    //   }
-    // } catch (error) {
-    //   console.error('결제 처리 실패:', error);
-    // }
-    // ========== [AI 연동 후] 주석 해제 (끝) ==========
-
-    // ========== [AI 연동 후] 아래 임시 코드 삭제 (시작) ==========
-    setMismatchedProduct({ name: '테스트 상품', quantity: 1 });
-    setShowMismatchModal(true);
-    // ========== [AI 연동 후] 임시 코드 삭제 (끝) ==========
+    try {
+      const customerItems = cartItems.map((item) => ({
+        name: item.name,
+        count: item.quantity,
+      }));
+      const response = await processPayment(analysisSessionId, customerItems);
+      if (response.data.hasMismatch) {
+        if (response.data.mismatchItems && response.data.mismatchItems.length > 0) {
+          const firstMismatch = response.data.mismatchItems[0];
+          // 차이값 계산: 고객이 더 많이 입력 또는 AI가 더 많이 감지
+          const diff = Math.abs(firstMismatch.customerCount - firstMismatch.aiCount);
+          setMismatchedProduct({ name: firstMismatch.name, quantity: diff });
+        }
+        setShowMismatchModal(true);
+      } else {
+        // sessionId는 OpenVidu sessionId (AI 제어용)
+        const sessionId = useKioskStore.getState().sessionId;
+        await endPayment(analysisSessionId, sessionId, false);
+        navigate('/payment-complete');
+      }
+    } catch (error) {
+      console.error('결제 처리 실패:', error);
+    }
   };
 
   // 모달 닫기 (확인 버튼) - 장바구니 화면 유지
@@ -160,24 +158,21 @@ export function ProductScanPage() {
 
   // 결제 진행 (불일치 무시하고 결제)
   const handleProceedPayment = async () => {
-    // ========== [AI 연동 후] 아래 주석 해제 (시작) ==========
-    /*
     try {
-      // confirmPayment API는 백엔드에서 제거됨 -> 로컬 상태나 endPayment만 호출
       // 불일치(true) 상태로 종료 처리
-      await endPayment(analysisSessionId, true);
+      // sessionId는 OpenVidu sessionId (AI 제어용)
+      const sessionId = useKioskStore.getState().sessionId;
+      await endPayment(analysisSessionId, sessionId, true);
       setShowMismatchModal(false);
-      navigate('/payment-complete');
+      navigate('/payment-complete', {
+        state: {
+          analysisSessionId,
+          hasMismatch: true
+        }
+      });
     } catch (error) {
       console.error('결제 확인 실패:', error);
     }
-    */
-    // ========== [AI 연동 후] 주석 해제 (끝) ==========
-
-    // ========== [AI 연동 후] 아래 임시 코드 삭제 (시작) ==========
-    setShowMismatchModal(false);
-    navigate('/payment-complete');
-    // ========== [AI 연동 후] 임시 코드 삭제 (끝) ==========
   };
 
   return (

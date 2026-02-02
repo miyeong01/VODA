@@ -1,6 +1,7 @@
 package com.ssafy.be.domain.kiosk.entity;
 
 import com.ssafy.be.domain.store.entity.Store;
+import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -13,7 +14,7 @@ import java.time.LocalDateTime;
 @Table(name = "analysis_sessions")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AnalysisSession {
+public class AnalysisSession extends BaseEntity {
 
   @Id
   @Column(length = 36)
@@ -52,21 +53,17 @@ public class AnalysisSession {
   private LocalDateTime endDateTime;
 
   @Column(nullable = false)
-  private LocalDateTime createdAt;
-
-  @Column(nullable = false)
   private LocalDateTime expiresAt;
 
   @Builder
   private AnalysisSession(String sessionId, Store store, Long videoId, String aiDetectedItems,
-      AnalysisStatus status, LocalDateTime startDateTime, LocalDateTime createdAt, LocalDateTime expiresAt) {
+      AnalysisStatus status, LocalDateTime startDateTime, LocalDateTime expiresAt) {
     this.sessionId = sessionId;
     this.store = store;
     this.videoId = videoId;
     this.aiDetectedItems = aiDetectedItems;
     this.status = status;
     this.startDateTime = startDateTime;
-    this.createdAt = createdAt;
     this.expiresAt = expiresAt;
   }
 
@@ -75,7 +72,6 @@ public class AnalysisSession {
         .sessionId(sessionId)
         .store(store)
         .status(AnalysisStatus.PENDING)
-        .createdAt(LocalDateTime.now())
         .expiresAt(LocalDateTime.now().plusMinutes(10))
         .build();
   }

@@ -3,6 +3,7 @@ package com.ssafy.be.domain.event.dto.response;
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.video.entity.Video;
 import com.ssafy.be.global.common.enums.EventType;
+import com.ssafy.be.global.common.util.S3UrlUtil;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,15 +32,15 @@ public class EventDetailResponse {
     private String clipUrl;
   }
 
-  public static EventDetailResponse of(Event e) {
+  public static EventDetailResponse of(Event e, S3UrlUtil s3UrlUtil) {
     Video v = e.getVideo();
     List<VideoInfo> videoList = new ArrayList<>();
 
-    // 공통
+    // 공통 (THEFT, MISMATCH 모두)
     if (e.getClipUrl() != null && !e.getClipUrl().isEmpty()) {
       videoList.add(VideoInfo.builder()
           .cameraRole("MAIN_HALL")
-          .clipUrl(e.getClipUrl())
+          .clipUrl(s3UrlUtil.toUrl(e.getClipUrl())) // S3 키 → CloudFront URL
           .build());
     }
 
@@ -48,7 +49,7 @@ public class EventDetailResponse {
       if (e.getKioskClipUrl() != null && !e.getKioskClipUrl().isEmpty()) {
         videoList.add(VideoInfo.builder()
             .cameraRole("KIOSK")
-            .clipUrl(e.getKioskClipUrl())
+            .clipUrl(s3UrlUtil.toUrl(e.getKioskClipUrl())) // S3 키 → CloudFront URL
             .build());
       }
     }

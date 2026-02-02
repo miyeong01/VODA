@@ -67,6 +67,13 @@ class ProductDetectionService:
                     logger.warning("⚠️ [Product Detection] YAML 파일 형식 오류, 모델에서 클래스 정보 추출")
                     self.class_names = self.model.names
                 
+                # 한글 매핑 로드 (DB와 일치)
+                if 'id_to_korean' in class_data:
+                    self.korean_names = {int(k): v for k, v in class_data['id_to_korean'].items()}
+                    logger.info(f"✅ [Product Detection] 한글 매핑 로드 완료: {self.korean_names}")
+                else:
+                    self.korean_names = None  # 한글 매핑 없으면 영문 사용
+                
                 logger.info(f"✅ [Product Detection] YAML에서 클래스 로드 완료: {self.class_names}")
             else:
                 # 모델에서 클래스 이름 자동 추출
@@ -74,9 +81,13 @@ class ProductDetectionService:
                     logger.warning(f"⚠️ [Product Detection] YAML 파일을 찾을 수 없음: {class_info_yaml}")
                 logger.info("📦 [Product Detection] 모델에서 클래스 정보 자동 추출")
                 self.class_names = self.model.names  # {0: '새우깡', 1: '포카칩', ...}
+                self.korean_names = None
             
             logger.info(f"✅ [Product Detection] 모델 로드 완료")
-            logger.info(f"📦 [Product Detection] 인식 가능 상품: {list(self.class_names.values())}")
+            if self.korean_names:
+                logger.info(f"📦 [Product Detection] 인식 가능 상품 (한글): {list(self.korean_names.values())}")
+            else:
+                logger.info(f"📦 [Product Detection] 인식 가능 상품: {list(self.class_names.values())}")
             
         except FileNotFoundError:
             logger.error(f"❌ [Product Detection] 모델 파일을 찾을 수 없습니다: {model_path}")
@@ -144,20 +155,23 @@ class ProductDetectionService:
             return []
     
     
-    def _map_class_to_product(self, class_id: int) -> str:
+    def _map_class_to_product(self, class_id):
         """
-        클래스 ID를 상품명으로 변환 (내부 헬퍼 메서드)
+        클래스 ID를 상품명으로 매핑
         
         Args:
-            class_id: YOLO 모델이 출력한 클래스 ID
+            class_id: YOLO 모델이 반환한 클래스 ID
         
         Returns:
-            상품명 (예: "새우깡")
+            상품명 (한글 매핑이 있으면 한글, 없으면 영문)
         """
-        if class_id in self.class_names:
+        # 한글 매핑 우선 사용
+        if self.korean_names and class_id in self.korean_names:
+            return self.korean_names[class_id]
+        # 한글 매핑 없으면 영문 사용
+        elif class_id in self.class_names:
             return self.class_names[class_id]
         else:
-            # 매핑되지 않은 클래스는 "Unknown_<ID>" 형식으로 반환
             logger.warning(f"⚠️ [Product Detection] 알 수 없는 클래스 ID: {class_id}")
             return f"Unknown_{class_id}"
 

@@ -41,19 +41,12 @@ public class VideoService {
   private final CameraRepository cameraRepository;
   private final EventRepository eventRepository;
   private final StoreRepository storeRepository;
+  private final com.ssafy.be.global.common.util.S3UrlUtil s3UrlUtil; // S3 URL 변환
 
   public VideoListResponse getVideoRecords(Long userId, Long storeId, VideoListRequest request) {
     // 1. 권한 체크
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
-    
-    // ▼▼▼▼▼ [디버깅] VideoService 403 추적 ▼▼▼▼▼
-    System.out.println("========== [VideoService 403 추적] ==========");
-    System.out.println("👉 내 토큰 ID: " + userId + " (타입: " + userId.getClass().getSimpleName() + ")");
-    System.out.println("👉 점포 주인 ID: " + store.getUser().getUserId() + " (타입: " + store.getUser().getUserId().getClass().getSimpleName() + ")");
-    System.out.println("👉 equals() 결과: " + store.getUser().getUserId().equals(userId));
-    System.out.println("============================================");
-    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
     
     if (!store.getUser().getUserId().equals(userId)) {
       throw new StoreAccessDeniedException();
@@ -103,7 +96,7 @@ public class VideoService {
               .map(e -> e.getCategory().name())
               .distinct()
               .toList();
-          return VideoResponse.of(v, categories);
+          return VideoResponse.of(v, categories, s3UrlUtil); // S3 URL 변환
         })
         .toList();
 
@@ -158,7 +151,7 @@ public class VideoService {
       throw new StoreAccessDeniedException();
     }
 
-    return VideoDetailResponse.of(video);
+    return VideoDetailResponse.of(video, s3UrlUtil); // S3 URL 변환
   }
 
   /**

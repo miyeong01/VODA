@@ -51,22 +51,11 @@ class FullSessionRecorder:
         if self.is_recording:
             return
         
-        # 1. videoId 설정 (외부에서 전달받거나 API 호출)
+        # 1. videoId 설정 (외부에서 전달받음)
         if request_video_id:
-            if video_id:
-                # inference_pipeline에서 이미 받은 videoId 사용
-                self.video_id = video_id
-                print(f"✅ [Full] videoId 전달받음: {video_id}")
-            else:
-                # 백업: 직접 API 호출 (inference_pipeline에서 호출 안 했을 경우)
-                print(f"🎬 [Full] 백엔드에 videoId 요청 중...")
-                self.video_id = asyncio.run(notify_video_start(
-                    session_id=self.session_id,
-                    camera_role="MAIN_HALL"
-                ))
-            
+            self.video_id = video_id  # 외부에서 전달받은 값 사용
             if not self.video_id:
-                print(f"❌ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
+                print(f"⚠️ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
                 print(f"⚠️ [Full] S3 업로드 및 Backend 알림은 생략됩니다.")
         else:
             # videoId 요청 비활성화 (키오스크 녹화 등)
@@ -202,11 +191,14 @@ class FullSessionRecorder:
         }
         self.event_logs.append(event_record)
 
-    def stop_recording(self, auto_upload=True):
+    def stop_recording(self, auto_upload=True, video_id=None):
         if not self.is_recording:
             return None, None
 
         self.is_recording = False
+        
+        # video_id 매개변수로 전달받은 값 사용 (우선순위)
+        effective_video_id = video_id if video_id is not None else self.video_id
         
         # 1. 프레임 쓰기 스레드 종료 (큐 비우기 대기)
         if self.writer_thread and self.writer_thread.is_alive():
@@ -245,14 +237,20 @@ class FullSessionRecorder:
             
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
+        # ========== AI 차단 플래그 끄기 (손님 퇴장) ==========
+        # 손님이 매장에서 완전히 나갔으므로 AI 절도 감지 재개
+        from app.services.session_manager import session_manager
+        session_manager.set_payment_in_progress(self.session_id, False)
+        print(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
+        
         # S3 업로드 + 백엔드 API 호출 (비동기)
-        if auto_upload and self.video_id:
+        if auto_upload and effective_video_id:
             # duration 계산 (초 → 밀리초)
             duration_ms = int((time.time() - self.start_time) * 1000)
             
             threading.Thread(
                 target=upload_full_session_async,
-                args=(self.video_path, json_path, self.session_id, self.video_id, duration_ms)
+                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_ms)
             ).start()
         else:
             print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
@@ -302,12 +300,38 @@ class RealTimeClipRecorder:
                 else:
                     ai_score = 80  # 기본값
                 
-                event_id = asyncio.run(notify_theft_event(
-                    video_id=state.current_video_id,
-                    session_id=session_id,
-                    camera_role=state.camera_role,
-                    ai_score=ai_score
-                ))
+                # 새 이벤트 루프 생성 (스레드에서 실행될 수 있으므로)
+                try:
+                    loop = asyncio.get_event_loop()
+                    if loop.is_running():
+                        # 이미 실행 중인 루프가 있으면 새로 생성
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                        event_id = loop.run_until_complete(notify_theft_event(
+                            video_id=state.current_video_id,
+                            session_id=session_id,
+                            camera_role=state.camera_role,
+                            ai_score=ai_score
+                        ))
+                        loop.close()
+                    else:
+                        event_id = loop.run_until_complete(notify_theft_event(
+                            video_id=state.current_video_id,
+                            session_id=session_id,
+                            camera_role=state.camera_role,
+                            ai_score=ai_score
+                        ))
+                except RuntimeError:
+                    # 루프가 없으면 새로 생성
+                    loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(loop)
+                    event_id = loop.run_until_complete(notify_theft_event(
+                        video_id=state.current_video_id,
+                        session_id=session_id,
+                        camera_role=state.camera_role,
+                        ai_score=ai_score
+                    ))
+                    loop.close()
                 
                 if event_id:
                     state.current_theft_event_id = event_id
@@ -328,17 +352,31 @@ class RealTimeClipRecorder:
         # deque는 thread-safe 하지 않을 수 있으므로 list로 복사해서 넘김
         frames_snapshot = list(self.buffer)
         
+        # event_id 가져오기 (이미 생성됨)
+        event_id = state.current_theft_event_id if state else None
+        
         threading.Thread(
             target=self._save_task,
-            args=(filepath, frames_snapshot, session_id, video_id)  # video_id 추가
+            args=(filepath, frames_snapshot, session_id, video_id, event_id)  # event_id 추가
         ).start()
         
         return filepath
 
-    def _save_task(self, filepath, frames, session_id, video_id):
+    def _save_task(self, filepath, frames, session_id, video_id, event_id):
         if not frames: return
         
         h, w = frames[0].shape[:2]
+        
+        # 너비와 높이를 짝수로 맞춤 (H.264/YUV420p 필수)
+        if w % 2 != 0:
+            w -= 1
+        if h % 2 != 0:
+            h -= 1
+        
+        # 해상도가 보정되었다면 모든 프레임을 리사이즈
+        if frames[0].shape[:2] != (h, w):
+            import cv2
+            frames = [cv2.resize(f, (w, h)) for f in frames]
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
         try:
@@ -347,7 +385,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -378,7 +416,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -397,8 +435,13 @@ class RealTimeClipRecorder:
             
             print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
         
-        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
+        # event_id가 없으면 S3 업로드 생략
+        if not event_id:
+            print(f"⚠️ [Clip] event_id가 없어서 S3 업로드 생략")
+            return
+        
+        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 종료 API 호출 (비동기)
         threading.Thread(
             target=upload_clip_with_thumbnail_and_notify,
-            args=(filepath, session_id, video_id)
+            args=(filepath, session_id, video_id, event_id)  # event_id 추가
         ).start()
