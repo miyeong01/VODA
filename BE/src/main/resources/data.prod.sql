@@ -80,26 +80,7 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 
 
 -- ==========================================
--- 4. Kiosks (키오스크 매핑)
--- ==========================================
--- * 주의: kiosks 테이블이 없다면 이 부분은 스킵하거나 해당 테이블 구조에 맞춰야 함.
--- * 기존 data.sql에는 kiosks 테이블 insert가 없었으나, 사용자가 'kiosk(1개- voda_E105로 serial number하기)'를 요청함.
--- * 만약 kiosks 테이블이 없다면 stores나 다른 곳에 매핑되어 있을 수 있음.
--- * 확인 결과: KioskController 로직상 DB에 'kiosk' 테이블을 직접 조회하는 부분은 KioskEntity가 존재할 것으로 추정됨.
--- * 하지만 data.sql에는 kiosks insert문이 없었음. (DDL 확인 필요할 수 있음)
--- * 일단 사용자 요청에 따라 kiosks 테이블이 있다고 가정하고 추가하거나, 혹은 생략하고 .env 설정으로 갈음될 수도 있음.
--- * 여기서는 Kiosk Entity가 최근 추가되었다고 가정하고 Insert문 작성. (없으면 에러날 수 있으니 주의)
--- * (실제로는 Kiosk 엔티티 구현 단계에서 생성했을 것임)
-
-INSERT INTO kiosks (kiosk_id, store_id, serial_number, is_deleted, created_at, updated_at) VALUES
-(1, 1, 'voda_E105_1', false, NOW(), NOW()),
-(2, 2, 'voda_E105_2', false, NOW(), NOW()),
-(3, 3, 'voda_E105_3', false, NOW(), NOW());
-
-
-
--- ==========================================
--- 5. Products (상품 10개)
+-- 4. Products (상품 10개)
 -- ==========================================
 INSERT INTO products (barcode, name, is_deleted, created_at, updated_at) VALUES
 ('8801234001001', '빼빼로', false, NOW(), NOW()),
@@ -114,7 +95,7 @@ INSERT INTO products (barcode, name, is_deleted, created_at, updated_at) VALUES
 ('8801234010010', '오징어땅콩', false, NOW(), NOW());
 
 -- ==========================================
--- 6. Store Products (점포별 재고)
+-- 5. Store Products (점포별 재고)
 -- ==========================================
 INSERT INTO store_products (barcode, store_id, count, is_deleted, created_at, updated_at) VALUES
 ('8801234001001', 1, 50, false, NOW(), NOW()), -- 빼빼로
@@ -129,7 +110,7 @@ INSERT INTO store_products (barcode, store_id, count, is_deleted, created_at, up
 ('8801234010010', 1, 15, false, NOW(), NOW()); -- 오징어땅콩
 
 -- ==========================================
--- 7. Videos (샘플 10개)
+-- 6. Videos (샘플 10개)
 -- ==========================================
 INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, is_deleted, created_at, updated_at) VALUES
 (1, 'https://voda-s3.ssafy.io/videos/busan_001.mp4', 600, NOW() - interval '1 hour', 1, false, NOW(), NOW()),
@@ -147,7 +128,7 @@ INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, i
 SELECT setval('videos_video_id_seq', 11, false);
 
 -- ==========================================
--- 8. Events (샘플 10개)
+-- 7. Events (샘플 10개)
 -- ==========================================
 INSERT INTO events (store_id, video_id, category, ai_score, ai_message, start_date_time, end_date_time, clip_url, thumbnail_url, is_deleted, created_at, updated_at) VALUES
 (1, 1, 'THEFT', 85, '상품 은닉 의심 행동 감지', NOW() - interval '55 minute', NOW() - interval '54 minute', 'https://voda-s3.ssafy.io/clips/1_1_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_1_1.jpg', false, NOW(), NOW()),

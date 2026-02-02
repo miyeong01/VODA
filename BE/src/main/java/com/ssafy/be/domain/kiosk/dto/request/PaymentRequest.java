@@ -10,6 +10,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PaymentRequest {
 
-  private String analysisSessionId;
+  // analysisSessionId는 path variable로 전달되므로 제거
   private List<KioskItemDto> customerItems;
 }
