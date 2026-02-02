@@ -111,15 +111,28 @@ async def websocket_frame_endpoint(websocket: WebSocket):
                         if recorder.is_recording:
                             recorder.write_frame(image)
                     
-                    response = {
-                        "sessionId": current_state.session_id,
-                        "cameraRole": camera_role,
-                        "timestamp": frame_data.get("timestamp"),
-                        "status": ai_result["status"],
-                        "isTheft": ai_result["is_theft"],
-                        "confidence": ai_result["confidence"],
-                        "personDetected": ai_result.get("person_detected", False)
-                    }
+                    # ⭐ AI 모델 초기화 실패 시 안전 처리
+                    if ai_result.get("status") == "Error":
+                        response = {
+                            "sessionId": current_state.session_id,
+                            "cameraRole": camera_role,
+                            "timestamp": frame_data.get("timestamp"),
+                            "status": "Error",
+                            "message": ai_result.get("message", "AI Model not loaded"),
+                            "isTheft": False,
+                            "confidence": 0.0,
+                            "personDetected": False
+                        }
+                    else:
+                        response = {
+                            "sessionId": current_state.session_id,
+                            "cameraRole": camera_role,
+                            "timestamp": frame_data.get("timestamp"),
+                            "status": ai_result.get("status", "Unknown"),
+                            "isTheft": ai_result.get("is_theft", False),
+                            "confidence": ai_result.get("confidence", 0.0),
+                            "personDetected": ai_result.get("person_detected", False)
+                        }
 
                 elif camera_role == "KIOSK":
                     # KIOSK 카메라: 상품 인식용 프레임 저장

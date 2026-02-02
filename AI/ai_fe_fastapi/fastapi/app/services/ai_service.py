@@ -33,41 +33,46 @@ else:
     print(f"⚠️ Warning: torch.serialization.add_safe_globals not found (Current Torch: {torch.__version__})")
 
 # -----------------------------------------------------------------------------
-# 1. 경로 설정
+# 1. 경로 설정 및 MMAction2 임포트
 # -----------------------------------------------------------------------------
 try:
     CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-    
-    # [수정] Docker 환경 변수 지원 (PROJECT_ROOT가 설정되어 있으면 사용)
     env_root = os.getenv("PROJECT_ROOT")
-    if env_root:
-        PROJECT_ROOT = env_root
+    
+    # ⭐ 환경 감지
+    is_docker = env_root is not None
+    
+    if is_docker:
+        # Docker 환경: pip 설치 버전 사용
+        print(f"🐳 [Docker] pip 설치 MMAction2 사용")
+        from mmaction.apis import init_recognizer, inference_recognizer
+        from mmaction.structures import ActionDataSample
+        from mmcv.transforms import Compose
+        from mmengine.logging.history_buffer import HistoryBuffer 
+        from mmengine.dataset import Compose as MMCompose
+        print(f"✅ MMAction2 임포트 성공 (pip 버전)")
     else:
-        # 로컬 환경: 4단계 상위 (services -> app -> fastapi -> ai_fe_fastapi -> AI)
+        # 로컬 환경: 로컬 경로 사용
         PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(CURRENT_DIR))))
-
-    # MMAction2 경로 지정
-    MMACTION_ROOT = os.path.join(PROJECT_ROOT, 'ai_model_test', 'src', 'external', 'mmaction2')
-    
-    if MMACTION_ROOT not in sys.path:
-        sys.path.append(MMACTION_ROOT)
-        print(f"✅ MMAction2 경로 추가됨: {MMACTION_ROOT}")
-
-    from mmaction.apis import init_recognizer, inference_recognizer
-    from mmaction.structures import ActionDataSample
-    
-    # 구버전: from mmaction.datasets.pipelines import Compose
-    # 신버전(v1.x): mmcv에서 Compose를 가져옵니다.
-    from mmcv.transforms import Compose
-    
-    # 호환성 모듈
-    from mmengine.logging.history_buffer import HistoryBuffer 
-    from mmengine.dataset import Compose as MMCompose # 혹시 몰라 추가
+        MMACTION_ROOT = os.path.join(PROJECT_ROOT, 'ai_model_test', 'src', 'external', 'mmaction2')
+        
+        if MMACTION_ROOT not in sys.path:
+            sys.path.append(MMACTION_ROOT)
+            print(f"💻 [Local] MMAction2 경로 추가: {MMACTION_ROOT}")
+        
+        from mmaction.apis import init_recognizer, inference_recognizer
+        from mmaction.structures import ActionDataSample
+        from mmcv.transforms import Compose
+        from mmengine.logging.history_buffer import HistoryBuffer 
+        from mmengine.dataset import Compose as MMCompose
+        print(f"✅ MMAction2 임포트 성공 (로컬 버전)")
     
 except ImportError as e:
-    print(f"❌ 설정 실패: {e}")
-    # 경로 디버깅용
-    print(f"참조하려던 경로: {MMACTION_ROOT}")
+    print(f"❌ MMAction2 설정 실패: {e}")
+    if is_docker:
+        print(f"💡 Dockerfile에서 'mim install mmaction2'가 실행되었는지 확인하세요.")
+    else:
+        print(f"💡 로컬 MMAction2 경로를 확인하세요: {MMACTION_ROOT if 'MMACTION_ROOT' in locals() else 'N/A'}")
     sys.exit(1)
 
 # YOLO 관련 임포트 (Ultralytics 가정)

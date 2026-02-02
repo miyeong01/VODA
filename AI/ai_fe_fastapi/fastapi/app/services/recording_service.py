@@ -379,44 +379,58 @@ class RealTimeClipRecorder:
             frames = [cv2.resize(f, (w, h)) for f in frames]
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
+        process = None
         try:
-            # GPU 시도
+            # GPU 인코딩 시도
+            print(f"🎬 [Clip] GPU 인코딩 시도 중...")
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
                 '-an',
                 '-vcodec', 'h264_nvenc',
-                '-preset', 'p1',  # 가장 빠른 NVENC preset
+                '-preset', 'p1',
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
             
-            # GPU 확인
-            import time
-            time.sleep(0.05)
-            if process.poll() is not None:
-                raise Exception("GPU encoding failed")
+            # 프레임 쓰기 시도 (여기서 GPU 가용성 확인)
+            try:
+                for f in frames:
+                    process.stdin.write(f.tobytes())
+                process.stdin.close()
+                process.wait()
+                
+                if process.returncode == 0:
+                    print(f"✅ [Clip] GPU 인코딩 성공: {filepath}")
+                else:
+                    raise Exception(f"GPU encoding failed with code {process.returncode}")
+                    
+            except (BrokenPipeError, IOError) as e:
+                print(f"⚠️ [Clip] GPU 쓰기 실패: {e}")
+                raise
             
-            # 프레임 쓰기
-            for f in frames:
-                process.stdin.write(f.tobytes())
-            process.stdin.close()
-            process.wait()
+        except Exception as e:
+            # GPU process 정리
+            print(f"⚠️ [Clip] GPU 실패, CPU로 전환: {e}")
+            if process is not None:
+                try:
+                    process.kill()
+                    process.wait(timeout=1)
+                except:
+                    pass
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
-            
-        except Exception:
-            # CPU fallback
+            # CPU 인코딩 (깨끗한 상태에서 시작)
+            print(f"🎬 [Clip] CPU 인코딩 시작...")
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -425,7 +439,7 @@ class RealTimeClipRecorder:
                 '-preset', 'ultrafast',
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
             
             # 프레임 쓰기
             for f in frames:
@@ -433,7 +447,10 @@ class RealTimeClipRecorder:
             process.stdin.close()
             process.wait()
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
+            if process.returncode == 0:
+                print(f"✅ [Clip] CPU 인코딩 성공: {filepath}")
+            else:
+                print(f"❌ [Clip] CPU 인코딩 실패: code={process.returncode}")
         
         # event_id가 없으면 S3 업로드 생략
         if not event_id:
