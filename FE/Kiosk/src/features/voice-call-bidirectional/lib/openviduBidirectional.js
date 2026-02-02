@@ -34,34 +34,51 @@ class OpenViduBidirectional {
         // Subscriber 생성
         this.subscriber = this.session.subscribe(event.stream, undefined);
 
-        // 기존 오디오 엘리먼트 정리
-        this.removeAudioElement();
+        // MediaStream이 준비될 때까지 polling
+        const setupAudioElement = () => {
+          const mediaStream = this.subscriber?.stream?.getMediaStream();
+          console.log('[OpenViduBidirectional] 🔍 MediaStream 확인:', mediaStream);
 
-        // 오디오 엘리먼트 생성 및 MediaStream 직접 연결
-        this.audioElement = document.createElement('audio');
-        this.audioElement.id = 'remote-audio-bidirectional';
-        this.audioElement.srcObject = event.stream.getMediaStream();
-        this.audioElement.autoplay = true;
-        this.audioElement.playsInline = true;
-        this.audioElement.volume = 1.0;
-        document.body.appendChild(this.audioElement);
+          if (!mediaStream) {
+            console.log('[OpenViduBidirectional] ⏳ MediaStream 대기 중...');
+            setTimeout(setupAudioElement, 100);
+            return;
+          }
 
-        // 명시적으로 play() 호출 (브라우저 자동재생 정책 대응)
-        this.audioElement.play()
-          .then(() => {
-            console.log('[OpenViduBidirectional] ✅ 상대방 오디오 재생 시작');
-          })
-          .catch((err) => {
-            console.error('[OpenViduBidirectional] ❌ 오디오 재생 실패 (자동재생 정책):', err);
-            // 사용자 상호작용 후 재생 시도를 위해 이벤트 리스너 추가
-            const playOnInteraction = () => {
-              this.audioElement?.play().catch(console.error);
-              document.removeEventListener('click', playOnInteraction);
-            };
-            document.addEventListener('click', playOnInteraction);
-          });
+          console.log('[OpenViduBidirectional] 🎧 MediaStream 준비됨!');
 
-        console.log('[OpenViduBidirectional] ✅ 상대방 오디오 구독 완료 - srcObject 설정됨');
+          // 기존 오디오 엘리먼트 정리
+          this.removeAudioElement();
+
+          // 오디오 엘리먼트 생성 및 MediaStream 직접 연결
+          this.audioElement = document.createElement('audio');
+          this.audioElement.id = 'remote-audio-bidirectional';
+          this.audioElement.srcObject = mediaStream;
+          this.audioElement.autoplay = true;
+          this.audioElement.playsInline = true;
+          this.audioElement.volume = 1.0;
+          document.body.appendChild(this.audioElement);
+
+          // 명시적으로 play() 호출 (브라우저 자동재생 정책 대응)
+          this.audioElement.play()
+            .then(() => {
+              console.log('[OpenViduBidirectional] ✅ 상대방 오디오 재생 시작');
+            })
+            .catch((err) => {
+              console.error('[OpenViduBidirectional] ❌ 오디오 재생 실패 (자동재생 정책):', err);
+              // 사용자 상호작용 후 재생 시도를 위해 이벤트 리스너 추가
+              const playOnInteraction = () => {
+                this.audioElement?.play().catch(console.error);
+                document.removeEventListener('click', playOnInteraction);
+              };
+              document.addEventListener('click', playOnInteraction);
+            });
+
+          console.log('[OpenViduBidirectional] ✅ 상대방 오디오 구독 완료 - srcObject 설정됨');
+        };
+
+        // 약간의 딜레이 후 MediaStream 확인 시작
+        setTimeout(setupAudioElement, 100);
 
         if (onStreamCreated) onStreamCreated(this.subscriber);
       });
