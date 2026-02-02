@@ -89,6 +89,7 @@ public class KioskService {
     // 프론트엔드에 분석 세션 ID 및 AI 인식 결과 반환
     return AnalysisStartResponse.builder()
         .analysisSessionId(sessionId)
+        .storeSessionId(store.getSessionId())
         .detectedItems(detectedItems)
         .build();
   }

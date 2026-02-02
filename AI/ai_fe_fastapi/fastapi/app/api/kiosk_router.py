@@ -35,10 +35,12 @@ class KioskAnalyzeRequest(BaseModel):
     키오스크 상품 분석 요청 모델
     
     BE AiProductAnalysisRequest와 동일한 스펙:
-    - sessionId: 세션 ID
+    - session Id: 분석 세션 ID
+    - storeSessionId: 매장 세션 ID (카메라 찾기용)
     - cameraRoles: 카메라 역할 리스트 ["KIOSK", "MAIN_HALL"]
     """
     sessionId: str
+    storeSessionId: str
     cameraRoles: List[str]
 
 
@@ -124,7 +126,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
             video_id = None
             try:
                 video_id = await notify_video_start(
-                    session_id=request.sessionId,
+                    session_id=request.storeSessionId,
                     camera_role=camera_role
                 )
                 
@@ -155,8 +157,8 @@ async def analyze_products(request: KioskAnalyzeRequest):
             logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
 
         # ========== AI 차단 플래그 켜기 (결제 시작) ==========
-        session_manager.set_payment_in_progress(request.sessionId, True)
-        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: sessionId={request.sessionId}")
+        session_manager.set_payment_in_progress(request.storeSessionId, True)
+        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: storeSessionId={request.storeSessionId}")
         
         # ========== 2. AI 모델로 상품 인식 ==========
         if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
