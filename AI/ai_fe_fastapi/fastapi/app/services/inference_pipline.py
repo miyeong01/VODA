@@ -65,6 +65,19 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     if state.full_recorder.is_recording:     # 풀 세션 레코더 : 녹화 중이라면 파일에 쓰기, 
         state.full_recorder.write_frame(image)
 
+    # ---------------------------------------------------------
+    # [Step] 결제 진행 중 AI 차단 (오탐 방지)
+    # ---------------------------------------------------------
+    # sessionId로 직접 조회 (client_id가 달라도 같은 sessionId면 동일한 플래그)
+    from app.services.session_manager import session_manager
+    if session_manager.get_payment_status(state.session_id):
+        # 결제 중에는 AI 추론을 건너뜀 (녹화는 계속 진행)
+        return {
+            "is_theft": False,
+            "status": "Skipped (Payment in progress)",
+            "confidence": 0.0,
+            "person_detected": state.is_person_detected
+        }
     
     confidence = 0.0 
 

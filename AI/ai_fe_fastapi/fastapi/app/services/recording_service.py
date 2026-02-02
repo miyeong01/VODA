@@ -237,6 +237,12 @@ class FullSessionRecorder:
             
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
+        # ========== AI 차단 플래그 끄기 (손님 퇴장) ==========
+        # 손님이 매장에서 완전히 나갔으므로 AI 절도 감지 재개
+        from app.services.session_manager import session_manager
+        session_manager.set_payment_in_progress(self.session_id, False)
+        print(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
+        
         # S3 업로드 + 백엔드 API 호출 (비동기)
         if auto_upload and effective_video_id:
             # duration 계산 (초 → 밀리초)
@@ -361,6 +367,17 @@ class RealTimeClipRecorder:
         
         h, w = frames[0].shape[:2]
         
+        # 너비와 높이를 짝수로 맞춤 (H.264/YUV420p 필수)
+        if w % 2 != 0:
+            w -= 1
+        if h % 2 != 0:
+            h -= 1
+        
+        # 해상도가 보정되었다면 모든 프레임을 리사이즈
+        if frames[0].shape[:2] != (h, w):
+            import cv2
+            frames = [cv2.resize(f, (w, h)) for f in frames]
+        
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
         try:
             # GPU 시도
@@ -368,7 +385,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -399,7 +416,7 @@ class RealTimeClipRecorder:
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',
+                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
