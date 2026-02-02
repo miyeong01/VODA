@@ -346,14 +346,17 @@ class RealTimeClipRecorder:
         # deque는 thread-safe 하지 않을 수 있으므로 list로 복사해서 넘김
         frames_snapshot = list(self.buffer)
         
+        # event_id 가져오기 (이미 생성됨)
+        event_id = state.current_theft_event_id if state else None
+        
         threading.Thread(
             target=self._save_task,
-            args=(filepath, frames_snapshot, session_id, video_id)  # video_id 추가
+            args=(filepath, frames_snapshot, session_id, video_id, event_id)  # event_id 추가
         ).start()
         
         return filepath
 
-    def _save_task(self, filepath, frames, session_id, video_id):
+    def _save_task(self, filepath, frames, session_id, video_id, event_id):
         if not frames: return
         
         h, w = frames[0].shape[:2]
@@ -415,8 +418,13 @@ class RealTimeClipRecorder:
             
             print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
         
-        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 API 호출 (비동기)
+        # event_id가 없으면 S3 업로드 생략
+        if not event_id:
+            print(f"⚠️ [Clip] event_id가 없어서 S3 업로드 생략")
+            return
+        
+        # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 종료 API 호출 (비동기)
         threading.Thread(
             target=upload_clip_with_thumbnail_and_notify,
-            args=(filepath, session_id, video_id)
+            args=(filepath, session_id, video_id, event_id)  # event_id 추가
         ).start()
