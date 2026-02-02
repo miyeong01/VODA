@@ -43,34 +43,23 @@ function VideoViewerPage() {
   // 결제 내역 모달 상태
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
-  // 타임라인에서 전달받은 event 데이터 (state로 전달)
-  const stateEvent = location.state?.event;
+  // 항상 API 호출 (더미 데이터 사용 안 함)
+  const { data: eventInfo, isLoading, isError } = useEventDetail(eventId);
 
-  // state가 없을 때만 API 호출
-  const { data: apiEventData, isLoading, isError } = useEventDetail(eventId);
-
-  // 이벤트 정보는 state 우선, 없으면 API 데이터
-  const eventInfo = stateEvent || apiEventData;
-
-  // videos 배열 추출 (API 데이터 우선, 로딩 중에는 stateEvent의 thumbnail 사용)
+  // videos 배열 추출
   const videos = useMemo(() => {
-    // API 데이터에서 videos 배열 추출 (새 API 구조)
-    if (apiEventData?.videos && apiEventData.videos.length > 0) {
-      return apiEventData.videos;
+    if (!eventInfo) return [];
+
+    // API 데이터에서 videos 배열 추출
+    if (eventInfo.videos && eventInfo.videos.length > 0) {
+      return eventInfo.videos;
     }
     // API 데이터의 단일 clipUrl
-    if (apiEventData?.clipUrl) {
-      return [{ cameraRole: 'MAIN_HALL', clipUrl: apiEventData.clipUrl }];
-    }
-    // 로딩 중이거나 API 실패 시 stateEvent에서 thumbnail 사용
-    if (stateEvent?.thumbnail) {
-      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.thumbnail }];
-    }
-    if (stateEvent?.videoUrl) {
-      return [{ cameraRole: 'MAIN_HALL', clipUrl: stateEvent.videoUrl }];
+    if (eventInfo.clipUrl) {
+      return [{ cameraRole: 'MAIN_HALL', clipUrl: eventInfo.clipUrl }];
     }
     return [];
-  }, [apiEventData, stateEvent]);
+  }, [eventInfo]);
 
   // 선택된 탭에 따라 영상 필터링
   const filteredVideos = useMemo(() => {
@@ -80,8 +69,8 @@ function VideoViewerPage() {
     return videos.filter((v) => v.cameraRole === selectedCamera);
   }, [videos, selectedCamera]);
 
-  // state가 없고 API 로딩 중일 때
-  if (!stateEvent && isLoading) {
+  // API 로딩 중
+  if (isLoading) {
     return (
       <div className="video-viewer-page">
         <Header />
@@ -93,8 +82,8 @@ function VideoViewerPage() {
     );
   }
 
-  // state도 없고 API도 실패했을 때
-  if (!stateEvent && (isError || !apiEventData)) {
+  // API 실패
+  if (isError || !eventInfo) {
     return (
       <div className="video-viewer-page">
         <Header />
@@ -106,26 +95,17 @@ function VideoViewerPage() {
     );
   }
 
-  // state에서 온 데이터는 이미 변환됨, API 데이터는 변환 필요
-  const eventType = stateEvent
-    ? stateEvent.type
-    : eventInfo.category === 'THEFT'
-      ? 'theft'
-      : eventInfo.category === 'MISMATCH'
-        ? 'mismatch'
-        : 'normal';
+  // 이벤트 타입 변환
+  const eventType =
+    eventInfo.category === 'THEFT' ? 'theft' :
+      eventInfo.category === 'MISMATCH' ? 'mismatch' : 'normal';
 
-  const eventLabel = stateEvent
-    ? stateEvent.title
-    : eventInfo.category === 'THEFT'
-      ? '절도 의심'
-      : eventInfo.category === 'MISMATCH'
-        ? '미결제 의심'
-        : '일반';
+  const eventLabel =
+    eventInfo.category === 'THEFT' ? '절도 의심' :
+      eventInfo.category === 'MISMATCH' ? '미결제 의심' : '일반';
 
-  const duration = stateEvent ? stateEvent.duration : '';
-  const timestamp = stateEvent ? stateEvent.date : formatDateDisplay(eventInfo.startDateTime);
-  const aiMessage = stateEvent ? stateEvent.aiMessage : eventInfo.aiMessage;
+  const timestamp = formatDateDisplay(eventInfo.startDateTime);
+  const aiMessage = eventInfo.aiMessage;
 
   // 다운로드 핸들러
   const handleDownload = (clipUrl) => {
@@ -158,11 +138,6 @@ function VideoViewerPage() {
                 >
                   {eventLabel}
                 </span>
-                {duration && (
-                  <span className="event-duration">
-                    <i className="fa-regular fa-clock"></i> {duration}
-                  </span>
-                )}
                 <span className="event-timestamp">
                   <i className="fa-regular fa-calendar"></i> {timestamp}
                 </span>
