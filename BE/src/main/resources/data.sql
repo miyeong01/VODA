@@ -97,10 +97,7 @@ INSERT INTO store_products (barcode, store_id, count, is_deleted, created_at, up
 -- ==========================================
 -- 6. Kiosks
 -- ==========================================
-INSERT INTO kiosks (store_id, serial_number, is_deleted, created_at, updated_at) VALUES
-(1, 'voda_E105_1', false, NOW(), NOW()),
-(2, 'voda_E105_2', false, NOW(), NOW()),
-(3, 'voda_E105_3', false, NOW(), NOW());
+-- [REMOVED] kiosk 테이블은 사용하지 않습니다 (localStorage storeId 사용)
 
 -- ==========================================
 -- 7. 시퀀스 초기화 (Auto Increment 충돌 방지)
@@ -110,4 +107,3 @@ INSERT INTO kiosks (store_id, serial_number, is_deleted, created_at, updated_at)
 SELECT setval('users_user_id_seq', (SELECT COALESCE(MAX(user_id), 0) FROM users));
 SELECT setval('stores_store_id_seq', (SELECT COALESCE(MAX(store_id), 0) FROM stores));
 SELECT setval('cameras_camera_id_seq', (SELECT COALESCE(MAX(camera_id), 0) FROM cameras));
-SELECT setval('kiosks_kiosk_id_seq', (SELECT COALESCE(MAX(kiosk_id), 0) FROM kiosks));
