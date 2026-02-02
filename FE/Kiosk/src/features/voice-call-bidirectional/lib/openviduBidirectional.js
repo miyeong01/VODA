@@ -31,21 +31,23 @@ class OpenViduBidirectional {
           connection: event.stream.connection.connectionId
         });
 
-        if (event.stream.hasAudio) {
-          if (!this.audioElement) {
-            this.audioElement = document.createElement('audio');
-            this.audioElement.autoplay = true;
-            this.audioElement.id = 'remote-audio-bidirectional';
-            document.body.appendChild(this.audioElement);
-          }
+        // Subscriber 생성
+        this.subscriber = this.session.subscribe(event.stream, undefined);
 
-          this.subscriber = this.session.subscribe(event.stream, 'remote-audio-bidirectional');
-          console.log('[OpenViduBidirectional] ✅ 상대방 오디오 구독 완료');
+        // 기존 오디오 엘리먼트 정리
+        this.removeAudioElement();
 
-          if (onStreamCreated) onStreamCreated(this.subscriber);
-        } else {
-          console.warn('[OpenViduBidirectional] ⚠️ 수신된 스트림에 오디오가 없습니다');
-        }
+        // 오디오 엘리먼트 생성 및 MediaStream 직접 연결
+        this.audioElement = document.createElement('audio');
+        this.audioElement.id = 'remote-audio-bidirectional';
+        this.audioElement.srcObject = event.stream.getMediaStream();
+        this.audioElement.autoplay = true;
+        this.audioElement.volume = 1.0;
+        document.body.appendChild(this.audioElement);
+
+        console.log('[OpenViduBidirectional] ✅ 상대방 오디오 구독 완료 - srcObject 설정됨');
+
+        if (onStreamCreated) onStreamCreated(this.subscriber);
       });
 
       this.session.on('streamDestroyed', (event) => {
@@ -63,6 +65,8 @@ class OpenViduBidirectional {
         videoSource: false,
         publishAudio: true,
         publishVideo: false,
+        insertMode: 'APPEND',
+        mirror: false,
       });
       console.log('[OpenViduBidirectional] ✅ 마이크 권한 허용됨');
 
@@ -132,33 +136,62 @@ class OpenViduBidirectional {
     }
   }
 
+  /**
+   * 오디오 엘리먼트 정리
+   */
+  removeAudioElement() {
+    if (this.audioElement) {
+      this.audioElement.pause();
+      this.audioElement.srcObject = null;
+      if (this.audioElement.parentNode) {
+        this.audioElement.parentNode.removeChild(this.audioElement);
+      }
+      this.audioElement = null;
+    }
+  }
+
   async disconnect() {
     try {
       console.log('[OpenViduBidirectional] 연결 해제 시작');
 
+      // 1. Publisher 미디어 트랙 정리 (마이크 리소스 해제)
       if (this.publisher) {
         const mediaStream = this.publisher.stream?.getMediaStream();
         if (mediaStream) {
-          mediaStream.getTracks().forEach((track) => track.stop());
+          mediaStream.getTracks().forEach((track) => {
+            track.stop();
+            console.log('[OpenViduBidirectional] Publisher 트랙 정지:', track.kind, track.label);
+          });
         }
       }
 
-      if (this.audioElement && this.audioElement.parentNode) {
-        this.audioElement.parentNode.removeChild(this.audioElement);
-        this.audioElement = null;
+      // 2. Subscriber 미디어 트랙 정리
+      if (this.subscriber) {
+        const mediaStream = this.subscriber.stream?.getMediaStream();
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((track) => {
+            track.stop();
+            console.log('[OpenViduBidirectional] Subscriber 트랙 정지:', track.kind, track.label);
+          });
+        }
       }
 
+      // 3. 오디오 엘리먼트 정리
+      this.removeAudioElement();
+
+      // 4. 세션 연결 해제
       if (this.session) {
         this.session.disconnect();
       }
 
+      // 5. 상태 초기화
       this.OV = null;
       this.session = null;
       this.publisher = null;
       this.subscriber = null;
       this.connectionState = 'idle';
 
-      console.log('[OpenViduBidirectional] 연결 해제 완료');
+      console.log('[OpenViduBidirectional] 연결 해제 완료 - 모든 리소스 정리됨');
       return true;
     } catch (error) {
       console.error('[OpenViduBidirectional] 연결 해제 실패:', error);

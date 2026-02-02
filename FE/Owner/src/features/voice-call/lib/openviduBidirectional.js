@@ -37,14 +37,18 @@ class OpenViduBidirectional {
         // Subscriber 생성
         this.subscriber = this.session.subscribe(event.stream, undefined);
 
+        // 기존 오디오 엘리먼트 정리
+        this.removeAudioElement();
+
         // 오디오 엘리먼트 생성 및 DOM 추가
         this.audioElement = document.createElement('audio');
+        this.audioElement.id = 'remote-audio-bidirectional-owner';
         this.audioElement.srcObject = event.stream.getMediaStream();
         this.audioElement.autoplay = true;
         this.audioElement.volume = 1.0;
         document.body.appendChild(this.audioElement);
 
-        console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작');
+        console.log('[OpenViduBidirectional] ✅ 원격 오디오 재생 시작 - srcObject 설정됨');
 
         if (onStreamCreated) {
           onStreamCreated(this.subscriber);
@@ -170,30 +174,44 @@ class OpenViduBidirectional {
     try {
       console.log('[OpenViduBidirectional] 연결 해제 시작');
 
-      // Publisher 미디어 트랙 중지
+      // 1. Publisher 미디어 트랙 정리 (마이크 리소스 해제)
       if (this.publisher) {
         const mediaStream = this.publisher.stream?.getMediaStream();
         if (mediaStream) {
-          mediaStream.getTracks().forEach((track) => track.stop());
+          mediaStream.getTracks().forEach((track) => {
+            track.stop();
+            console.log('[OpenViduBidirectional] Publisher 트랙 정지:', track.kind, track.label);
+          });
         }
       }
 
-      // 오디오 엘리먼트 제거
+      // 2. Subscriber 미디어 트랙 정리
+      if (this.subscriber) {
+        const mediaStream = this.subscriber.stream?.getMediaStream();
+        if (mediaStream) {
+          mediaStream.getTracks().forEach((track) => {
+            track.stop();
+            console.log('[OpenViduBidirectional] Subscriber 트랙 정지:', track.kind, track.label);
+          });
+        }
+      }
+
+      // 3. 오디오 엘리먼트 제거
       this.removeAudioElement();
 
-      // 세션 연결 해제
+      // 4. 세션 연결 해제
       if (this.session) {
         this.session.disconnect();
       }
 
-      // 상태 초기화
+      // 5. 상태 초기화
       this.OV = null;
       this.session = null;
       this.publisher = null;
       this.subscriber = null;
       this.connectionState = 'idle';
 
-      console.log('[OpenViduBidirectional] 연결 해제 완료');
+      console.log('[OpenViduBidirectional] 연결 해제 완료 - 모든 리소스 정리됨');
       return true;
     } catch (error) {
       console.error('[OpenViduBidirectional] 연결 해제 실패:', error);
