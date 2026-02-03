@@ -55,6 +55,13 @@ public class Event extends BaseEntity {
   @Column(length = 1023)
   private String thumbnailUrl;
 
+  // 오류신고 관련 필드
+  @Column
+  private Boolean errorCheck;
+
+  @Column(length = 500)
+  private String errorComment;
+
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "store_id", nullable = false)
   private Store store;
@@ -89,5 +96,10 @@ public class Event extends BaseEntity {
 
   public void updateThumbnail(String thumbnailUrl) {
     this.thumbnailUrl = thumbnailUrl;
+  }
+
+  public void updateErrorReport(Boolean errorCheck, String errorComment) {
+    this.errorCheck = errorCheck;
+    this.errorComment = errorComment;
   }
 }
