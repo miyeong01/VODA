@@ -16,7 +16,7 @@ export function KioskMainPage() {
 
   // 점포 설정 가져오기 (없으면 기본값 1 사용)
   const { storeId } = useKioskStore();
-  const { eventId, showAlert } = useAlertStore();
+  const { eventId, isAlertVisible, showAlert } = useAlertStore();
   const effectiveStoreId = storeId || 1;
 
   // THEFT 알림 핸들러
@@ -67,17 +67,20 @@ export function KioskMainPage() {
           셀프 결제
         </button>
 
-        <div className={styles.helpRow}>
-          <button
-            className={styles.appealButton}
-            onClick={() => setIsAppealModalOpen(true)}
-          >
-            오류 신고
-          </button>
-          <div className={styles.speechBubble}>
-            <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>
+        {/* THEFT 알림 시에만 오류신고 버튼 표시 (1분간 유지) */}
+        {isAlertVisible && (
+          <div className={styles.helpRow}>
+            <button
+              className={styles.appealButton}
+              onClick={() => setIsAppealModalOpen(true)}
+            >
+              오류 신고
+            </button>
+            <div className={styles.speechBubble}>
+              <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <PaymentStartModal
