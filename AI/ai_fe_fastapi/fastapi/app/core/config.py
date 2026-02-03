@@ -33,10 +33,28 @@ class Settings(BaseSettings):
     AWS_REGION: str = "ap-northeast-2"
     AWS_S3_BUCKET: str = ""
 
-    # Product Detection AI Model
-    PRODUCT_DETECTION_MODEL_PATH: str = "../../ai_model_test/models/checkpoints/item_detect_model.pt"
-    PRODUCT_CLASS_INFO_YAML: str = "../../ai_model_test/models/checkpoints/class_info.yaml"
+    # Product Detection AI Model (환경별 자동 경로 설정)
+    PRODUCT_DETECTION_MODEL_PATH: str = ""
+    PRODUCT_CLASS_INFO_YAML: str = ""
     PRODUCT_DETECTION_CONFIDENCE: float = 0.5
+    
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        
+        # 모델 경로가 환경 변수로 설정되지 않았다면 자동 감지
+        if not self.PRODUCT_DETECTION_MODEL_PATH:
+            import os
+            env_root = os.getenv("PROJECT_ROOT")
+            
+            if env_root:
+                # Docker 환경
+                base_path = "/app/ai_model_test"
+            else:
+                # 로컬 환경
+                base_path = "../../ai_model_test"
+            
+            self.PRODUCT_DETECTION_MODEL_PATH = f"{base_path}/models/checkpoints/item_detect_model.pt"
+            self.PRODUCT_CLASS_INFO_YAML = f"{base_path}/models/checkpoints/class_info.yaml"
 
     class Config:
         env_file = ".env"

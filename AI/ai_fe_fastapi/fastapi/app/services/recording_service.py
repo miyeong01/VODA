@@ -96,7 +96,6 @@ class FullSessionRecorder:
                 '-i', '-',  # stdin
                 '-an',  # no audio
                 '-vcodec', 'h264_nvenc',  # GPU 인코더
-                '-preset', 'p1',  # 가장 빠른 NVENC preset (실시간 인코딩 최적화)
                 '-pix_fmt', 'yuv420p',
                 self.video_path
             ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
@@ -107,7 +106,7 @@ class FullSessionRecorder:
             
             if self.ffmpeg_process.poll() is None:
                 gpu_success = True
-                print(f"✅ [Full] GPU(NVENC) preset=p1 인코딩 사용")
+                print(f"✅ [Full] GPU(NVENC) 인코딩 사용")
             else:
                 raise Exception("GPU encoding failed to start")
                 
@@ -124,7 +123,6 @@ class FullSessionRecorder:
                 '-i', '-',  # stdin
                 '-an',  # no audio
                 '-vcodec', 'libx264',  # CPU 인코더
-                '-preset', 'ultrafast',
                 '-pix_fmt', 'yuv420p',
                 self.video_path
             ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
@@ -365,7 +363,9 @@ class RealTimeClipRecorder:
         return filepath
 
     def _save_task(self, filepath, frames, session_id, video_id, event_id):
-        if not frames: return
+        if not frames:
+            print(f"⚠️ [Clip] 프레임이 비어있어 저장 생략")
+            return
         
         h, w = frames[0].shape[:2]
         
@@ -380,62 +380,122 @@ class RealTimeClipRecorder:
             import cv2
             frames = [cv2.resize(f, (w, h)) for f in frames]
         
+        # FFmpeg stderr 로그 파일 경로
+        import tempfile
+        stderr_log = tempfile.NamedTemporaryFile(mode='w+', delete=False, suffix='.log')
+        
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
+        gpu_success = False
+        
         try:
             # GPU 시도
+            print(f"🎬 [Clip] GPU 인코딩 시도 중... ({len(frames)}프레임, {w}x{h})")
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
                 '-an',
                 '-vcodec', 'h264_nvenc',
-                '-preset', 'p1',  # 가장 빠른 NVENC preset
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=stderr_log, bufsize=10**7)
             
-            # GPU 확인
+            # GPU 프로세스 시작 확인
             import time
-            time.sleep(0.05)
+            time.sleep(0.1)
             if process.poll() is not None:
-                raise Exception("GPU encoding failed")
+                raise Exception("GPU encoding process failed to start")
             
-            # 프레임 쓰기
-            for f in frames:
-                process.stdin.write(f.tobytes())
-            process.stdin.close()
-            process.wait()
+            # 프레임 쓰기 (BrokenPipeError 방지)
+            try:
+                for i, f in enumerate(frames):
+                    if process.poll() is not None:
+                        raise BrokenPipeError(f"FFmpeg process died at frame {i}/{len(frames)}")
+                    process.stdin.write(f.tobytes())
+                process.stdin.close()
+                process.wait(timeout=10)
+                
+                if process.returncode == 0:
+                    gpu_success = True
+                    print(f"✅ [Clip] GPU 인코딩 성공: {filepath}")
+                else:
+                    raise Exception(f"FFmpeg GPU exited with code {process.returncode}")
+                    
+            except (BrokenPipeError, IOError) as e:
+                print(f"⚠️ [Clip] GPU 인코딩 중 파이프 에러: {e}")
+                process.kill()
+                raise
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
+        except Exception as e:
+            # GPU 실패 시 stderr 로그 출력
+            stderr_log.seek(0)
+            stderr_content = stderr_log.read()
+            if stderr_content:
+                print(f"❌ [Clip] GPU 인코딩 실패 원인:\n{stderr_content[:500]}")  # 처음 500자만
+            else:
+                print(f"⚠️ [Clip] GPU 인코딩 실패: {e}")
             
-        except Exception:
             # CPU fallback
-            process = subprocess.Popen([
-                'ffmpeg', '-y',
-                '-f', 'rawvideo',
-                '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
-                '-pix_fmt', 'bgr24',
-                '-r', str(self.fps),
-                '-i', '-',
-                '-an',
-                '-vcodec', 'libx264',
-                '-preset', 'ultrafast',
-                '-pix_fmt', 'yuv420p',
-                filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
-            
-            # 프레임 쓰기
-            for f in frames:
-                process.stdin.write(f.tobytes())
-            process.stdin.close()
-            process.wait()
-            
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
+            try:
+                print(f"🔄 [Clip] CPU 인코딩으로 전환 중...")
+                stderr_log.truncate(0)
+                stderr_log.seek(0)
+                
+                process = subprocess.Popen([
+                    'ffmpeg', '-y',
+                    '-f', 'rawvideo',
+                    '-vcodec', 'rawvideo',
+                    '-s', f'{w}x{h}',
+                    '-pix_fmt', 'bgr24',
+                    '-r', str(self.fps),
+                    '-i', '-',
+                    '-an',
+                    '-vcodec', 'libx264',
+                    '-pix_fmt', 'yuv420p',
+                    filepath
+                ], stdin=subprocess.PIPE, stderr=stderr_log, bufsize=10**7)
+                
+                # 프레임 쓰기 (BrokenPipeError 방지)
+                try:
+                    for i, f in enumerate(frames):
+                        if process.poll() is not None:
+                            raise BrokenPipeError(f"FFmpeg process died at frame {i}/{len(frames)}")
+                        process.stdin.write(f.tobytes())
+                    process.stdin.close()
+                    process.wait(timeout=10)
+                    
+                    if process.returncode == 0:
+                        print(f"✅ [Clip] CPU 인코딩 성공: {filepath}")
+                    else:
+                        raise Exception(f"FFmpeg CPU exited with code {process.returncode}")
+                        
+                except (BrokenPipeError, IOError) as e:
+                    print(f"❌ [Clip] CPU 인코딩 중 파이프 에러: {e}")
+                    stderr_log.seek(0)
+                    stderr_content = stderr_log.read()
+                    if stderr_content:
+                        print(f"❌ [Clip] FFmpeg stderr:\n{stderr_content[:500]}")
+                    process.kill()
+                    stderr_log.close()
+                    import os
+                    os.unlink(stderr_log.name)
+                    return  # 완전 실패, S3 업로드 생략
+                    
+            except Exception as cpu_error:
+                print(f"❌ [Clip] CPU 인코딩도 실패: {cpu_error}")
+                stderr_log.close()
+                import os
+                os.unlink(stderr_log.name)
+                return  # 완전 실패, S3 업로드 생략
+        
+        # 로그 파일 정리
+        stderr_log.close()
+        import os
+        os.unlink(stderr_log.name)
         
         # event_id가 없으면 S3 업로드 생략
         if not event_id:
