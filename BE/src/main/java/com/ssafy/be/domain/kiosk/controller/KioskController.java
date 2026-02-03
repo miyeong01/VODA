@@ -137,7 +137,10 @@ public class KioskController {
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
         "결제가 취소되었습니다."
+    ));
+  }
 
+  /**
    * 오류신고
    * - Kiosk에서 THEFT 알림 수신 후 오류신고 시 호출
    */
