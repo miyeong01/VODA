@@ -24,7 +24,15 @@ export function AppealModal({ isOpen, onClose, eventId }) {
   };
 
   const handleSubmit = async () => {
-    if (!isChecked || !eventId) return;
+    console.log('[AppealModal] 제출 시도 - eventId:', eventId, 'isChecked:', isChecked);
+
+    if (!isChecked) return;
+
+    if (!eventId) {
+      console.warn('[AppealModal] eventId가 없습니다. THEFT 알림이 먼저 와야 합니다.');
+      alert('감지된 이벤트가 없습니다. 도난 감지 알림이 온 후에 신고할 수 있습니다.');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -36,6 +44,7 @@ export function AppealModal({ isOpen, onClose, eventId }) {
       setIsSubmitted(true);
     } catch (error) {
       console.error('오류신고 실패:', error);
+      alert('오류신고 전송에 실패했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
     }
