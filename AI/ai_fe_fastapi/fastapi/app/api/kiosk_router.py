@@ -229,17 +229,6 @@ async def analyze_products(request: KioskAnalyzeRequest):
         return KioskAnalyzeResponse(items=[])
 
 
-class VideoRecordRequest(BaseModel):
-    """
-    녹화 제어 요청 모델
-    
-    BE AiVideoStopRequest와 동일한 스펙:
-    - sessionId: 세션 ID
-    - hasMismatch: 불일치 여부 (선택, 기본값 False)
-    """
-    sessionId: str  # analysisSessionId
-    storeSessionId: str = ""  # storeSessionId (Store 조회용)
-    hasMismatch: bool = False
 class PaymentCancelRequest(BaseModel):
     """결제 취소 요청 모델"""
     storeSessionId: str  # OpenVidu sessionId (AI 절도 탐지 재개용)
