@@ -6,6 +6,7 @@ export const useAlertStore = create((set) => ({
   alertType: null, // 'THEFT', 'MISMATCH' 등
   alertMessage: null,
   voiceUrl: null,
+  eventId: null, // 오류신고용 이벤트 ID
 
   // 경고 표시
   showAlert: (notification) => {
@@ -14,6 +15,7 @@ export const useAlertStore = create((set) => ({
       alertType: notification.type,
       alertMessage: notification.message,
       voiceUrl: notification.voiceUrl || null,
+      eventId: notification.eventId || null,
     });
 
     // 음성 재생
@@ -34,6 +36,7 @@ export const useAlertStore = create((set) => ({
       alertType: null,
       alertMessage: null,
       voiceUrl: null,
+      eventId: null,
     });
   },
 }));

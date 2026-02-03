@@ -5,7 +5,7 @@ import KioskMain from '@/assets/KioskMain.png';
 import { PaymentStartModal } from '@/features/payment-start';
 import { AppealModal } from '@/features/appeal';
 import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
-import { useKioskStore } from '@/features/store';
+import { useKioskStore, useAlertStore } from '@/features/store';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
@@ -15,6 +15,7 @@ export function KioskMainPage() {
 
   // 점포 설정 가져오기 (없으면 기본값 1 사용)
   const { storeId } = useKioskStore();
+  const { eventId } = useAlertStore();
   const effectiveStoreId = storeId || 1;
 
   const handleSelfCheckout = () => {
@@ -76,6 +77,7 @@ export function KioskMainPage() {
       <AppealModal
         isOpen={isAppealModalOpen}
         onClose={() => setIsAppealModalOpen(false)}
+        eventId={eventId}
       />
     </div>
   );

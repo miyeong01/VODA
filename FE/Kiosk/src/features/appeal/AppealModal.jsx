@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import styles from './AppealModal.module.css';
+import { reportError } from './api/reportError';
 
-export function AppealModal({ isOpen, onClose }) {
+export function AppealModal({ isOpen, onClose, eventId }) {
   const [isChecked, setIsChecked] = useState(false);
   const [explanation, setExplanation] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
 
@@ -21,10 +23,22 @@ export function AppealModal({ isOpen, onClose }) {
     onClose();
   };
 
-  const handleSubmit = () => {
-    if (!isChecked) return;
-    // TODO: API 연동
-    setIsSubmitted(true);
+  const handleSubmit = async () => {
+    if (!isChecked || !eventId) return;
+
+    setIsLoading(true);
+    try {
+      await reportError({
+        eventId,
+        errorCheck: isChecked,
+        errorComment: explanation,
+      });
+      setIsSubmitted(true);
+    } catch (error) {
+      console.error('오류신고 실패:', error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // 제출 완료 화면
@@ -96,11 +110,11 @@ export function AppealModal({ isOpen, onClose }) {
         />
 
         <button
-          className={`${styles.submitButton} ${!isChecked ? styles.disabled : ''}`}
+          className={`${styles.submitButton} ${!isChecked || isLoading ? styles.disabled : ''}`}
           onClick={handleSubmit}
-          disabled={!isChecked}
+          disabled={!isChecked || isLoading}
         >
-          제출하기
+          {isLoading ? '전송 중...' : '제출하기'}
         </button>
       </div>
     </div>
