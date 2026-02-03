@@ -245,22 +245,30 @@ public class EventService {
     // storeSessionId로 Store 조회
     Store store = findStoreBySession(request.getStoreSessionId());
 
-    // ✅ 항상 새로운 분석 세션 생성 (AI 분석마다 새로 생성)
-    AnalysisSession session = AnalysisSession.builder()
-        .sessionId(request.getSessionId())
-        .store(store)
-        .status(AnalysisStatus.PENDING)
-        .expiresAt(LocalDateTime.now().plusMinutes(10))
-        .build();
+    // ✅ Upsert 패턴: 기존 세션 조회 후 없으면 생성
+    AnalysisSession session = analysisSessionRepository
+        .findBySessionId(request.getSessionId())
+        .orElseGet(() -> {
+          // KioskService가 생성 안 했으면 여기서 생성
+          log.info("분석 세션 새로 생성: sessionId={}, storeId={}", 
+              request.getSessionId(), store.getStoreId());
+          AnalysisSession newSession = AnalysisSession.builder()
+              .sessionId(request.getSessionId())
+              .store(store)
+              .status(AnalysisStatus.PENDING)
+              .expiresAt(LocalDateTime.now().plusMinutes(10))
+              .build();
+          return analysisSessionRepository.save(newSession);
+        });
 
     // AI 인식 항목을 JSON으로 변환하여 세션에 저장
     String aiDetectedItemsJson = convertDetectionItemsToJson(request.getItems());
     session.updateAiDetection(request.getVideoId(), aiDetectedItemsJson, request.getStartDateTime());
     
-    // ✅ 한 번만 저장 (모든 데이터 설정 후)
+    // ✅ 변경사항 저장 (updateAiDetection 이후)
     analysisSessionRepository.save(session);
 
-    log.info("새로운 분석 세션 생성 완료: sessionId={}, storeId={}, videoId={}, itemCount={}",
+    log.info("AI 인식 결과 저장 완료: sessionId={}, storeId={}, videoId={}, itemCount={}",
         session.getSessionId(), store.getStoreId(), request.getVideoId(),
         request.getItems() != null ? request.getItems().size() : 0);
 
