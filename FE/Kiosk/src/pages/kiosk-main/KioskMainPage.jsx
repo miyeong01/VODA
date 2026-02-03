@@ -6,6 +6,7 @@ import { PaymentStartModal } from '@/features/payment-start';
 import { AppealModal } from '@/features/appeal';
 import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
 import { useKioskStore, useAlertStore } from '@/features/store';
+import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
@@ -15,8 +16,19 @@ export function KioskMainPage() {
 
   // 점포 설정 가져오기 (없으면 기본값 1 사용)
   const { storeId } = useKioskStore();
-  const { eventId } = useAlertStore();
+  const { eventId, showAlert } = useAlertStore();
   const effectiveStoreId = storeId || 1;
+
+  // THEFT 알림 핸들러
+  const handleNotification = (notification) => {
+    if (notification.type === 'THEFT') {
+      console.log('[KioskMainPage] 🚨 절도 감지!', notification);
+      showAlert(notification);
+    }
+  };
+
+  // WebSocket 연결 (THEFT 알림 수신용)
+  useKioskWebSocket(effectiveStoreId, null, null, null, handleNotification);
 
   const handleSelfCheckout = () => {
     setIsModalOpen(true);
