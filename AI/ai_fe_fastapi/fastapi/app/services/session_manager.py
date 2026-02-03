@@ -112,12 +112,15 @@ class SessionManager:
         session_key = f"{client_id}_{camera_role}"
         return self._active_sessions.get(session_key)
     
-    def get_session_by_id(self, session_id: str) -> Optional[SessionAIState]:
+    def get_session_by_id(self, session_id: str, camera_role: str = None) -> Optional[SessionAIState]:
         """sessionId로 상태 조회 (HTTP 요청용)"""
         client_id = self._session_id_map.get(session_id)
         if client_id is not None:
-            # _active_sessions의 키는 "{client_id}_{camera_role}" 형식이므로
-            # client_id로 시작하는 모든 키를 검색
+            # camera_role이 지정된 경우 특정 카메라만 찾기
+            if camera_role:
+                session_key = f"{client_id}_{camera_role}"
+                return self._active_sessions.get(session_key)
+            # camera_role이 없으면 첫 번째 세션 반환 (기존 동작)
             for session_key, state in self._active_sessions.items():
                 if session_key.startswith(f"{client_id}_"):
                     return state

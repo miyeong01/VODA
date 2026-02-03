@@ -35,10 +35,12 @@ class KioskAnalyzeRequest(BaseModel):
     키오스크 상품 분석 요청 모델
     
     BE AiProductAnalysisRequest와 동일한 스펙:
-    - sessionId: 세션 ID
+    - session Id: 분석 세션 ID
+    - storeSessionId: 매장 세션 ID (카메라 찾기용)
     - cameraRoles: 카메라 역할 리스트 ["KIOSK", "MAIN_HALL"]
     """
     sessionId: str
+    storeSessionId: str
     cameraRoles: List[str]
 
 
@@ -109,68 +111,71 @@ async def analyze_products(request: KioskAnalyzeRequest):
             logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
             return KioskAnalyzeResponse(items=detected_items)
         
+        
         # 각 카메라별로 클립 녹화 시작
         for camera_role in request.cameraRoles:
-            # 이미 녹화 중이면 기존 recorder에서 videoId 가져오기
-            if state.kiosk_clip_recorders[camera_role] is not None:
-                logger.info(f"[API] 이미 녹화 중: sessionId={request.sessionId}, camera={camera_role}")
-                existing_recorder = state.kiosk_clip_recorders[camera_role]
-                if camera_role == "KIOSK" and existing_recorder.video_id:
-                    kiosk_video_id = existing_recorder.video_id
-                    logger.info(f"✅ [API] 기존 recorder에서 videoId 사용: {kiosk_video_id}")
+            # storeSessionId로 실제 프레임을 받는 state 조회
+            camera_state = session_manager.get_session_by_id(request.storeSessionId, camera_role=camera_role)
+            
+            if not camera_state:
+                logger.warning(f"[API] {camera_role} state를 찾을 수 없음, 녹화 생략")
                 continue
             
-            # Backend에서 video_id 요청
+            # 이미 녹화 중이면 스킵
+            if camera_state.kiosk_clip_recorders[camera_role] is not None:
+                logger.info(f"[API] 이미 녹화 중: camera={camera_role}")
+                continue
+            
+            # ⚠️ Mismatch 클립은 Video 생성하지 않음 (Event만 생성)
+            # Backend API 호출 생략
             video_id = None
-            try:
-                video_id = await notify_video_start(
-                    session_id=request.sessionId,
-                    camera_role=camera_role
-                )
-                
-                if video_id:
-                    logger.info(f"✅ [API] videoId 받음: {video_id} (camera={camera_role})")
-                    # KIOSK 카메라의 videoId 저장 (나중에 notify_mismatch_event에 사용)
-                    if camera_role == "KIOSK":
-                        kiosk_video_id = video_id
-                else:
-                    logger.warning(f"⚠️ [API] videoId를 받지 못했지만 녹화는 시작합니다 (camera={camera_role})")
-            except Exception as e:
-                logger.error(f"❌ [API] notify_video_start 실패 (camera={camera_role}): {e}")
             
             # FullSessionRecorder 생성 및 녹화 시작
             recorder = FullSessionRecorder(f"{request.sessionId}_{camera_role}_mismatch")
             
             # 프레임 크기 결정
-            if camera_role == "KIOSK" and state.latest_kiosk_frame is not None:
+            if camera_role == "KIOSK" and camera_state.latest_kiosk_frame is not None:
                 # KIOSK 카메라는 latest_kiosk_frame 사용
-                h, w = state.latest_kiosk_frame.shape[:2]
-                recorder.start_recording(width=w, height=h, fps=30.0, video_id=video_id)
+                h, w = camera_state.latest_kiosk_frame.shape[:2]
+                recorder.start_recording(width=w, height=h, fps=30.0, video_id=None)
             else:
                 # MAIN_HALL 또는 프레임 없을 때는 기본 해상도
-                recorder.start_recording(width=1280, height=720, fps=30.0, video_id=video_id)
+                recorder.start_recording(width=1280, height=720, fps=30.0, video_id=None)
             
-            # state에 저장
-            state.kiosk_clip_recorders[camera_role] = recorder
-            logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
+            # storeSessionId state에 저장 (프레임을 받을 수 있도록)
+            camera_state.kiosk_clip_recorders[camera_role] = recorder
+            logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}")
 
         # ========== AI 차단 플래그 켜기 (결제 시작) ==========
-        session_manager.set_payment_in_progress(request.sessionId, True)
-        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: sessionId={request.sessionId}")
+        session_manager.set_payment_in_progress(request.storeSessionId, True)
+        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: storeSessionId={request.storeSessionId}")
+        
+        
+        # ========== Full Video의 videoId 가져오기 ==========
+        # Mismatch Event는 Full Video에 연결됨 (Full Video는 MAIN_HALL 카메라)
+        full_video_state = session_manager.get_session_by_id(request.storeSessionId, camera_role="MAIN_HALL")
+        if full_video_state and full_video_state.full_recorder:
+            kiosk_video_id = full_video_state.full_recorder.video_id
+            logger.info(f"✅ [API] Full Video ID 사용: {kiosk_video_id}")
+        else:
+            logger.warning(f"⚠️ [API] Full Video ID를 찾을 수 없음")
         
         # ========== 2. AI 모델로 상품 인식 ==========
-        if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
+        # 프레임은 storeSessionId + KIOSK 카메라로 저장되므로 정확히 조회
+        frame_state = session_manager.get_session_by_id(request.storeSessionId, camera_role="KIOSK")
+        
+        if frame_state and frame_state.latest_kiosk_frame is not None and frame_state.frame_timestamp is not None:
             # 프레임 유효성 검증 (5초 이상 오래된 프레임 거부)
             import time
-            frame_age = time.monotonic() - state.frame_timestamp
+            frame_age = time.monotonic() - frame_state.frame_timestamp
             
             if frame_age > 5.0:
                 logger.warning(f"[API] 프레임이 너무 오래됨 ({frame_age:.1f}초). 새 프레임 필요.")
                 # 오래된 프레임 제거
-                state.latest_kiosk_frame = None
-                state.frame_timestamp = None
+                frame_state.latest_kiosk_frame = None
+                frame_state.frame_timestamp = None
             else:
-                logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape} (age: {frame_age:.1f}초)")
+                logger.info(f"[API] KIOSK 프레임 획득: {frame_state.latest_kiosk_frame.shape} (age: {frame_age:.1f}초)")
             
             # AI 모델로 상품 인식 (product_pipeline 사용)
             # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
@@ -180,7 +185,7 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 product_result = await loop.run_in_executor(
                     None,
                     run_product_pipeline,
-                    state.latest_kiosk_frame,
+                    frame_state.latest_kiosk_frame,
                     state
                 )
                 
@@ -199,7 +204,8 @@ async def analyze_products(request: KioskAnalyzeRequest):
                     items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
                     await notify_mismatch_event(
                         video_id=kiosk_video_id,
-                        session_id=request.sessionId,
+                        session_id=request.sessionId,  # analysisSessionId
+                        store_session_id=request.storeSessionId,  # storeSessionId
                         items=items_payload
                     )
                 
@@ -209,11 +215,11 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 detected_items = []
             
             # ✅ 상품 인식 완료 후 프레임 및 타임스탬프 초기화 (재사용 방지)
-            state.latest_kiosk_frame = None
-            state.frame_timestamp = None
+            frame_state.latest_kiosk_frame = None
+            frame_state.frame_timestamp = None
             logger.debug("[API] 프레임 및 타임스탬프 초기화 완료 (재사용 방지)")
         else:
-            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
+            logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: storeSessionId={request.storeSessionId}")
             
         return KioskAnalyzeResponse(items=detected_items)
         
@@ -231,7 +237,8 @@ class VideoRecordRequest(BaseModel):
     - sessionId: 세션 ID
     - hasMismatch: 불일치 여부 (선택, 기본값 False)
     """
-    sessionId: str
+    sessionId: str  # analysisSessionId
+    storeSessionId: str = ""  # storeSessionId (Store 조회용)
     hasMismatch: bool = False
     # Legacy fields (optional)
     cameraRoles: List[str] = []
@@ -256,14 +263,6 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
     logger.info(f"[API] 녹화 제어 요청: sessionId={request.sessionId}, mismatch={request.hasMismatch}")
     
     try:
-        # session_manager에서 state 가져오기
-        
-        
-        state = session_manager.get_session_by_id(request.sessionId)
-        if not state:
-            logger.error(f"[API] SessionAIState를 찾을 수 없음: sessionId={request.sessionId}")
-            return
-        
         # Mismatch 여부에 따라 Upload 방식 결정
         auto_upload = request.hasMismatch  # ✅ Mismatch가 있을 때만 S3 업로드
         
@@ -271,11 +270,17 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
         kiosk_info = {}
         
         # 각 카메라별로 녹화 중단
-        # Hardcoded roles because request.cameraRoles might be empty now
         target_roles = ["MAIN_HALL", "KIOSK"]
         
         for camera_role in target_roles:
-            recorder = state.kiosk_clip_recorders.get(camera_role)
+            # ✅ 각 카메라별로 state 조회
+            camera_state = session_manager.get_session_by_id(request.storeSessionId, camera_role=camera_role)
+            
+            if not camera_state:
+                logger.warning(f"[API] {camera_role} state를 찾을 수 없음: storeSessionId={request.storeSessionId}")
+                continue
+            
+            recorder = camera_state.kiosk_clip_recorders.get(camera_role)
             
             if recorder and recorder.is_recording:
                 # videoId를 stop 전에 미리 저장
@@ -292,11 +297,10 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
                         kiosk_info = {"v": video_path, "j": json_path, "id": saved_video_id}
 
                 # 레코더 제거
-                state.kiosk_clip_recorders[camera_role] = None
+                camera_state.kiosk_clip_recorders[camera_role] = None
                 logger.info(f"[API] 미결제 클립 녹화 종료: sessionId={request.sessionId}, camera={camera_role}, path={video_path}")
             else:
-                pass
-                # logger.warning(f"[API] 녹화 중이 아닙니다: sessionId={request.sessionId}, camera={camera_role}")
+                logger.warning(f"[API] 녹화 중이 아닙니다: sessionId={request.sessionId}, camera={camera_role}")
 
         
         # Mismatch인 경우: 커스텀 업로드 및 알림 스레드 시작
@@ -308,7 +312,8 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
                 args=(
                     hall_info["v"], hall_info["j"], hall_info["id"],
                     kiosk_info["v"], kiosk_info["j"], kiosk_info["id"],
-                    request.sessionId
+                    request.sessionId,  # analysisSessionId
+                    request.storeSessionId  # storeSessionId (Store 조회용)
                 )
             ).start()
         
