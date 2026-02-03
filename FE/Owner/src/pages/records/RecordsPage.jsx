@@ -154,6 +154,7 @@ function RecordsPage() {
               popperClassName="records-date-picker-popper"
               showPopperArrow={false}
             />
+            <i className="fa-regular fa-calendar"></i>
           </div>
         </div>
 
