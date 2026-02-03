@@ -61,24 +61,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
     # ---------------------------------------------------------
     # [Step] 녹화기 프레임 공급(가장 먼저 수행)
     # ---------------------------------------------------------
-    state.clip_recorder.update_frame(image) # 클립 레코더 : 메모리에 항상 최신화
+    state.clip_recorder.update_frame(image)    # [Recording] 프레임 기록
     if state.full_recorder.is_recording:     # 풀 세션 레코더 : 녹화 중이라면 파일에 쓰기, 
         state.full_recorder.write_frame(image)
-
-    # ---------------------------------------------------------
-    # [Step] 결제 진행 중 AI 차단 (오탐 방지)
-    # ---------------------------------------------------------
-    # sessionId로 직접 조회 (client_id가 달라도 같은 sessionId면 동일한 플래그)
-    from app.services.session_manager import session_manager
-    if session_manager.get_payment_status(state.session_id):
-        # 결제 중에는 AI 추론을 건너뜀 (녹화는 계속 진행)
-        return {
-            "is_theft": False,
-            "status": "Skipped (Payment in progress)",
-            "confidence": 0.0,
-            "person_detected": state.is_person_detected
-        }
-    
+     
     confidence = 0.0 
 
 
@@ -146,6 +132,11 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 # 상태 초기화(다음 세션을 위해)
                 state.frame_buffer.clear()
                 state.inference_history.clear()
+                
+                # [NEW] 다음 손님을 위한 새 Recorder 즉시 생성
+                from app.services.recording_service import FullSessionRecorder
+                state.full_recorder = FullSessionRecorder(state.session_id)
+                logger.info(f"✅ [Recorder] 다음 손님을 위한 새 Recorder 준비 완료")
 
 
     # ---------------------------------------------------------
@@ -175,6 +166,20 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         state.bbox_buffer.append(valid_bbox if valid_bbox is not None else [0,0,0,0])
 
 
+
+    # ---------------------------------------------------------
+    # [Step] 결제 진행 중 AI 차단 (절도 탐지만 차단)
+    # ---------------------------------------------------------
+    # sessionId로 직접 조회 (client_id가 달라도 같은 sessionId면 동일한 플래그)
+    from app.services.session_manager import session_manager
+    if session_manager.get_payment_status(state.session_id):
+        # 결제 중에는 TSM 추론을 건너뜀 (사람 감지 및 녹화는 계속 진행)
+        return {
+            "is_theft": False,
+            "status": "Skipped (Payment in progress)",
+            "confidence": 0.0,
+            "person_detected": state.is_person_detected
+        }
 
     # ---------------------------------------------------------
     # [Step] TSM 추론 (입력: 이미 Crop된 224 이미지들)
