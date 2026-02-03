@@ -23,9 +23,29 @@ const PRODUCTS = [
 export function ProductScanPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const analysisSessionId = location.state?.analysisSessionId;
+
+  // localStorage를 사용하여 새로고침에도 sessionId 유지
+  const [analysisSessionId] = useState(() => {
+    const stateId = location.state?.analysisSessionId;
+    if (stateId) {
+      // location.state에서 받은 sessionId를 localStorage에 저장
+      localStorage.setItem('currentAnalysisSessionId', stateId);
+      return stateId;
+    }
+    // state가 없으면 localStorage에서 가져오기
+    return localStorage.getItem('currentAnalysisSessionId');
+  });
+
   const [cartItems, setCartItems] = useState([]);
   const videoRef = useRef(null);
+
+  // sessionId가 없으면 메인 페이지로 리다이렉트
+  useEffect(() => {
+    if (!analysisSessionId) {
+      alert('세션이 만료되었습니다. 처음부터 다시 시작해주세요.');
+      navigate('/');
+    }
+  }, [analysisSessionId, navigate]);
 
   // TODO: 관리자와 대화중 상태 (RTC 연동 후 구현)
   const [isConnectedToAdmin, setIsConnectedToAdmin] = useState(false);
@@ -120,6 +140,13 @@ export function ProductScanPage() {
 
   // 결제 처리
   const handlePayment = async () => {
+    // sessionId 검증
+    if (!analysisSessionId) {
+      alert('세션이 만료되었습니다. 처음부터 다시 시작해주세요.');
+      navigate('/');
+      return;
+    }
+
     try {
       const customerItems = cartItems.map((item) => ({
         name: item.name,
@@ -139,10 +166,18 @@ export function ProductScanPage() {
         // sessionId는 OpenVidu sessionId (AI 제어용)
         const sessionId = useKioskStore.getState().sessionId;
         await endPayment(analysisSessionId, sessionId, false);
+        // 결제 성공 - localStorage 정리
+        localStorage.removeItem('currentAnalysisSessionId');
         navigate('/payment-complete');
       }
     } catch (error) {
       console.error('결제 처리 실패:', error);
+      // 404 에러 시 안내
+      if (error.response?.status === 404) {
+        alert('세션을 찾을 수 없습니다. 처음부터 다시 시작해주세요.');
+        localStorage.removeItem('currentAnalysisSessionId');
+        navigate('/');
+      }
     }
   };
 
@@ -159,6 +194,8 @@ export function ProductScanPage() {
       const sessionId = useKioskStore.getState().sessionId;
       await endPayment(analysisSessionId, sessionId, true);
       setShowMismatchModal(false);
+      // 결제 성공 - localStorage 정리
+      localStorage.removeItem('currentAnalysisSessionId');
       navigate('/payment-complete', {
         state: {
           analysisSessionId,
@@ -167,6 +204,11 @@ export function ProductScanPage() {
       });
     } catch (error) {
       console.error('결제 확인 실패:', error);
+      if (error.response?.status === 404) {
+        alert('세션을 찾을 수 없습니다. 처음부터 다시 시작해주세요.');
+        localStorage.removeItem('currentAnalysisSessionId');
+        navigate('/');
+      }
     }
   };
 
