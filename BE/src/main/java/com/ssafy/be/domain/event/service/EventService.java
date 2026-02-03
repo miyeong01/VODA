@@ -457,4 +457,15 @@ public class EventService {
     }
   }
 
+  // ==================== 오류신고 ====================
+
+  @Transactional
+  public void reportError(Long eventId, Boolean errorCheck, String errorComment) {
+    Event event = eventRepository.findById(eventId)
+        .orElseThrow(EventNotFoundException::new);
+
+    event.updateErrorReport(errorCheck, errorComment);
+    log.info("오류신고 완료: eventId={}, errorCheck={}, errorComment={}", eventId, errorCheck, errorComment);
+  }
+
 }
