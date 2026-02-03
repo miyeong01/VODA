@@ -11,10 +11,20 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
 from app.services.ai_service import TheftDetectionService
 from app.services.session_manager import SessionAIState
 from app.services.backend_api import notify_video_start  # [NEW] Backend API
+from app.services.visualization_utils import (
+    display_yolo_detection,
+    display_tsm_input_frames,
+    close_all_windows
+)
 
 
 
 logger = logging.getLogger(__name__)
+
+# ==========================================
+# 디버그 시각화 설정 (개발: True, 배포: False)
+# ==========================================
+DEBUG_VISUALIZATION = True  # ← 여기를 True/False로 변경하여 시각화 ON/OFF
 
 # 파일 경로 (maintest_webcam.py 참조) -> 실제 환경에 맞게 절대 경로 확인 필요
 env_root = os.getenv("PROJECT_ROOT")
@@ -25,6 +35,8 @@ else:
 YOLO_PATH = os.path.join(ROOT_PATH, "ai_model_test", "models", "pretrained", "yolov8n.pt")
 TSM_CONFIG = os.path.join(ROOT_PATH, "ai_model_test", "config", "tsm_resnet50_crop_video.py")
 TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_acc_top1_epoch_19.pth")
+# TSM_CHECKPOINT = os.path.join(ROOT_PATH, "ai_model_test", "models", "checkpoints", "best_stop_video_model.pth")
+
 
 GLOBAL_AI_SERVICE = None
 
@@ -86,6 +98,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         state.person_patience = state.MAX_PATIENCE
         state.is_person_detected = True
 
+        # [DEBUG] YOLO 바운딩 박스 실시간 표시
+        if DEBUG_VISUALIZATION:
+            display_yolo_detection(image, valid_bbox, f"YOLO - {state.session_id}")
+
         # [Start Logc] 사람이 처음 감지되었고, 녹화 중이 아니라면 > 세션 녹화 시작
         if not state.full_recorder.is_recording:
             # API 호출을 먼저 수행
@@ -133,6 +149,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 # 상태 초기화(다음 세션을 위해)
                 state.frame_buffer.clear()
                 state.inference_history.clear()
+                
+                # [DEBUG] 시각화 윈도우 정리
+                if DEBUG_VISUALIZATION:
+                    close_all_windows()
 
 
     # ---------------------------------------------------------
@@ -172,6 +192,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         
         # 이미 224x224로 Crop된 이미지들을 꺼냄
         input_frames = [state.frame_buffer[i] for i in indices]
+        
+        # [DEBUG] TSM 입력 프레임 실시간 표시
+        if DEBUG_VISUALIZATION:
+            display_tsm_input_frames(input_frames, f"TSM Input - {state.session_id}")
         
         # AI 서비스 호출
         result = GLOBAL_AI_SERVICE.predict_pre_cropped(input_frames)
