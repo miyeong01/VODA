@@ -58,6 +58,7 @@ MIN_NORMAL_DURATION = 30 # Normal 구간 최소 길이 (약 1초)
 MIN_PERSON_RATIO = 0.3   # [핵심] 구간 내에서 사람이 최소 30% 이상 등장해야 저장
 # =====================================================
 
+# 상품선택 xml 구간 설정
 def parse_xml_select_points(xml_content):
     try:
         root = ET.fromstring(xml_content)
@@ -76,37 +77,40 @@ def parse_xml_select_points(xml_content):
         for i in range(count):
             if start_frames[i] < end_frames[i]: segments.append((start_frames[i], end_frames[i]))
         
+        print(segments)
+
         return segments
     except: return []
 
 
-# (2) Normal 구간 파싱 (기존 논리 유지: 시간상 빈 공간 찾기)
-def parse_xml_normal_segments(xml_content, total_frames, min_duration=30):
+# 절도 xml 구간 설정
+def parse_xml_theft_points(xml_content, total_video_frames):
     try:
-        action_segments = parse_xml_select_points(xml_content)
-        if not action_segments:
-            if total_frames > min_duration: return [(0, total_frames - 1)]
-            return []
-            
-        normal_segments = []
-        current_idx = 0
+        root = ET.fromstring(xml_content)
+        start_frames = []
+        for track in root.findall('.//track'):
+            label = track.get('label')
+            if label == 'theft_start':
+                for item in track:
+                    if item.get('outside') == '0': start_frames.append(int(item.get('frame')))
+           
+        start_frames.sort()
+        segments = []
+        FIXED_DURATION = 18  # 고정 프레임 길이
         
-        for act_start, act_end in action_segments:
-            if act_start > current_idx:
-                normal_start = current_idx
-                normal_end = act_start - 1
-                if (normal_end - normal_start) >= min_duration:
-                    normal_segments.append((normal_start, normal_end))
-            current_idx = act_end + 1
+        # 2. 구간 생성 및 유효성 검사
+        for start in start_frames:
+            end = start + FIXED_DURATION
             
-        if current_idx < total_frames:
-            normal_start = current_idx
-            normal_end = total_frames - 1
-            if (normal_end - normal_start) >= min_duration:
-                normal_segments.append((normal_start, normal_end))
-                
-        return normal_segments
+            # [조건] 종료 프레임이 영상 전체 길이를 벗어나지 않는 경우에만 추가
+            if end < total_video_frames:
+                segments.append((start, end))
+            # else:
+            #     print(f"Drop segment: {start}~{end} (Total: {total_video_frames})")
+
+        return segments
     except: return []
+
 
 
 # [핵심 함수 1] 전체 구간 스캔하여 고정된 좌표(튜브) 계산
@@ -200,10 +204,6 @@ def process_stationary_tube():
                 file_basename = os.path.basename(video_path_in_zip)
                 name_only, ext_only = os.path.splitext(file_basename)
                 target_xml_path = os.path.join(XML_DIR_PATH, name_only + ".xml")
-                
-                if not os.path.exists(target_xml_path): continue
-                with open(target_xml_path, 'r', encoding='utf-8') as f: segments = parse_xml_select_points(f.read())
-                if not segments: continue
 
                 # 2. 임시 파일 생성
                 with z.open(video_path_in_zip) as source_file:
@@ -216,10 +216,20 @@ def process_stationary_tube():
                     if temp_path: os.remove(temp_path)
                     continue
                 
-
+                total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))   # 전체 프래임 가지고 오기
                 original_fps = cap.get(cv2.CAP_PROP_FPS)    # 원본영상의 fps 가져오기
 
                 total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+
+                if not os.path.exists(target_xml_path): continue
+                # with open(target_xml_path, 'r', encoding='utf-8') as f: segments = parse_xml_select_points(f.read())  # 상품선택 영상 저장
+                with open(target_xml_path, 'r', encoding='utf-8') as f:
+                    xml_content = f.read()
+                
+                if not xml_content: continue
+
+                segments = parse_xml_theft_points(xml_content, total_frames)
 
                 for idx, (start_f, end_f) in enumerate(segments):
                     if start_f >= total_frames: continue
