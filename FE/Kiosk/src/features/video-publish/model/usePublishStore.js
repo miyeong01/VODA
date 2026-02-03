@@ -35,8 +35,18 @@ export const usePublishStore = create((set, get) => ({
   },
 
   loadCameraNames: () => {
-    const camera1Name = localStorage.getItem('cameraName_camera1') || '키오스크';
-    const camera2Name = localStorage.getItem('cameraName_camera2') || 'cctv1';
+    const validRoles = ['KIOSK', 'MAIN_HALL'];
+    const stored1 = localStorage.getItem('cameraName_camera1');
+    const stored2 = localStorage.getItem('cameraName_camera2');
+    const camera1Name = validRoles.includes(stored1) ? stored1 : 'KIOSK';
+    const camera2Name = validRoles.includes(stored2) ? stored2 : 'MAIN_HALL';
+    // 잘못된 값이면 localStorage도 수정
+    if (!validRoles.includes(stored1)) {
+      localStorage.setItem('cameraName_camera1', camera1Name);
+    }
+    if (!validRoles.includes(stored2)) {
+      localStorage.setItem('cameraName_camera2', camera2Name);
+    }
     set((prev) => ({
       cameras: {
         camera1: { ...prev.cameras.camera1, cameraName: camera1Name },

@@ -16,5 +16,9 @@ export const useTimelineList = (storeId, { type, size = TIMELINE_PAGE_SIZE } = {
       return lastPage.hasNext ? lastPage.nextCursor : undefined
     },
     enabled: !!storeId,
+    // 탭 전환 시 자동 refetch
+    refetchOnWindowFocus: true,
+    // 데이터가 30초가 지나면 stale로 간주
+    staleTime: 30 * 1000,
   })
 }

@@ -1,7 +1,10 @@
 import httpx
+import logging
 from datetime import datetime
 from typing import Optional
 from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
@@ -178,7 +181,7 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
     }
     
     try:
-        print(f"🌐 [API] 불일치 이벤트 전송 (videoId: {video_id})")
+        logger.info(f"🌐 [API] BE에 불일치 이벤트 전송: videoId={video_id}, sessionId={session_id}, items={len(items)}개")
         
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(url, json=payload)
@@ -188,20 +191,20 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
             
             if "data" in result and "analysisSessionId" in result["data"]:
                 analysis_session_id = result["data"]["analysisSessionId"]
-                print(f"✅ [API] 불일치 이벤트 생성 성공")
+                logger.info(f"✅ [API] 불일치 이벤트 전송 성공: analysisSessionId={analysis_session_id}")
                 return analysis_session_id
             else:
-                print(f"⚠️ [API] 응답에 analysisSessionId가 없음: {result}")
+                logger.warning(f"⚠️ [API] 응답에 analysisSessionId가 없음: {result}")
                 return None
                 
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return None
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return None
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return None
 
 

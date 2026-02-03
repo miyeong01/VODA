@@ -2,6 +2,7 @@ package com.ssafy.be.domain.event.dto.response;
 
 import com.ssafy.be.domain.event.entity.Event;
 import com.ssafy.be.domain.video.entity.Video;
+import com.ssafy.be.global.common.util.S3UrlUtil;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.Builder;
@@ -18,7 +19,7 @@ public class EventSummaryResponse {
   private Integer duration;
   private String thumbnailUrl;
 
-  public static EventSummaryResponse of(Event e) {
+  public static EventSummaryResponse of(Event e, S3UrlUtil s3UrlUtil) {
     int durationSeconds = 0;
 
     if (e.getEndDateTime() != null) {
@@ -33,7 +34,7 @@ public class EventSummaryResponse {
         .aiScore(e.getAiScore())
         .startDateTime(e.getStartDateTime())
         .duration(durationSeconds)
-        .thumbnailUrl(e.getThumbnailUrl())
+        .thumbnailUrl(s3UrlUtil.toUrl(e.getThumbnailUrl())) // S3 키 → CloudFront URL
         .build();
   }
 }

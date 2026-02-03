@@ -26,6 +26,9 @@ class SessionAIState:
         self.current_status = "Initializing"
         self.is_theft = False
         
+        # [NEW] 결제 진행 중 플래그 (AI 오탐 방지용)
+        self.is_payment_in_progress = False  # True면 AI 절도 감지 중단
+        
         # [NEW] 오탐율 감소: 쿨다운 기능
         self.last_alert_time = 0  # 마지막 도난 알림 시각 (초)
         
@@ -57,6 +60,7 @@ class SessionAIState:
         
         # 4. KIOSK 상품 분석용 최신 프레임 (단일 프레임만 유지)
         self.latest_kiosk_frame = None  # OpenCV 이미지 (BGR)
+        self.frame_timestamp = None  # 프레임 수신 시간 (재사용 방지)
 
 # 2. 전체 세션 관리자 (Manager)
 class SessionManager:
@@ -145,6 +149,20 @@ class SessionManager:
 
     def get_active_count(self) -> int:
         return len(self._active_sessions)
+    
+    def set_payment_in_progress(self, session_id: str, in_progress: bool):
+        """결제 진행 상태 플래그 설정 (AI 오탐 방지)"""
+        state = self.get_session_by_id(session_id)
+        if state:
+            state.is_payment_in_progress = in_progress
+            print(f"💳 [SessionManager] 결제 상태 변경: sessionId={session_id}, is_payment_in_progress={in_progress}")
+        else:
+            print(f"⚠️ [SessionManager] 세션을 찾을 수 없음: sessionId={session_id}")
+    
+    def get_payment_status(self, session_id: str) -> bool:
+        """결제 진행 상태 조회"""
+        state = self.get_session_by_id(session_id)
+        return state.is_payment_in_progress if state else False
 
 # 3. 싱글톤 인스턴스 생성
 # (다른 파일에서는 이 변수를 import해서 사용)

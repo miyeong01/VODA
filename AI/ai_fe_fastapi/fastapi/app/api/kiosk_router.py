@@ -154,10 +154,23 @@ async def analyze_products(request: KioskAnalyzeRequest):
             state.kiosk_clip_recorders[camera_role] = recorder
             logger.info(f"[API] 미결제 클립 녹화 시작: sessionId={request.sessionId}, camera={camera_role}, videoId={video_id}")
 
+        # ========== AI 차단 플래그 켜기 (결제 시작) ==========
+        session_manager.set_payment_in_progress(request.sessionId, True)
+        logger.info(f"🛑 [AI 차단] 결제 시작으로 AI 절도 감지 중단: sessionId={request.sessionId}")
         
         # ========== 2. AI 모델로 상품 인식 ==========
-        if state.latest_kiosk_frame is not None:
-            logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape}")
+        if state.latest_kiosk_frame is not None and state.frame_timestamp is not None:
+            # 프레임 유효성 검증 (5초 이상 오래된 프레임 거부)
+            import time
+            frame_age = time.monotonic() - state.frame_timestamp
+            
+            if frame_age > 5.0:
+                logger.warning(f"[API] 프레임이 너무 오래됨 ({frame_age:.1f}초). 새 프레임 필요.")
+                # 오래된 프레임 제거
+                state.latest_kiosk_frame = None
+                state.frame_timestamp = None
+            else:
+                logger.info(f"[API] KIOSK 프레임 획득: {state.latest_kiosk_frame.shape} (age: {frame_age:.1f}초)")
             
             # AI 모델로 상품 인식 (product_pipeline 사용)
             # 비동기 처리: CPU/GPU 바운드 작업을 별도 스레드에서 실행
@@ -173,28 +186,35 @@ async def analyze_products(request: KioskAnalyzeRequest):
                 
                 # 결과를 Pydantic 모델로 변환
                 detected_items = [DetectedProduct(**item) for item in product_result.get("products", [])]
-                logger.info(f"[API] AI 상품 인식 완료: {len(detected_items)}개 상품 종류 검출")
+                
+                # 🔵 AI 감지 상품 로그 (명확하게 표시)
+                if detected_items:
+                    detected_summary = ", ".join([f"{item.name}({item.count}개)" for item in detected_items])
+                    logger.info(f"🤖 [AI 감지] {detected_summary}")
+                else:
+                    logger.info("🤖 [AI 감지] 상품 없음")
                 
                 # ========== 3. Backend에 인식 결과 전송 (videoId 포함) ==========
                 if kiosk_video_id:
                     items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
                     await notify_mismatch_event(
-                        video_id=kiosk_video_id,  # ✅ 실제 videoId 사용
+                        video_id=kiosk_video_id,
                         session_id=request.sessionId,
                         items=items_payload
                     )
-                else:
-                    logger.warning(f"⚠️ [API] KIOSK videoId가 없어서 notify_mismatch_event 스킵")
                 
             except Exception as e:
                 logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
                 # 추론 실패 시 빈 리스트 반환
                 detected_items = []
+            
+            # ✅ 상품 인식 완료 후 프레임 및 타임스탬프 초기화 (재사용 방지)
+            state.latest_kiosk_frame = None
+            state.frame_timestamp = None
+            logger.debug("[API] 프레임 및 타임스탬프 초기화 완료 (재사용 방지)")
         else:
             logger.warning(f"[API] KIOSK 카메라 최신 프레임이 없습니다: {request.sessionId}")
-        
-        logger.info(f"[API] 상품 인식 완료: {len(detected_items)}개 상품 검출")
-        
+            
         return KioskAnalyzeResponse(items=detected_items)
         
     except Exception as e:
@@ -245,7 +265,7 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
             return
         
         # Mismatch 여부에 따라 Upload 방식 결정
-        auto_upload = not request.hasMismatch
+        auto_upload = request.hasMismatch  # ✅ Mismatch가 있을 때만 S3 업로드
         
         hall_info = {}
         kiosk_info = {}
@@ -258,15 +278,18 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
             recorder = state.kiosk_clip_recorders.get(camera_role)
             
             if recorder and recorder.is_recording:
-                # 녹화 중단
-                video_path, json_path = recorder.stop_recording(auto_upload=auto_upload)
+                # videoId를 stop 전에 미리 저장
+                saved_video_id = recorder.video_id
+                
+                # 녹화 중단 (videoId 전달)
+                video_path, json_path = recorder.stop_recording(auto_upload=auto_upload, video_id=saved_video_id)
                 
                 # Mismatch 처리를 위해 정보 저장
                 if request.hasMismatch:
                     if camera_role == "MAIN_HALL":
-                        hall_info = {"v": video_path, "j": json_path, "id": recorder.video_id}
+                        hall_info = {"v": video_path, "j": json_path, "id": saved_video_id}
                     elif camera_role == "KIOSK":
-                        kiosk_info = {"v": video_path, "j": json_path, "id": recorder.video_id}
+                        kiosk_info = {"v": video_path, "j": json_path, "id": saved_video_id}
 
                 # 레코더 제거
                 state.kiosk_clip_recorders[camera_role] = None
@@ -274,6 +297,7 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
             else:
                 pass
                 # logger.warning(f"[API] 녹화 중이 아닙니다: sessionId={request.sessionId}, camera={camera_role}")
+
         
         # Mismatch인 경우: 커스텀 업로드 및 알림 스레드 시작
         if request.hasMismatch and hall_info and kiosk_info:
