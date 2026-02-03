@@ -1,0 +1,92 @@
+services:
+  # ================================
+  # 1. 데이터베이스
+  # ================================
+  db:
+    image: postgres:15-alpine
+    container_name: voda-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${POSTGRES_DB}" ]
+      interval: 5s   # 5초마다 체크
+      timeout: 5s    # 5초 안에 응답 없으면 실패
+      retries: 20    # 20번까지 시도
+      start_period: 10s # 초기 구동 시 10초간은 체크 유예 (DB 부팅 시간 확보)
+
+  # ================================
+  # 2. 백엔드 (Spring Boot)
+  # ================================
+  backend:
+    build:
+      context: ./BE
+      dockerfile: Dockerfile
+    container_name: voda-be
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - APP_PROFILE=${APP_PROFILE}
+      - CONTEXT_PATH=${CONTEXT_PATH}
+      - DDL_AUTO=${DDL_AUTO}
+      - DB_HOSTNAME=${DB_HOSTNAME}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - OPENVIDU_URL=${OPENVIDU_URL}
+      - OPENVIDU_SECRET=${OPENVIDU_SECRET}
+      - JWT_SECRET=${JWT_SECRET}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION}
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET}
+      - GMS_KEY=${GMS_KEY}
+
+  # ================================
+  # 3. 프론트엔드 - 키오스크 (React)
+  # ================================
+
+  frontend-kiosk:
+    build:
+      context: ./FE/Kiosk
+      dockerfile: Dockerfile
+      args:
+
+        VITE_API_TARGET: ${VITE_API_TARGET:-}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-/ws}
+        VITE_STORE_ID: ${VITE_STORE_ID:-1}
+        VITE_KIOSK_ID: ${VITE_KIOSK_ID:-KIOSK_001}
+    container_name: voda-fe-kiosk
+    ports:
+      - "3000:80"  # localhost:3000 접속 시 -> 키오스크
+    depends_on:
+      - backend
+
+  # ================================
+  # 4. 프론트엔드 - 점주 (React)
+  # ================================
+
+  frontend-owner:
+    build:
+      context: ./FE/Owner
+      dockerfile: Dockerfile
+      args:
+        VITE_API_TARGET: ${VITE_API_TARGET:-}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+        VITE_WS_URL: ${VITE_WS_URL:-/ws}
+        VITE_STORE_ID: ${VITE_STORE_ID:-1}
+    container_name: voda-fe-owner
+    ports:
+      - "3001:80"  # localhost:3001 접속 시 -> 점주 관리자
+    depends_on:
+      - backend

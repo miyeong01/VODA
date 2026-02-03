@@ -8,6 +8,7 @@ const useBidirectionalStore = create((set) => ({
   session: null,
   publisher: null,       // 내 음성 송출
   subscriber: null,      // 상대방 음성 수신
+  bidirectionalInstance: null,  // OpenViduBidirectional 인스턴스 (전역 공유)
   connectionState: 'idle',
   isReceiving: false,    // 상대방 음성 수신 중
   isMuted: false,        // 내 마이크 음소거
@@ -18,6 +19,7 @@ const useBidirectionalStore = create((set) => ({
   setSession: (session) => set({ session }),
   setPublisher: (publisher) => set({ publisher }),
   setSubscriber: (subscriber) => set({ subscriber }),
+  setBidirectionalInstance: (instance) => set({ bidirectionalInstance: instance }),
 
   setConnectionState: (state) => {
     set({ connectionState: state });
@@ -45,9 +47,11 @@ const useBidirectionalStore = create((set) => ({
 
   reset: () => {
     set({
+      callId: null,
       session: null,
       publisher: null,
       subscriber: null,
+      bidirectionalInstance: null,
       connectionState: 'idle',
       isReceiving: false,
       isMuted: false,

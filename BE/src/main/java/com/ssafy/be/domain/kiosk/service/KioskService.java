@@ -65,25 +65,21 @@ public class KioskService {
   /**
    * 상품 분석 시작
    * - AI로 상품 사진 촬영 및 분석 시작 요청만 보냄
-   * - 실제 분석 결과는 AI 콜백(/ai/events/mismatch)으로 저장됨
+   * - AnalysisSession은 AI 콜백(/ai/events/mismatch)에서 EventService가 생성
    */
   @Transactional
   public AnalysisStartResponse startAnalysis(Long storeId) {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
-    // 매번 새로운 sessionId 생성 (AnalysisSession 재사용 방지)
+    // 매번 새로운 sessionId 생성
     String sessionId = UUID.randomUUID().toString();
-    log.info("새로운 분석 세션 생성: sessionId={}, storeId={}", sessionId, storeId);
+    log.info("분석 세션 ID 생성: sessionId={}, storeId={}", sessionId, storeId);
 
-    AnalysisSession analysisSession = AnalysisSession.create(sessionId, store);
-    analysisSessionRepository.save(analysisSession);
-    log.info("✅ AnalysisSession 생성 및 저장: sessionId={}", sessionId);
+    // AI 분석 시작 요청 (AnalysisSession은 AI 콜백에서 EventService가 생성)
+    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId, store.getSessionId());
 
-    // AI 분석 시작 요청
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
-
-    log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
+    log.info("AI 상품 분석 시작 완료: storeId={}, sessionId={}", storeId, sessionId);
     
     // DetectedProduct → DetectedItemDto 변환
     List<DetectedItemDto> detectedItems = aiResponse.getItems().stream()
@@ -93,6 +89,7 @@ public class KioskService {
     // 프론트엔드에 분석 세션 ID 및 AI 인식 결과 반환
     return AnalysisStartResponse.builder()
         .analysisSessionId(sessionId)
+        .storeSessionId(store.getSessionId())
         .detectedItems(detectedItems)
         .build();
   }
@@ -202,7 +199,7 @@ public class KioskService {
      session.complete();
 
      // 4. AI 서버로 녹화 종료 요청
-     aiAnalysisService.stopVideoRecording(sessionId, hasMismatch);
+     aiAnalysisService.stopVideoRecording(sessionId, session.getStore().getSessionId(), hasMismatch);
   }
 
   // ==================== AI 결과 대기 ====================

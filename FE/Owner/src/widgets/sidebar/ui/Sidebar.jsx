@@ -3,6 +3,7 @@ import './Sidebar.css'
 import profileImg from '@/assets/profile.png'
 import { useLogout, useAuthStore } from '../../../features/auth'
 import { useAudioPublish, useCallStore } from '../../../features/voice-call'
+import { useCurrentStore } from '../../../features/store'
 import { queryClient } from '../../../app/providers/QueryProvider'
 
 function Sidebar() {
@@ -10,6 +11,7 @@ function Sidebar() {
   const location = useLocation()
   const { mutate: logoutMutate } = useLogout()
   const { user, clearAuth } = useAuthStore()
+  const { currentStore } = useCurrentStore()
 
   // 음성 통화 관련
   const { connect, disconnect, startTalking, stopTalking } = useAudioPublish()
@@ -17,7 +19,7 @@ function Sidebar() {
 
   const menuItems = [
     { path: '/dashboard', icon: 'fa-solid fa-house', label: '대시보드' },
-    { path: '/timeline', icon: 'fa-regular fa-chart-bar', label: '사건 타임라인' },
+    { path: '/timeline', icon: 'fa-regular fa-chart-bar', label: '오늘의 사건' },
     { path: '/records', icon: 'fa-regular fa-bell', label: '영상 기록' },
     {
       path: '/settings',
@@ -56,8 +58,11 @@ function Sidebar() {
     try {
       // 연결이 안되어있으면 먼저 연결
       if (connectionState === 'idle' || connectionState === 'failed') {
-        console.log('[Sidebar] 수동 연결 시작...')
-        await connect('kiosk-session-1', 'OWNER')
+        // 단방향 음성(PTT)용 세션 - 영상/양방향통화와 분리된 별도 세션
+        const storeId = currentStore?.storeId || '1'
+        const pttSessionId = `ptt-store-${storeId}`
+        console.log('[Sidebar] 단방향 음성(PTT) 연결 시작 - sessionId:', pttSessionId)
+        await connect(pttSessionId, 'OWNER')
       }
 
       // 현재 발행 중이면 중지, 아니면 시작

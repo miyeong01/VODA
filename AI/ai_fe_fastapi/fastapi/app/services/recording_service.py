@@ -238,19 +238,21 @@ class FullSessionRecorder:
         print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # ========== AI 차단 플래그 끄기 (손님 퇴장) ==========
-        # 손님이 매장에서 완전히 나갔으므로 AI 절도 감지 재개
-        from app.services.session_manager import session_manager
-        session_manager.set_payment_in_progress(self.session_id, False)
-        print(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
+        # Mismatch Clip Recorder는 AI 재개 불필요 (Full Recorder만 재개)
+        if "_mismatch" not in self.session_id:
+            # 손님이 매장에서 완전히 나갔으므로 AI 절도 감지 재개
+            from app.services.session_manager import session_manager
+            session_manager.set_payment_in_progress(self.session_id, False)
+            print(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
         if auto_upload and effective_video_id:
-            # duration 계산 (초 → 밀리초)
-            duration_ms = int((time.time() - self.start_time) * 1000)
+            # duration 계산 (초 단위)
+            duration_s = int(time.time() - self.start_time)
             
             threading.Thread(
                 target=upload_full_session_async,
-                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_ms)
+                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_s)
             ).start()
         else:
             print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")

@@ -12,5 +12,6 @@ import java.util.List;
 public class AnalysisStartResponse {
 
   private String analysisSessionId;
+  private String storeSessionId; // Store.sessionId (카메라 찾기용)
   private List<DetectedItemDto> detectedItems;
 }

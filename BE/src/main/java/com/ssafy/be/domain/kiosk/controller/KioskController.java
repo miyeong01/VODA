@@ -111,9 +111,9 @@ public class KioskController {
       @org.springframework.web.bind.annotation.PathVariable String analysisSessionId,
       @RequestBody com.ssafy.be.domain.kiosk.dto.request.PaymentEndRequest request
   ) {
-    log.info("결제 종료 요청: sessionId={}, hasMismatch={}", request.getSessionId(), request.getHasMismatch());
+    log.info("결제 종료 요청: analysisSessionId={}, hasMismatch={}", analysisSessionId, request.getHasMismatch());
 
-    kioskService.completePayment(request.getSessionId(), request.getHasMismatch());
+    kioskService.completePayment(analysisSessionId, request.getHasMismatch());
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,

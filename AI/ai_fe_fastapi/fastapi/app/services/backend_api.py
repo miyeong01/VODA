@@ -3,8 +3,12 @@ import logging
 from datetime import datetime
 from typing import Optional
 from app.core.config import get_settings
+import pytz
 
 logger = logging.getLogger(__name__)
+
+# KST 타임존 설정
+KST = pytz.timezone('Asia/Seoul')
 
 
 def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
@@ -14,7 +18,7 @@ def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
     Args:
         video_id: Video ID (send_video_start에서 받은 값)
         video_url: S3 영상 객체 키
-        duration: 영상 길이 (밀리초)
+        duration: 영상 길이 (초 단위)
     
     Returns:
         성공 여부
@@ -29,7 +33,12 @@ def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
     }
     
     try:
-        print(f"🌐 [API] 영상 종료 알림 전송 (videoId: {video_id}, duration: {duration}ms)")
+        # Duration을 분:초 형식으로 변환
+        minutes = duration // 60
+        seconds = duration % 60
+        duration_str = f"{minutes}분 {seconds}초" if minutes > 0 else f"{seconds}초"
+        
+        print(f"🌐 [API] 영상 종료 알림 전송 (videoId: {video_id}, duration: {duration_str})")
         
         response = httpx.post(api_url, json=payload, timeout=10.0)
         response.raise_for_status()
@@ -68,7 +77,7 @@ async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]
     
     payload = {
         "sessionId": session_id,
-        "startDateTime": datetime.now().isoformat(),
+        "startDateTime": datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S"),
         "cameraRole": camera_role
     }
     
@@ -117,7 +126,7 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
     url = f"{settings.BACKEND_URL}/ai/events/theft"
     
     # Spring Boot LocalDateTime 형식에 맞게 변환
-    start_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    start_datetime = datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S")
     
     payload = {
         "videoId": video_id,
@@ -155,13 +164,14 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
         return None
 
 
-async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> Optional[str]:
+async def notify_mismatch_event(video_id: int, session_id: str, store_session_id: str, items: list) -> Optional[str]:
     """
     상품 불일치 이벤트 알림 (비동기) - 추후 사용
     
     Args:
         video_id: 영상 ID
-        session_id: AI 세션 ID
+        session_id: analysisSessionId
+        store_session_id: storeSessionId (Store 조회용)
         items: 상품 리스트 [{"name": "콜라", "count": 2}, ...]
     
     Returns:
@@ -171,11 +181,12 @@ async def notify_mismatch_event(video_id: int, session_id: str, items: list) -> 
     url = f"{settings.BACKEND_URL}/ai/events/mismatch"
     
     # Spring Boot LocalDateTime 형식에 맞게 변환
-    start_datetime = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    start_datetime = datetime.now(KST).strftime("%Y-%m-%dT%H:%M:%S")
     
     payload = {
         "videoId": video_id,
         "sessionId": session_id,
+        "storeSessionId": store_session_id,
         "startDateTime": start_datetime,
         "items": items
     }
