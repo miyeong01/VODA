@@ -3,20 +3,25 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from '@/app/routes';
 import { useAudioStream } from '@/features/audio-stream';
 import { usePublishStore } from '@/features/video-publish';
+import { useKioskStore } from '@/features/store';
 import VoiceIndicator from '@/features/audio-stream/ui/VoiceIndicator';
 import { AlertOverlay } from '@/widgets/alert-overlay';
 
 export function RouterProvider() {
   const { connect, disconnect } = useAudioStream();
   const { cleanupAllSessions } = usePublishStore();
+  const { storeId } = useKioskStore();
 
   useEffect(() => {
     const initAudioStream = async () => {
       try {
-        await connect('kiosk-session-1', 'KIOSK');
-        console.log('[Kiosk] 음성 스트림 연결 완료');
+        // 단방향 음성(PTT)용 세션 - 영상/양방향통화와 분리된 별도 세션
+        const effectiveStoreId = storeId || 1;
+        const pttSessionId = `ptt-store-${effectiveStoreId}`;
+        await connect(pttSessionId, 'KIOSK');
+        console.log('[Kiosk] 단방향 음성(PTT) 스트림 연결 완료 - sessionId:', pttSessionId);
       } catch (error) {
-        console.error('[Kiosk] 음성 스트림 연결 실패:', error);
+        console.error('[Kiosk] 단방향 음성 스트림 연결 실패:', error);
       }
     };
 

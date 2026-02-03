@@ -81,7 +81,7 @@ public class KioskService {
     log.info("✅ AnalysisSession 생성 및 저장: sessionId={}", sessionId);
 
     // AI 분석 시작 요청
-    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId);
+    AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId, store.getSessionId());
 
     log.info("상품 분석 시작 요청 완료: storeId={}, sessionId={}", storeId, sessionId);
     
@@ -93,6 +93,7 @@ public class KioskService {
     // 프론트엔드에 분석 세션 ID 및 AI 인식 결과 반환
     return AnalysisStartResponse.builder()
         .analysisSessionId(sessionId)
+        .storeSessionId(store.getSessionId())
         .detectedItems(detectedItems)
         .build();
   }
@@ -202,7 +203,7 @@ public class KioskService {
      session.complete();
 
      // 4. AI 서버로 녹화 종료 요청
-     aiAnalysisService.stopVideoRecording(sessionId, hasMismatch);
+     aiAnalysisService.stopVideoRecording(sessionId, session.getStore().getSessionId(), hasMismatch);
   }
 
   // ==================== AI 결과 대기 ====================
