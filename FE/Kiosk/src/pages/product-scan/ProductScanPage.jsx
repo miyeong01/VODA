@@ -4,6 +4,8 @@ import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
 import { processPayment, endPayment } from '@/features/payment';
 import useKioskStore from '@/features/store/model/useKioskStore';
+import { OpenVidu } from 'openvidu-browser';
+import { api } from '@/shared/api/client';
 import styles from './ProductScanPage.module.css';
 
 // 이미지 import
@@ -19,6 +21,27 @@ const PRODUCTS = [
   { id: 3, name: '예감', barcode: '8801234004004', image: yegamImg },
   { id: 4, name: '허니버터칩', barcode: '8801234002002', image: honeyImg },
 ];
+
+// VideoElement 컴포넌트 - OpenVidu subscriber를 video에 연결
+function VideoElement({ subscriber }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (subscriber && videoRef.current) {
+      subscriber.addVideoElement(videoRef.current);
+    }
+  }, [subscriber]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      className={styles.cameraVideo}
+    />
+  );
+}
 
 export function ProductScanPage() {
   const navigate = useNavigate();
@@ -37,7 +60,6 @@ export function ProductScanPage() {
   });
 
   const [cartItems, setCartItems] = useState([]);
-  const videoRef = useRef(null);
 
   // sessionId가 없으면 메인 페이지로 리다이렉트
   useEffect(() => {
@@ -50,31 +72,81 @@ export function ProductScanPage() {
   // TODO: 관리자와 대화중 상태 (RTC 연동 후 구현)
   const [isConnectedToAdmin, setIsConnectedToAdmin] = useState(false);
 
-  // 카메라 연결
+  // 간단한 WebRTC 스트리밍 (OpenVidu 직접 사용)
+  const { sessionId: storeSessionId } = useKioskStore();
+  const [kioskStream, setKioskStream] = useState(null);
+  const sessionRef = useRef(null);
+
   useEffect(() => {
-    const startCamera = async () => {
+    if (!storeSessionId) return;
+
+    const connectStream = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
+        // 1. OpenVidu 세션 생성
+        const OV = new OpenVidu();
+        const session = OV.initSession();
+        sessionRef.current = session;
+
+        // 2. 토큰 받기
+        const response = await api.post(`/sessions/${storeSessionId}/connections`, {});
+        const token = response.data.data?.token || response.data.token;
+
+        // 3. 스트림 구독
+        session.on('streamCreated', (event) => {
+          const subscriber = session.subscribe(event.stream, undefined);
+          const rawData = event.stream.connection.data;
+
+          // 안전하게 파싱
+          let streamName = '알 수 없음';
+          try {
+            // OpenVidu는 clientData와 serverData를 %/% 로 구분
+            const clientPart = rawData.split('%/%')[0];
+            const parsed = JSON.parse(clientPart);
+
+            if (parsed.clientData) {
+              if (typeof parsed.clientData === 'string') {
+                try {
+                  const innerParsed = JSON.parse(parsed.clientData);
+                  streamName = innerParsed.cameraRole || innerParsed.name || parsed.clientData;
+                } catch {
+                  streamName = parsed.clientData;
+                }
+              } else if (typeof parsed.clientData === 'object') {
+                streamName = parsed.clientData.cameraRole || parsed.clientData.name || '알 수 없음';
+              }
+            } else {
+              streamName = parsed.cameraRole || parsed.name || '알 수 없음';
+            }
+          } catch (error) {
+            console.warn('[Kiosk] connection.data 파싱 실패:', rawData, error);
+            streamName = rawData || '알 수 없음';
+          }
+
+          console.log('[Kiosk] 스트림 수신 - raw:', rawData, '/ parsed name:', streamName);
+
+          // KIOSK 카메라만 저장
+          if (streamName === 'KIOSK') {
+            console.log('[Kiosk] KIOSK 카메라 발견!');
+            setKioskStream(subscriber);
+          }
         });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
+
+        // 4. 연결
+        await session.connect(token);
+        console.log('[Kiosk] WebRTC 연결 성공');
       } catch (error) {
-        console.error('카메라 연결 실패:', error);
+        console.error('[Kiosk] WebRTC 연결 실패:', error);
       }
     };
 
-    startCamera();
+    connectStream();
 
     return () => {
-      if (videoRef.current?.srcObject) {
-        const tracks = videoRef.current.srcObject.getTracks();
-        tracks.forEach((track) => track.stop());
+      if (sessionRef.current) {
+        sessionRef.current.disconnect();
       }
     };
-  }, []);
+  }, [storeSessionId]);
 
   // 불일치 모달 상태
   const [showMismatchModal, setShowMismatchModal] = useState(false);
@@ -135,6 +207,9 @@ export function ProductScanPage() {
 
   // 뒤로가기
   const handleBack = () => {
+    // 이전 세션 정리 (메인으로 돌아가면 새 세션 시작 → 절도 탐지 재개)
+    localStorage.removeItem('currentAnalysisSessionId');
+    console.log('[Kiosk] 뒤로가기 - 세션 정리 완료');
     navigate('/');
   };
 
@@ -233,13 +308,21 @@ export function ProductScanPage() {
         {/* 왼쪽: 카메라 영역 */}
         <div className={styles.cameraSection}>
           <div className={styles.cameraPlaceholder}>
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className={styles.cameraVideo}
-            />
+            {kioskStream ? (
+              <VideoElement subscriber={kioskStream} />
+            ) : (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%',
+                color: '#888',
+                fontSize: '16px'
+              }}>
+                📹 KIOSK 카메라 연결 중...
+              </div>
+            )}
           </div>
         </div>
 
