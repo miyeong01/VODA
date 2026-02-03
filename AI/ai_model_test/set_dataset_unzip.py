@@ -28,12 +28,12 @@ from ultralytics import YOLO
 # XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\test\xml"
 # OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\test_result"
 
+# 상품선택 훈련
+# ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_02.구매행동_02.선택_2.zip"
+# XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Training\02.라벨링데이터\TL_02.구매행동_02.선택"
+# OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video\train"
 
-ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_02.구매행동_02.선택_2.zip"
-XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Training\02.라벨링데이터\TL_02.구매행동_02.선택"
-OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video\train"
-
-
+# 상품선택 검증
 # ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\01.원천데이터\VS_02.구매행동_02.선택.zip"
 # XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\02.라벨링데이터\TL_02.구매행동_02.선택"
 # OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video\validation"
@@ -41,8 +41,9 @@ OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점
 
 
 # 절도 훈련
-ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_03.이상행동_08.파손.zip"
+ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_03.이상행동_12.절도.zip"
 XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Training\02.라벨링데이터\TL_03.이상행동_12.절도"
+OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\croped_video\train"
 
 
 # 절도 검증
@@ -53,6 +54,8 @@ XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의�
 # 최종 결과물 크기 (이 크기로 고정됨)
 TARGET_SIZE = (256, 256) 
 MARGIN_RATIO = 0.5       # 사람 주변 여백 비율 (40%)
+MIN_NORMAL_DURATION = 30 # Normal 구간 최소 길이 (약 1초)
+MIN_PERSON_RATIO = 0.3   # [핵심] 구간 내에서 사람이 최소 30% 이상 등장해야 저장
 # =====================================================
 
 def parse_xml_select_points(xml_content):
@@ -75,6 +78,36 @@ def parse_xml_select_points(xml_content):
         
         return segments
     except: return []
+
+
+# (2) Normal 구간 파싱 (기존 논리 유지: 시간상 빈 공간 찾기)
+def parse_xml_normal_segments(xml_content, total_frames, min_duration=30):
+    try:
+        action_segments = parse_xml_select_points(xml_content)
+        if not action_segments:
+            if total_frames > min_duration: return [(0, total_frames - 1)]
+            return []
+            
+        normal_segments = []
+        current_idx = 0
+        
+        for act_start, act_end in action_segments:
+            if act_start > current_idx:
+                normal_start = current_idx
+                normal_end = act_start - 1
+                if (normal_end - normal_start) >= min_duration:
+                    normal_segments.append((normal_start, normal_end))
+            current_idx = act_end + 1
+            
+        if current_idx < total_frames:
+            normal_start = current_idx
+            normal_end = total_frames - 1
+            if (normal_end - normal_start) >= min_duration:
+                normal_segments.append((normal_start, normal_end))
+                
+        return normal_segments
+    except: return []
+
 
 # [핵심 함수 1] 전체 구간 스캔하여 고정된 좌표(튜브) 계산
 def calculate_stationary_bbox(cap, start_f, end_f, model, margin_ratio=0.4):
