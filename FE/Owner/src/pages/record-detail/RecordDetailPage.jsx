@@ -215,6 +215,7 @@ function RecordDetailPage() {
             <VideoPlayer
               ref={videoPlayerRef}
               src={videoUrl}
+              loading={!videoUrl}
               timePoints={timePoints}
             />
 

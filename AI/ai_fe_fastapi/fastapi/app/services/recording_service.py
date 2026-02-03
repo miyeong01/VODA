@@ -315,7 +315,7 @@ class RealTimeClipRecorder:
                             camera_role=state.camera_role,
                             ai_score=ai_score
                         ))
-                        loop.close()
+                        # loop.close() 제거: 루프를 유지하여 경고 방지
                     else:
                         event_id = loop.run_until_complete(notify_theft_event(
                             video_id=state.current_video_id,
@@ -333,7 +333,7 @@ class RealTimeClipRecorder:
                         camera_role=state.camera_role,
                         ai_score=ai_score
                     ))
-                    loop.close()
+                    # loop.close() 제거: 루프를 유지하여 경고 방지
                 
                 if event_id:
                     state.current_theft_event_id = event_id

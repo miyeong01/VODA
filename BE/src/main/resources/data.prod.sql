@@ -36,29 +36,29 @@ INSERT INTO stores (
 
 -- 팀원 1: Store 1 (부산)
 (1, 1, 'SSAFY 과자점 부산점', '부산광역시 강서구 녹산산업중로',
- '어서오세요! 맛있는 간식이 가득한 싸피 과자점입니다.', 'https://voice.ssafy.io/welcome_busan.mp3',
- '고객님, 계산하지 않은 상품이 감지되었습니다.', 'https://voice.ssafy.io/theft_warning.mp3',
- '장시간 체류 중이십니다. 도움이 필요하신가요?', 'https://voice.ssafy.io/longterm.mp3',
+ '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
+ '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
+ '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
  true, true, 
- gen_random_uuid()::text,  -- UUID 자동 생성
+ 'c0403777-dc3f-47ff-9d59-63d1fef0616b',  -- 고정 UUID
  false, NOW(), NOW()),
 
 -- 팀원 2: Store 2 (서울 역삼)
-(2, 1, '냠냠 무인과자 서울 역삼점', '서울특별시 강남구 테헤란로 212',
- '반갑습니다! 24시간 냠냠 무인과자점입니다.', 'https://voice.ssafy.io/welcome_seoul.mp3',
- '가방에 넣으신 상품 확인 부탁드립니다.', 'https://voice.ssafy.io/theft_warning_stern.mp3',
- '매장 이용 시간이 길어지고 있습니다.', 'https://voice.ssafy.io/longterm_seoul.mp3',
+(2, 1, '냠냠 무인과자점 역삼점', '서울특별시 강남구 테헤란로 212',
+ '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
+ '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
+ '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
  true, false,
- gen_random_uuid()::text,  -- UUID 자동 생성
+ 'a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d',  -- 고정 UUID
  false, NOW(), NOW()),
 
 -- 팀원 3: Store 3 (광주)
-(3, 1, 'VODA 간식마트 광주점', '광주광역시 북구 첨단과기로',
- '환영합니다! VODA 간식마트입니다.', 'https://voice.ssafy.io/welcome_gwangju.mp3',
- '계산하지 않은 상품이 있는지 확인해주세요.', 'https://voice.ssafy.io/theft_warning_gwangju.mp3',
- '오래 머물고 계시네요. 필요하신 건 없으신가요?', 'https://voice.ssafy.io/longterm_gwangju.mp3',
+(3, 1, 'VODA 간식가게 광주점', '광주광역시 북구 첨단과기로',
+ '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
+ '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
+ '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
  true, true,
- gen_random_uuid()::text,  -- UUID 자동 생성
+ '12345678-9abc-def0-1234-56789abcdef0',  -- 고정 UUID
  false, NOW(), NOW());
 
 

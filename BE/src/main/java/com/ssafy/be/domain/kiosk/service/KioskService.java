@@ -377,4 +377,19 @@ public class KioskService {
     public String getName() { return name; }
     public int getCount() { return count; }
   }
+
+  /**
+   * 결제 취소 처리 (뒤로가기 시 AI 절도 탐지 재개)
+   */
+  public void cancelPayment(String analysisSessionId) {
+    // 1. 세션 조회
+    AnalysisSession session = analysisSessionRepository.findBySessionId(analysisSessionId)
+        .orElseThrow(() -> new AnalysisSessionNotFoundException(analysisSessionId));
+
+    // 2. AI 서버로 결제 취소 알림 (AI 절도 탐지 재개)
+    aiAnalysisService.cancelPayment(session.getStore().getSessionId());
+
+    log.info("결제 취소 완료: analysisSessionId={}, storeSessionId={}", 
+        analysisSessionId, session.getStore().getSessionId());
+  }
 }

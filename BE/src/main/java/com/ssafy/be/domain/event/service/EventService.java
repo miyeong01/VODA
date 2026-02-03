@@ -452,9 +452,9 @@ public class EventService {
 
   private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
-      case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
-      case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
-      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
+      case THEFT -> String.format("도난 의심 행위가 감지되었습니다.");
+      case MISMATCH -> String.format("미결제 의심 행위가 감지되었습니다.");
+      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다.");
       default -> null;
     };
   }
