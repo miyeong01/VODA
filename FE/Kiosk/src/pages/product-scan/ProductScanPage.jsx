@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
+import { BackConfirmModal } from '@/features/back-confirm';
 import { processPayment, endPayment } from '@/features/payment';
 import useKioskStore from '@/features/store/model/useKioskStore';
 import { OpenVidu } from 'openvidu-browser';
@@ -153,6 +154,9 @@ export function ProductScanPage() {
   // TODO: AI 분석 데이터 연동하여 실제 누락 상품 정보 받아오기
   const [mismatchedProduct, setMismatchedProduct] = useState({ name: '월드콘', quantity: 1 });
 
+  // 뒤로가기 확인 모달 상태
+  const [showBackModal, setShowBackModal] = useState(false);
+
   // 제품 클릭 시 장바구니에 추가
   const handleProductClick = (product) => {
     // 이미 있는 상품인지 확인
@@ -205,9 +209,26 @@ export function ProductScanPage() {
     setCartItems(cartItems.filter((item) => item.id !== id));
   };
 
-  // 뒤로가기
-  const handleBack = () => {
-    // 이전 세션 정리 (메인으로 돌아가면 새 세션 시작 → 절도 탐지 재개)
+  // 뒤로가기 버튼 클릭 (모달 열기)
+  const handleBackClick = () => {
+    setShowBackModal(true);
+  };
+
+  // 뒤로가기 실제 실행
+  const handleBackConfirm = async () => {
+    setShowBackModal(false);
+
+    // 1. Backend를 통해 AI 절도 탐지 재개 요청
+    if (analysisSessionId) {
+      try {
+        await api.post(`/kiosk/${analysisSessionId}/payment/cancel`);
+        console.log('[Kiosk] AI 절도 탐지 재개 성공');
+      } catch (error) {
+        console.error('[Kiosk] AI 재개 실패 (무시하고 계속):', error);
+      }
+    }
+
+    // 2. 이전 세션 정리 (메인으로 돌아가면 새 세션 시작)
     localStorage.removeItem('currentAnalysisSessionId');
     console.log('[Kiosk] 뒤로가기 - 세션 정리 완료');
     navigate('/');
@@ -299,7 +320,7 @@ export function ProductScanPage() {
       )}
 
       <div className={styles.header}>
-        <button className={styles.backButton} onClick={handleBack}>
+        <button className={styles.backButton} onClick={handleBackClick}>
           뒤로가기
         </button>
       </div>
@@ -401,10 +422,17 @@ export function ProductScanPage() {
       {/* 불일치 모달 */}
       <MismatchModal
         isOpen={showMismatchModal}
-        onClose={handleCloseMismatchModal}
+        onClose={() => setShowMismatchModal(false)}
         onProceedPayment={handleProceedPayment}
         mismatchedProduct={mismatchedProduct}
       />
+
+      <BackConfirmModal
+        isOpen={showBackModal}
+        onClose={() => setShowBackModal(false)}
+        onConfirm={handleBackConfirm}
+      />
+
     </div>
   );
 }

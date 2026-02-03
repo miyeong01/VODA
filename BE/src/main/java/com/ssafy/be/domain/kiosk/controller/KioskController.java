@@ -116,4 +116,23 @@ public class KioskController {
         "결제 종료 요청이 확인되었습니다."
     ));
   }
+
+  /**
+   * 결제 취소 (뒤로가기) - AI 절도 탐지 재개
+   * - 고객이 결제 화면에서 뒤로가기 버튼 클릭 시 호출
+   * - AI 서버로 결제 취소 알림 전송 (AI 절도 탐지 재개)
+   */
+  @PostMapping("/{analysisSessionId}/payment/cancel")
+  public ResponseEntity<ResTemplate<Void>> cancelPayment(
+      @org.springframework.web.bind.annotation.PathVariable String analysisSessionId
+  ) {
+    log.info("결제 취소 요청: analysisSessionId={}", analysisSessionId);
+
+    kioskService.cancelPayment(analysisSessionId);
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        "결제가 취소되었습니다."
+    ));
+  }
 }
