@@ -51,8 +51,6 @@ function SettingsPage() {
     setGreeting,
     suspiciousMessage,
     setSuspiciousMessage,
-    longStayMessage,
-    setLongStayMessage,
     isCallEnabled,
     setIsCallEnabled,
     isAlarmEnabled,
@@ -175,38 +173,38 @@ function SettingsPage() {
                       isLoading={isTtsLoading}
                       audioUrl={ttsUrls.suspiciousVoiceUrl}
                     />
-                    <MessageInput
-                      label="장기 체류"
-                      value={longStayMessage}
-                      onChange={setLongStayMessage}
-                      placeholder="장기 체류 감지 시 표시할 메시지"
-                      isLoading={isTtsLoading}
-                      audioUrl={ttsUrls.longTermStayVoiceUrl}
-                    />
+
                   </div>
                 </section>
 
                 {/* 고객 호출 설정 */}
                 <section className="settings-section">
-                  <div className="toggle-row">
-                    <ToggleSwitch
-                      label="고객 호출 활성화"
-                      checked={isCallEnabled}
-                      onChange={setIsCallEnabled}
-                    />
-                    {isCallEnabled && (
-                      <TimeSelector
+                  <div className="customer-call-section">
+                    <div className="customer-call-header">
+                      <div>
+                        <h3 className="customer-call-title">고객 호출 활성화</h3>
+                        <p className="settings-description">
+                          활성화된 시간대에 키오스크를 통해 고객이 점주에게 통화를 요청할 수 있습니다.
+                        </p>
+                      </div>
+                      <ToggleSwitch
                         label=""
-                        startTime={callStartTime}
-                        endTime={callEndTime}
-                        onStartChange={setCallStartTime}
-                        onEndChange={setCallEndTime}
+                        checked={isCallEnabled}
+                        onChange={setIsCallEnabled}
                       />
+                    </div>
+                    {isCallEnabled && (
+                      <div className="customer-call-time">
+                        <TimeSelector
+                          label="활성화 시간"
+                          startTime={callStartTime}
+                          endTime={callEndTime}
+                          onStartChange={setCallStartTime}
+                          onEndChange={setCallEndTime}
+                        />
+                      </div>
                     )}
                   </div>
-                  <p className="settings-description">
-                    활성화된 시간대에 키오스크를 통해 고객이 점주에게 통화를 요청할 수 있습니다.
-                  </p>
                 </section>
 
                 {/* 실시간 알림 설정 */}

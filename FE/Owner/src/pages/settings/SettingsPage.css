@@ -72,6 +72,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -91,15 +92,18 @@
 
 /* 점포 카드 영역 */
 .store-cards {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  /* 반응형: 2개가 가로 전체 차지 */
   gap: 12px;
-  align-items: center;
+  align-items: start;
 }
 
 .store-add-btn {
-  width: 40px;
-  height: 40px;
+  width: 100%;
+  /* 그리드 셀 전체 차지 */
+  min-height: 92px;
+  /* 최소 높이 설정 */
   border: 2px dashed #d0d0d0;
   border-radius: 8px;
   background: none;
@@ -107,6 +111,9 @@
   font-size: 20px;
   cursor: pointer;
   transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .store-add-btn:hover {
@@ -128,9 +135,33 @@
   gap: 24px;
 }
 
+/* 고객 호출 섹션 */
+.customer-call-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.customer-call-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.customer-call-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 4px 0;
+}
+
+.customer-call-time {
+  padding-left: 0;
+}
+
 /* 설명 텍스트 */
 .settings-description {
-  margin: 8px 0 0 0;
+  margin: 4px 0 0 0;
   font-size: 12px;
   color: #888;
 }

@@ -16,14 +16,12 @@ function StoreCard({ name, address, cameraCount, sessionId, onDelete }) {
 
   return (
     <div className="store-card-wrapper">
+      <button className="store-card-delete" onClick={onDelete}>
+        ×
+      </button>
       <div className="store-card">
         <div className="store-card-info">
-          <span className="store-card-name">
-            {name}
-            <button className="store-card-delete" onClick={onDelete}>
-              ×
-            </button>
-          </span>
+          <span className="store-card-name">{name}</span>
           <span className="store-card-address">{address}</span>
           <span className="store-card-camera">카메라 {cameraCount}대</span>
         </div>
