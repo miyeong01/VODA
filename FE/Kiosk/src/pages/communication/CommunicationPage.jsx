@@ -2,12 +2,14 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
+import { useCallRequestStore } from '@/features/voice-call-request';
 import { useKioskStore } from '@/features/store';
 import styles from './CommunicationPage.module.css';
 
 export function CommunicationPage() {
   const navigate = useNavigate();
   const { disconnect } = useBidirectionalCall();
+  const { resetRequest } = useCallRequestStore();
   const { storeId } = useKioskStore();
   const effectiveStoreId = storeId || 1;
   const [showToast, setShowToast] = useState(false);
@@ -23,10 +25,13 @@ export function CommunicationPage() {
     try {
       // 백엔드 API 호출 생략 (skipApiCall = true)
       await disconnect(true);
+      // 통화 요청 상태 초기화 (버튼 상태 동기화)
+      resetRequest();
       console.log('[CommunicationPage] WebRTC 연결 해제 완료, 홈으로 이동');
       navigate('/');
     } catch (error) {
       console.error('[CommunicationPage] 통화 종료 처리 실패:', error);
+      resetRequest();
       navigate('/');
     }
   };
@@ -70,10 +75,13 @@ export function CommunicationPage() {
     try {
       console.log('[CommunicationPage] 통화 종료 시작');
       await disconnect();
+      // 통화 요청 상태 초기화 (버튼 상태 동기화)
+      resetRequest();
       console.log('[CommunicationPage] 통화 종료 완료, 홈으로 이동');
       navigate('/');
     } catch (error) {
       console.error('[CommunicationPage] 통화 종료 실패:', error);
+      resetRequest();
       // 에러가 발생해도 홈으로 이동
       navigate('/');
     }
