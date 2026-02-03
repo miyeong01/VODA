@@ -247,12 +247,12 @@ class FullSessionRecorder:
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
         if auto_upload and effective_video_id:
-            # duration 계산 (초 → 밀리초)
-            duration_ms = int((time.time() - self.start_time) * 1000)
+            # duration 계산 (초 단위)
+            duration_s = int(time.time() - self.start_time)
             
             threading.Thread(
                 target=upload_full_session_async,
-                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_ms)
+                args=(self.video_path, json_path, self.session_id, effective_video_id, duration_s)
             ).start()
         else:
             print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
