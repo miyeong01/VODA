@@ -37,22 +37,25 @@ public class Store extends BaseEntity {
   private String location;
 
   @Builder.Default
-  private String greetingMsg = "";
+  private String greetingMsg = "안녕하세요! 즐거운 쇼핑 되세요.";
 
   @Builder.Default
-  private String suspiciousMsg = "";
+  private String suspiciousMsg = "고객님, 상품 확인이 필요합니다.";
 
   @Builder.Default
-  private String longTermStayMsg = "";
+  private String longTermStayMsg = "고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?";
 
+  @Builder.Default
   @Column(length = 500)
-  private String greetingVoiceUrl;
+  private String greetingVoiceUrl = "voice/greeting_voice.mp3";
 
+  @Builder.Default
   @Column(length = 500)
-  private String suspiciousVoiceUrl;
+  private String suspiciousVoiceUrl = "voice/suspicious_voice.mp3";
 
+  @Builder.Default
   @Column(length = 500)
-  private String longTermStayVoiceUrl;
+  private String longTermStayVoiceUrl = "voice/longterm_voice.mp3";
 
   @Builder.Default
   @Column(nullable = false)
