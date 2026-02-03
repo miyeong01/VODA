@@ -54,19 +54,6 @@ function VideoViewerPage() {
     if (eventInfo.videos && eventInfo.videos.length > 0) {
       return eventInfo.videos;
     }
-
-    // clipUrl이 없어도 플레이스홀더 반환 (MISMATCH/THEFT일 경우)
-    if (eventInfo.category === 'MISMATCH') {
-      return [
-        { cameraRole: 'MAIN_HALL', clipUrl: eventInfo.clipUrl || null },
-        { cameraRole: 'KIOSK', clipUrl: eventInfo.kioskClipUrl || null }
-      ];
-    }
-
-    if (eventInfo.category === 'THEFT') {
-      return [{ cameraRole: 'MAIN_HALL', clipUrl: eventInfo.clipUrl || null }];
-    }
-
     // API 데이터의 단일 clipUrl
     if (eventInfo.clipUrl) {
       return [{ cameraRole: 'MAIN_HALL', clipUrl: eventInfo.clipUrl }];
@@ -208,7 +195,7 @@ function VideoViewerPage() {
                   </div>
                 )}
 
-                <VideoPlayer src={video.clipUrl} loading={!video.clipUrl} />
+                <VideoPlayer src={video.clipUrl} />
 
                 {/* 다운로드 버튼 */}
                 <div className="video-actions">
