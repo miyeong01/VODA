@@ -12,12 +12,12 @@ import oreoImg from '@/assets/oreo.png';
 import yegamImg from '@/assets/yegam.png';
 import honeyImg from '@/assets/honey.png';
 
-// 하드코딩된 제품 목록
+// 하드코딩된 제품 목록 (DB 제품명과 일치시킴)
 const PRODUCTS = [
-  { id: 1, name: '빼빼로 초코', barcode: '8801062123456', image: peperoImg },
-  { id: 2, name: '오레오 화이트크림', barcode: '8801037234567', image: oreoImg },
-  { id: 3, name: '예감 볶은양파맛', barcode: '8801117345678', image: yegamImg },
-  { id: 4, name: '허니버터칩', barcode: '8801019456789', image: honeyImg },
+  { id: 1, name: '빼빼로', barcode: '8801234001001', image: peperoImg },
+  { id: 2, name: '오레오', barcode: '8801234003003', image: oreoImg },
+  { id: 3, name: '예감', barcode: '8801234004004', image: yegamImg },
+  { id: 4, name: '허니버터칩', barcode: '8801234002002', image: honeyImg },
 ];
 
 export function ProductScanPage() {
@@ -123,6 +123,7 @@ export function ProductScanPage() {
     try {
       const customerItems = cartItems.map((item) => ({
         name: item.name,
+        barcode: item.barcode,
         count: item.quantity,
       }));
       const response = await processPayment(analysisSessionId, customerItems);
