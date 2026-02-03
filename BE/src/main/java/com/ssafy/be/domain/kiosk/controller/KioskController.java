@@ -1,5 +1,7 @@
 package com.ssafy.be.domain.kiosk.controller;
 
+import com.ssafy.be.domain.event.dto.request.ErrorReportRequest;
+import com.ssafy.be.domain.event.service.EventService;
 import com.ssafy.be.domain.kiosk.dto.request.AnalysisStartRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentConfirmRequest;
 import com.ssafy.be.domain.kiosk.dto.request.PaymentRequest;
@@ -14,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class KioskController {
 
   private final KioskService kioskService;
+  private final EventService eventService;
 
   /**
    * 상품 분석 시작
@@ -133,6 +137,23 @@ public class KioskController {
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
         "결제가 취소되었습니다."
+
+   * 오류신고
+   * - Kiosk에서 THEFT 알림 수신 후 오류신고 시 호출
+   */
+  @PostMapping("/events/{eventId}/error-report")
+  public ResponseEntity<ResTemplate<Void>> reportError(
+      @PathVariable Long eventId,
+      @RequestBody ErrorReportRequest request
+  ) {
+    log.info("오류신고 요청: eventId={}, errorCheck={}, errorComment={}",
+        eventId, request.getErrorCheck(), request.getErrorComment());
+
+    eventService.reportError(eventId, request.getErrorCheck(), request.getErrorComment());
+
+    return ResponseEntity.ok(ResTemplate.success(
+        HttpStatus.OK,
+        "오류신고가 접수되었습니다."
     ));
   }
 }

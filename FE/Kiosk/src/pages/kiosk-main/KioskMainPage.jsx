@@ -1,21 +1,190 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import KioskLogo from '@/assets/KioskLogo.png';
 import KioskMain from '@/assets/KioskMain.png';
 import { PaymentStartModal } from '@/features/payment-start';
-import { AppealModal } from '@/features/appeal';
+import { AppealModal, CallConfirmModal, ConnectingModal } from '@/features/appeal';
 import { startAnalysis } from '@/features/payment-start/api/startAnalysis';
-import { useKioskStore } from '@/features/store';
+import { useKioskStore, useAlertStore } from '@/features/store';
+import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
+import { useCallRequestStore } from '@/features/voice-call-request';
+import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
+import { requestCall } from '@/features/voice-call-request/api/callRequest';
 import styles from './KioskMainPage.module.css';
 
 export function KioskMainPage() {
   const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAppealModalOpen, setIsAppealModalOpen] = useState(false);
+  const [isCallConfirmModalOpen, setIsCallConfirmModalOpen] = useState(false);
+  const [isConnectingModalOpen, setIsConnectingModalOpen] = useState(false);
+  const [callSessionId, setCallSessionId] = useState(null);
 
   // 점포 설정 가져오기 (없으면 기본값 1 사용)
   const { storeId } = useKioskStore();
+  const {
+    eventId,
+    isAlertVisible,
+    showAlert,
+    enableCustomerCall,
+    callStartTime,
+    callEndTime
+  } = useAlertStore();
   const effectiveStoreId = storeId || 1;
+
+  // 통화 요청 관련
+  const { requestStatus, startRequest, acceptRequest, rejectRequest, timeoutRequest, resetRequest } = useCallRequestStore();
+  const { connect } = useBidirectionalCall();
+
+  // 현재 시간이 호출 가능 시간대인지 체크
+  const isWithinCallTime = () => {
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    console.log('┌─────────────────────────────────────────────────┐');
+    console.log('│          [KioskMainPage] 통화 가능 여부 체크          │');
+    console.log('├─────────────────────────────────────────────────┤');
+    console.log(`│ 현재 시간: ${currentTime}`);
+    console.log(`│ enableCustomerCall: ${enableCustomerCall}`);
+    console.log(`│ callStartTime: ${callStartTime}`);
+    console.log(`│ callEndTime: ${callEndTime}`);
+    console.log('├─────────────────────────────────────────────────┤');
+
+    if (!enableCustomerCall) {
+      console.log('│ ❌ 결과: 고객호출 비활성화 → AppealModal');
+      console.log('└─────────────────────────────────────────────────┘');
+      return false;
+    }
+
+    if (!callStartTime || !callEndTime) {
+      console.log('│ ❌ 결과: 시간 설정 없음 → AppealModal');
+      console.log('└─────────────────────────────────────────────────┘');
+      return false;
+    }
+
+    // callStartTime, callEndTime은 "HH:mm:ss" 또는 "HH:mm" 형식
+    const start = callStartTime.substring(0, 5);
+    const end = callEndTime.substring(0, 5);
+
+    const isWithin = currentTime >= start && currentTime <= end;
+
+    if (isWithin) {
+      console.log(`│ ✅ 결과: 시간대 내 (${start} ~ ${end}) → CallConfirmModal`);
+    } else {
+      console.log(`│ ❌ 결과: 시간대 밖 (${start} ~ ${end}) → AppealModal`);
+    }
+    console.log('└─────────────────────────────────────────────────┘');
+
+    return isWithin;
+  };
+
+  // 오류신고 버튼 클릭 핸들러
+  const handleAppealClick = () => {
+    if (isWithinCallTime()) {
+      // 고객호출 활성화 & 시간대 내 → 통화 확인 모달 표시
+      setIsCallConfirmModalOpen(true);
+    } else {
+      // 그 외 → 바로 AppealModal 표시
+      setIsAppealModalOpen(true);
+    }
+  };
+
+  // 통화 요청 확인 (예)
+  const handleCallConfirm = async () => {
+    setIsCallConfirmModalOpen(false);
+    setIsConnectingModalOpen(true);
+
+    try {
+      startRequest();
+      const kioskId = import.meta.env.VITE_KIOSK_ID || 'KIOSK_001';
+
+      const response = await requestCall({
+        storeId: effectiveStoreId,
+        kioskId,
+        reason: '오류 신고 - 통화 요청',
+      });
+
+      console.log('[KioskMainPage] 통화 요청 응답:', response);
+      setCallSessionId(response.sessionId);
+    } catch (error) {
+      console.error('[KioskMainPage] 통화 요청 실패:', error);
+      setIsConnectingModalOpen(false);
+      resetRequest();
+      alert('통화 요청에 실패했습니다. 오류 신고로 전환합니다.');
+      setIsAppealModalOpen(true);
+    }
+  };
+
+  // 연결 타임아웃 (20초)
+  const handleConnectingTimeout = () => {
+    console.log('[KioskMainPage] 연결 타임아웃');
+    setIsConnectingModalOpen(false);
+    resetRequest();
+    setIsAppealModalOpen(true);
+  };
+
+  // 통화 요청 거절 (아니오)
+  const handleCallReject = () => {
+    setIsCallConfirmModalOpen(false);
+    setIsAppealModalOpen(true);
+  };
+
+  // WebSocket 콜백 - 통화 수락
+  const handleCallAccepted = async (notification) => {
+    console.log('[KioskMainPage] 통화 수락됨:', notification);
+    setIsConnectingModalOpen(false);
+    const receivedSessionId = notification.data?.sessionId || notification.sessionId || callSessionId;
+
+    acceptRequest();
+
+    try {
+      await connect(receivedSessionId, 'KIOSK', notification.callId);
+      navigate('/communication');
+    } catch (error) {
+      console.error('[KioskMainPage] 통화 연결 실패:', error);
+      resetRequest();
+      setIsAppealModalOpen(true);
+    }
+  };
+
+  // WebSocket 콜백 - 통화 거절
+  const handleCallRejected = (notification) => {
+    console.log('[KioskMainPage] 통화 거절됨:', notification);
+    setIsConnectingModalOpen(false);
+    if (notification.reason === 'TIMEOUT') {
+      timeoutRequest();
+    } else {
+      rejectRequest();
+    }
+    // 통화 거절 시 AppealModal로 전환
+    setTimeout(() => {
+      resetRequest();
+      setIsAppealModalOpen(true);
+    }, 2000);
+  };
+
+  // THEFT 알림 핸들러
+  const handleNotification = (notification) => {
+    if (notification.type === 'THEFT') {
+      console.log('[KioskMainPage] 🚨 절도 감지!', notification);
+      showAlert(notification);
+    }
+  };
+
+  // WebSocket 연결
+  useKioskWebSocket(effectiveStoreId, handleCallAccepted, handleCallRejected, null, handleNotification);
+
+  // 통화 요청 상태 변화 감지
+  useEffect(() => {
+    if (requestStatus === 'rejected' || requestStatus === 'timeout') {
+      setIsConnectingModalOpen(false);
+      const timer = setTimeout(() => {
+        resetRequest();
+        setIsAppealModalOpen(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [requestStatus, resetRequest]);
 
   const handleSelfCheckout = () => {
     setIsModalOpen(true);
@@ -54,17 +223,21 @@ export function KioskMainPage() {
           셀프 결제
         </button>
 
-        <div className={styles.helpRow}>
-          <button
-            className={styles.appealButton}
-            onClick={() => setIsAppealModalOpen(true)}
-          >
-            오류 신고
-          </button>
-          <div className={styles.speechBubble}>
-            <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>
+        {/* THEFT 알림 시에만 오류신고 버튼 표시 (1분간 유지) */}
+        {isAlertVisible && (
+          <div className={styles.helpRow}>
+            <button
+              className={styles.appealButton}
+              onClick={handleAppealClick}
+              disabled={requestStatus === 'requesting'}
+            >
+              {requestStatus === 'requesting' ? '연결 대기 중...' : '오류 신고'}
+            </button>
+            <div className={styles.speechBubble}>
+              <span>이상 징후 감지 시 상황을 설명할 수 있습니다.</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <PaymentStartModal
@@ -76,6 +249,20 @@ export function KioskMainPage() {
       <AppealModal
         isOpen={isAppealModalOpen}
         onClose={() => setIsAppealModalOpen(false)}
+        eventId={eventId}
+      />
+
+      <CallConfirmModal
+        isOpen={isCallConfirmModalOpen}
+        onClose={() => setIsCallConfirmModalOpen(false)}
+        onConfirm={handleCallConfirm}
+        onReject={handleCallReject}
+      />
+
+      <ConnectingModal
+        isOpen={isConnectingModalOpen}
+        onTimeout={handleConnectingTimeout}
+        timeoutSeconds={20}
       />
     </div>
   );
