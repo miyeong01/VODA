@@ -14,6 +14,11 @@ export const useAlertStore = create((set, get) => ({
   voiceUrl: null,
   eventId: null, // 오류신고용 이벤트 ID
 
+  // 고객호출 설정 (THEFT 알림 시 수신)
+  enableCustomerCall: false,
+  callStartTime: null, // "HH:mm" 형식
+  callEndTime: null,
+
   // 경고 표시
   showAlert: (notification) => {
     // 기존 타이머가 있으면 클리어
@@ -28,6 +33,10 @@ export const useAlertStore = create((set, get) => ({
       alertMessage: notification.message,
       voiceUrl: notification.voiceUrl || null,
       eventId: notification.eventId || null,
+      // 고객호출 설정 저장
+      enableCustomerCall: notification.enableCustomerCall || false,
+      callStartTime: notification.callStartTime || null,
+      callEndTime: notification.callEndTime || null,
     });
 
     // 음성 재생
@@ -61,6 +70,9 @@ export const useAlertStore = create((set, get) => ({
       alertMessage: null,
       voiceUrl: null,
       eventId: null,
+      enableCustomerCall: false,
+      callStartTime: null,
+      callEndTime: null,
     });
   },
 }));

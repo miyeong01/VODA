@@ -233,11 +233,14 @@ public class EventService {
     log.info("도난 이벤트 생성 완료: eventId={}, storeId={}, videoId={}",
         event.getEventId(), store.getStoreId(), request.getVideoId());
 
-    // 1. Kiosk에 절도 의심 음성 URL 전송
+    // 1. Kiosk에 절도 의심 음성 URL 전송 (고객호출 설정 포함)
     KioskNotification kioskNotification = KioskNotification.ofTheft(
         event.getEventId(),
         store.getSuspiciousVoiceUrl(),
-        store.getSuspiciousMsg()
+        store.getSuspiciousMsg(),
+        store.isEnableCustomerCall(),
+        store.getCallStartTime(),
+        store.getCallEndTime()
     );
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
