@@ -234,3 +234,15 @@
 .btn-delete-camera:hover {
   background-color: #dc2626;
 }
+
+.stream-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #1a1a1a;
+  color: #888;
+  font-size: 14px;
+  min-height: 300px;
+}

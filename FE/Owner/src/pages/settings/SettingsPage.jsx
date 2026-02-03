@@ -1,3 +1,4 @@
+import { useRef, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Header from '@/widgets/header/ui/Header';
 import Sidebar from '@/widgets/sidebar/ui/Sidebar';
@@ -19,8 +20,32 @@ import {
   useGetStores,
   useSelectedStore,
 } from '@/features/store';
+import { useVideoStream } from '@/features/video-stream';
+import { useCurrentStore } from '@/features/store';
 import { CameraTab, CameraCard, ConfirmModal } from '@/shared/ui';
 import './SettingsPage.css';
+
+
+// VideoElement 컴포넌트 (대시보드와 동일)
+function VideoElement({ streamManager }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (streamManager && videoRef.current) {
+      streamManager.addVideoElement(videoRef.current);
+    }
+  }, [streamManager]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+    />
+  );
+}
 
 function SettingsPage() {
   const location = useLocation();
@@ -96,6 +121,16 @@ function SettingsPage() {
     setIsStoreModalOpen,
     handleStoreRegistrationSuccess,
   } = useStoreManagement(handleRefetch);
+
+  // 현재 점포 및 비디오 스트리밍
+  const { currentStore } = useCurrentStore();
+  const { subscribers, isConnected } = useVideoStream(currentStore?.sessionId);
+
+  // 카메라 스트림 매칭
+  const findMatchingStream = useCallback((camera) => {
+    if (!camera) return null;
+    return subscribers.find((sub) => sub.name === camera.role);
+  }, [subscribers]);
 
   const tabs = [
     { id: 'store', label: '일반' },
@@ -259,17 +294,33 @@ function SettingsPage() {
                   <div className="camera-preview">
                     {activeCamera ? (
                       <>
-                        <CameraCard
-                          name={activeCamera.customName}
-                          status={activeCamera.roleDescription}
-                          isOnline={true}
-                        />
-                        <button
-                          className="btn-delete-camera"
-                          onClick={() => handleDeleteCamera(activeCamera.cameraId)}
-                        >
-                          카메라 삭제
-                        </button>
+                        {(() => {
+                          const stream = findMatchingStream(activeCamera);
+                          const hasStream = !!stream;
+                          return (
+                            <>
+                              <CameraCard
+                                name={activeCamera.customName}
+                                status={hasStream ? '수신 중' : '대기 중'}
+                                isOnline={hasStream}
+                              >
+                                {hasStream ? (
+                                  <VideoElement streamManager={stream.streamManager} />
+                                ) : (
+                                  <div className="stream-placeholder">
+                                    <span>{isConnected ? '📹 스트림 대기 중...' : '🔄 서버 연결 중...'}</span>
+                                  </div>
+                                )}
+                              </CameraCard>
+                              <button
+                                className="btn-delete-camera"
+                                onClick={() => handleDeleteCamera(activeCamera.cameraId)}
+                              >
+                                카메라 삭제
+                              </button>
+                            </>
+                          );
+                        })()}
                       </>
                     ) : (
                       <div className="no-camera-preview">
