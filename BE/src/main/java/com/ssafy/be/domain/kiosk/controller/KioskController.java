@@ -34,9 +34,9 @@ public class KioskController {
    * - 고객이 '예' 버튼 클릭 시 호출
    * - AI로 상품 사진 촬영 및 분석 시작
    */
-  @PostMapping("/analysis/start")
+  @PostMapping("/{storeId}/analysis/start")
   public ResponseEntity<ResTemplate<AnalysisStartResponse>> startAnalysis(
-      @RequestAttribute("storeId") Long storeId
+      @org.springframework.web.bind.annotation.PathVariable Long storeId
   ) {
     log.info("상품 분석 시작 요청: storeId={}", storeId);
 
@@ -76,13 +76,15 @@ public class KioskController {
    * - AI 인식 결과와 고객 입력 비교
    * - Event 저장 X 결제확인에서 저장, AnalysisSession에만 저장
    */
-  @PostMapping("/payment")
+  @PostMapping("/{analysisSessionId}/payment")
   public ResponseEntity<ResTemplate<PaymentResponse>> processPayment(
+      @org.springframework.web.bind.annotation.PathVariable String analysisSessionId,
       @RequestBody PaymentRequest request
   ) {
-    log.info("결제하기 요청: analysisSessionId={}", request.getAnalysisSessionId());
+    log.info("결제하기 요청: analysisSessionId={}", analysisSessionId);
 
-    PaymentResponse response = kioskService.processPayment(request);
+    // analysisSessionId를 Service에 전달
+    PaymentResponse response = kioskService.processPayment(analysisSessionId, request);
 
     String message = response.isHasMismatch()
         ? "상품 불일치가 감지되었습니다. 결제확인을 진행해주세요."
@@ -100,8 +102,9 @@ public class KioskController {
    * - 결제 완료 후 호출
    * - AI 서버로 녹화 중단 명령 전송
    */
-  @PostMapping("/payment/end")
+  @PostMapping("/{analysisSessionId}/payment/end")
   public ResponseEntity<ResTemplate<Void>> completePayment(
+      @org.springframework.web.bind.annotation.PathVariable String analysisSessionId,
       @RequestBody com.ssafy.be.domain.kiosk.dto.request.PaymentEndRequest request
   ) {
     log.info("결제 종료 요청: sessionId={}, hasMismatch={}", request.getSessionId(), request.getHasMismatch());

@@ -4,6 +4,7 @@ import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
 import { processPayment, endPayment } from '@/features/payment';
 import { searchItems } from '@/features/item-search/api/searchItems';
+import useKioskStore from '@/features/store/model/useKioskStore';
 import styles from './ProductScanPage.module.css';
 
 export function ProductScanPage() {
@@ -140,7 +141,9 @@ export function ProductScanPage() {
         }
         setShowMismatchModal(true);
       } else {
-        await endPayment(analysisSessionId, false);
+        // sessionId는 OpenVidu sessionId (AI 제어용)
+        const sessionId = useKioskStore.getState().sessionId;
+        await endPayment(analysisSessionId, sessionId, false);
         navigate('/payment-complete');
       }
     } catch (error) {
@@ -157,7 +160,9 @@ export function ProductScanPage() {
   const handleProceedPayment = async () => {
     try {
       // 불일치(true) 상태로 종료 처리
-      await endPayment(analysisSessionId, true);
+      // sessionId는 OpenVidu sessionId (AI 제어용)
+      const sessionId = useKioskStore.getState().sessionId;
+      await endPayment(analysisSessionId, sessionId, true);
       setShowMismatchModal(false);
       navigate('/payment-complete', {
         state: {

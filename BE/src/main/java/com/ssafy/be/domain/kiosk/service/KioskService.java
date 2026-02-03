@@ -76,6 +76,10 @@ public class KioskService {
     String sessionId = UUID.randomUUID().toString();
     log.info("새로운 분석 세션 생성: sessionId={}, storeId={}", sessionId, storeId);
 
+    AnalysisSession analysisSession = AnalysisSession.create(sessionId, store);
+    analysisSessionRepository.save(analysisSession);
+    log.info("✅ AnalysisSession 생성 및 저장: sessionId={}", sessionId);
+
     // AI 분석 시작 요청
     AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId, store.getSessionId());
 
@@ -120,13 +124,13 @@ public class KioskService {
    * 5. 비교 결과 반환
    */
   @Transactional
-  public PaymentResponse processPayment(PaymentRequest request) {
+  public PaymentResponse processPayment(String analysisSessionId, PaymentRequest request) {
     // 1. AnalysisSession 조회
-    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getAnalysisSessionId())
-        .orElseThrow(() -> new AnalysisSessionNotFoundException(request.getAnalysisSessionId()));
+    AnalysisSession session = analysisSessionRepository.findBySessionId(analysisSessionId)
+        .orElseThrow(() -> new AnalysisSessionNotFoundException(analysisSessionId));
 
     if (session.isExpired()) {
-      throw new AnalysisSessionExpiredException(request.getAnalysisSessionId());
+      throw new AnalysisSessionExpiredException(analysisSessionId);
     }
 
     // 2. 고객 상품 목록을 세션에 저장
@@ -135,12 +139,12 @@ public class KioskService {
     analysisSessionRepository.saveAndFlush(session);
 
     log.info("고객 상품 저장 완료: sessionId={}, itemCount={}",
-        request.getAnalysisSessionId(), request.getCustomerItems().size());
+        analysisSessionId, request.getCustomerItems().size());
 
     // 3. AI 인식 결과가 아직 없으면 대기
     if (!hasAiResults(session)) {
-      log.info("AI 인식 결과 대기 시작: sessionId={}", request.getAnalysisSessionId());
-      session = waitForAiResults(request.getAnalysisSessionId());
+      log.info("AI 인식 결과 대기 시작: sessionId={}", analysisSessionId);
+      session = waitForAiResults(analysisSessionId);
     }
 
     // 4. 비교
@@ -168,7 +172,7 @@ public class KioskService {
     }
 
     log.info("결제하기 완료: sessionId={}, hasMismatch={}, mismatchCount={}",
-        request.getAnalysisSessionId(), hasMismatch, mismatchItems.size());
+        analysisSessionId, hasMismatch, mismatchItems.size());
 
     return PaymentResponse.builder()
         .success(true)
