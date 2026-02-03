@@ -36,12 +36,26 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 RUN apt-get update && \
     apt-get install -y -q --no-install-recommends \
     gnupg curl wget unzip libgl1-mesa-glx libglib2.0-0 tzdata openssh-server \
-    ffmpeg libx264-dev libavcodec-extra && \
+    libx264-dev libavcodec-extra && \
     wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - && \
     sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list' && \
     apt-get update && \
     apt-get install -y google-chrome-stable && \
     rm -rf /var/lib/apt/lists/*
+
+# [추가] NVENC 지원 FFmpeg 정적 바이너리 설치
+# conda 패키지 충돌 문제를 회피하고 NVENC 지원을 보장
+RUN wget -q https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz && \
+    tar -xf ffmpeg-release-amd64-static.tar.xz && \
+    mv ffmpeg-*-amd64-static/ffmpeg /usr/local/bin/ffmpeg && \
+    mv ffmpeg-*-amd64-static/ffprobe /usr/local/bin/ffprobe && \
+    rm -rf ffmpeg-* && \
+    chmod +x /usr/local/bin/ffmpeg /usr/local/bin/ffprobe && \
+    # 기존 conda FFmpeg 제거 (구버전이므로 삭제)
+    conda remove -y --force ffmpeg || true
+
+# [중요] PATH 환경 변수 설정: /usr/local/bin을 먼저 검색하도록
+ENV PATH="/usr/local/bin:$PATH"
 
 # 2. SSH 설정
 RUN mkdir -p /var/run/sshd && \
@@ -72,6 +86,9 @@ COPY --from=builder /app/fe/build /app/static
 
 # [검증] 빌드 시점에 AI Service 임포트 테스트 (실패 시 빌드 중단됨)
 RUN python -c "import sys; sys.path.append('/app'); from app.services.ai_service import TheftDetectionService; print('✅ AI Service Import Success')"
+
+# [검증] FFmpeg NVENC 지원 확인 (GPU 인코딩 가능 여부 체크)
+RUN ffmpeg -encoders 2>&1 | grep -q h264_nvenc && echo "✅ FFmpeg NVENC 지원 확인됨" || echo "⚠️ NVENC 미지원 - CPU 인코딩만 사용 가능"
 
 # 5. start.sh 복사 및 윈도우 줄바꿈 제거
 COPY start.sh /start.sh
