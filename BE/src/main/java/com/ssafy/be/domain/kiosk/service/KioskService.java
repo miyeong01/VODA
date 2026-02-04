@@ -284,23 +284,43 @@ public class KioskService {
   // ==================== WS 알림 ====================
 
   private void sendMismatchNotification(AnalysisSession session, List<PaymentResponse.MismatchItemDto> mismatchItems) {
-    List<String> mismatchNames = mismatchItems.stream()
-        .map(PaymentResponse.MismatchItemDto::getName)
-        .collect(Collectors.toList());
-
-    String aiMessage;
-    if (mismatchNames.size() == 1) {
-      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.", mismatchNames.get(0));
-    } else {
-      aiMessage = String.format("AI 분석 결과, 결제 내역과 [%s]의 수량 불일치가 감지되었습니다.",
-          String.join(", ", mismatchNames));
+    // 고객이 더 담은 경우 vs 빼먹은 경우 분류
+    List<String> addedItems = new ArrayList<>();  // 고객 > AI
+    List<String> missedItems = new ArrayList<>();  // 고객 < AI
+    
+    for (PaymentResponse.MismatchItemDto item : mismatchItems) {
+      String itemDesc = String.format("%s(%d개)", item.getName(), Math.abs(item.getCustomerCount() - item.getAiCount()));
+      
+      if (item.getCustomerCount() > item.getAiCount()) {
+        // 고객이 더 많이 담음
+        addedItems.add(itemDesc);
+      } else {
+        // 고객이 빠뜨림
+        missedItems.add(itemDesc);
+      }
     }
+    
+    // 메시지 생성
+    List<String> messages = new ArrayList<>();
+    
+    if (!missedItems.isEmpty()) {
+      String missedMsg = String.format("[%s]을(를) 빼먹지 않으셨나요?", String.join(", ", missedItems));
+      messages.add(missedMsg);
+    }
+    
+    if (!addedItems.isEmpty()) {
+      String addedMsg = String.format("[%s]을(를) 더 추가하지 않으셨나요?", String.join(", ", addedItems));
+      messages.add(addedMsg);
+    }
+    
+    String aiMessage = String.join(" ", messages);
 
     Store store = session.getStore();
     KioskNotification kioskNotification = KioskNotification.ofMismatch(null, aiMessage);
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
-    log.info("불일치 감지 → WS 알림 전송: storeId={}, mismatchCount={}", store.getStoreId(), mismatchNames.size());
+    log.info("불일치 감지 → WS 알림 전송: storeId={}, missed={}, added={}", 
+        store.getStoreId(), missedItems.size(), addedItems.size());
   }
 
   // ==================== JSON 변환 헬퍼 ====================
