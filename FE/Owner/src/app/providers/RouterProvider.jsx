@@ -149,10 +149,17 @@ function RouterContent() {
       return;
     }
 
-    // 알림 목록 및 읽지 않은 개수 갱신
+    // 알림 목록, 읽지 않은 개수, 이벤트 목록, 통계 갱신
     if (currentStore?.storeId) {
       queryClient.invalidateQueries({ queryKey: ['alarmList', currentStore.storeId] });
       queryClient.invalidateQueries({ queryKey: ['unreadCount', currentStore.storeId] });
+      // 이벤트 목록 및 통계 실시간 갱신 (type, date 무관하게 모두 갱신)
+      queryClient.invalidateQueries({
+        queryKey: ['eventList', currentStore.storeId],
+        exact: false // 부분 매칭: type, startDate, endDate 무관하게 모두 갱신
+      });
+      queryClient.invalidateQueries({ queryKey: ['eventStats', currentStore.storeId] });
+      console.log('[RouterProvider] ✅ 이벤트 목록 및 통계 갱신 요청');
     }
 
     // THEFT 또는 MISMATCH 알림 시 모달 표시
