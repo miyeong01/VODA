@@ -50,8 +50,42 @@ def check_ffmpeg_codec(codec_name):
         logger.warning(f"⚠️ [FFmpeg] 코덱 확인 실패: {e}")
         return False
 
-_NVENC_AVAILABLE = check_ffmpeg_codec('h264_nvenc')
+def check_nvenc_actually_works():
+    """NVENC가 실제로 작동하는지 테스트 (1초 테스트 영상 인코딩)"""
+    import tempfile
+    test_output = tempfile.mktemp(suffix='.mp4')
+    try:
+        result = subprocess.run([
+            FFMPEG_BIN, '-y',
+            '-f', 'lavfi',
+            '-i', 'testsrc=duration=0.5:size=64x64:rate=10',
+            '-vcodec', 'h264_nvenc',
+            '-preset', 'p1',
+            '-pix_fmt', 'yuv420p',
+            test_output
+        ], capture_output=True, text=True, timeout=10)
+
+        if result.returncode == 0 and os.path.exists(test_output) and os.path.getsize(test_output) > 0:
+            logger.info("✅ [FFmpeg] NVENC 실제 인코딩 테스트 성공")
+            return True
+        else:
+            logger.warning(f"⚠️ [FFmpeg] NVENC 테스트 실패 - returncode: {result.returncode}")
+            if result.stderr:
+                logger.warning(f"⚠️ [FFmpeg] NVENC stderr: {result.stderr[:300]}")
+            return False
+    except Exception as e:
+        logger.warning(f"⚠️ [FFmpeg] NVENC 테스트 중 예외: {e}")
+        return False
+    finally:
+        if os.path.exists(test_output):
+            os.remove(test_output)
+
+# 코덱 컴파일 여부 확인
+_NVENC_COMPILED = check_ffmpeg_codec('h264_nvenc')
 _LIBX264_AVAILABLE = check_ffmpeg_codec('libx264')
+
+# NVENC는 실제 작동 테스트까지 수행
+_NVENC_AVAILABLE = _NVENC_COMPILED and check_nvenc_actually_works() if _NVENC_COMPILED else False
 
 logger.info(f"🔍 [FFmpeg] 사용 바이너리: {FFMPEG_BIN}")
 logger.info(f"🔍 [FFmpeg] h264_nvenc 사용 가능: {_NVENC_AVAILABLE}")
@@ -78,7 +112,10 @@ class FullSessionRecorder:
         self.writer_running = False
 
     def start_recording(self, width, height, fps=10.0, video_id=None, request_video_id=True):
-        if self.is_recording: return
+        logger.info(f"🔵 [Full] start_recording 호출됨 - width={width}, height={height}, fps={fps}")
+        if self.is_recording:
+            logger.warning(f"⚠️ [Full] 이미 녹화 중이므로 무시됨")
+            return
 
         self.video_id = video_id
         if request_video_id and not self.video_id:
@@ -86,6 +123,7 @@ class FullSessionRecorder:
 
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
+        logger.info(f"🔵 [Full] 비디오 경로: {self.video_path}")
 
         # 해상도 짝수 보정
         width = int(width)
@@ -99,6 +137,7 @@ class FullSessionRecorder:
         # [전략] GPU 우선 시도 -> 실패 시 CPU(libx264/ultrafast) 강제
         # ---------------------------------------------------------
         gpu_success = False
+        logger.info(f"🔵 [Full] NVENC 사용가능: {_NVENC_AVAILABLE}, libx264 사용가능: {_LIBX264_AVAILABLE}")
 
         # 1. GPU 시도 (NVENC)
         if _NVENC_AVAILABLE:
@@ -120,9 +159,13 @@ class FullSessionRecorder:
                 ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)
 
                 time.sleep(0.1)
-                if self.ffmpeg_process.poll() is None:
+                poll_result = self.ffmpeg_process.poll()
+                logger.info(f"🔵 [Full] GPU FFmpeg poll 결과: {poll_result}")
+                if poll_result is None:
                     gpu_success = True
                     logger.info(f"✅ [Full] GPU(NVENC) 녹화 시작")
+                else:
+                    logger.warning(f"⚠️ [Full] GPU FFmpeg가 즉시 종료됨 (exit code: {poll_result})")
             except Exception as e:
                 logger.warning(f"⚠️ [Full] GPU 초기화 실패: {e}")
 
@@ -160,7 +203,7 @@ class FullSessionRecorder:
                 self.ffmpeg_process = subprocess.Popen(
                     ffmpeg_cmd,
                     stdin=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,  # [FIX] PIPE → DEVNULL (버퍼 오버플로우로 인한 deadlock 방지)
                     bufsize=10**8
                 )
             except FileNotFoundError as e:
@@ -175,8 +218,7 @@ class FullSessionRecorder:
 
             time.sleep(0.2)
             if self.ffmpeg_process.poll() is not None:
-                stderr = self.ffmpeg_process.stderr.read().decode('utf-8', errors='ignore')
-                logger.error(f"❌ [Full] FFmpeg 즉시 종료됨. stderr: {stderr[:500]}")
+                logger.error(f"❌ [Full] FFmpeg 즉시 종료됨 (exit code: {self.ffmpeg_process.returncode})")
                 self.ffmpeg_process = None
                 return
 
@@ -194,15 +236,39 @@ class FullSessionRecorder:
         logger.info(f"🎥 [Full] 녹화 시작: {self.video_path}")
 
     def _frame_writer_loop(self):
+        frames_written = 0
+        errors = 0
         while self.writer_running or not self.frame_queue.empty():
             try:
                 frame = self.frame_queue.get(timeout=0.1)
                 if frame is None: break
-                self.ffmpeg_process.stdin.write(frame.tobytes())
-                # self.ffmpeg_process.stdin.flush() # [성능 팁] 매 프레임 flush는 느려질 수 있어 제거해도 됨 (OS 버퍼 활용)
+                if self.ffmpeg_process and self.ffmpeg_process.stdin:
+                    # FFmpeg 프로세스가 아직 살아있는지 확인
+                    poll_result = self.ffmpeg_process.poll()
+                    if poll_result is not None:
+                        errors += 1
+                        if errors == 1:
+                            logger.error(f"❌ [Full] FFmpeg 프로세스가 종료됨 (exit code: {poll_result})")
+                        continue
+
+                    self.ffmpeg_process.stdin.write(frame.tobytes())
+                    frames_written += 1
+                    if frames_written % 100 == 0:  # 매 100프레임마다 로그
+                        logger.info(f"🔵 [Full] 프레임 {frames_written}개 FFmpeg에 전송됨")
+                else:
+                    errors += 1
+                    if errors == 1:
+                        logger.error(f"❌ [Full] FFmpeg 프로세스 또는 stdin이 None입니다!")
                 self.frame_queue.task_done()
-            except Exception:
-                pass
+            except BrokenPipeError as e:
+                errors += 1
+                if errors == 1:
+                    logger.error(f"❌ [Full] BrokenPipe - FFmpeg 프로세스가 죽었습니다: {type(e).__name__}: {e}")
+            except Exception as e:
+                errors += 1
+                if errors <= 3:  # 처음 3개 에러만 로깅
+                    logger.error(f"❌ [Full] 프레임 쓰기 실패: {type(e).__name__}: {e}")
+        logger.info(f"🔵 [Full] _frame_writer_loop 종료 - 총 {frames_written}개 프레임 전송, {errors}개 에러")
 
     def write_frame(self, frame):
         if self.is_recording and self.ffmpeg_process:
@@ -211,8 +277,15 @@ class FullSessionRecorder:
                     frame = cv2.resize(frame, (self.width, self.height))
                 self.frame_queue.put_nowait(frame.copy())
                 self.frame_count += 1
-            except:
-                pass
+                if self.frame_count == 1:
+                    logger.info(f"🔵 [Full] 첫 번째 프레임 큐에 추가됨 (shape: {frame.shape})")
+            except Exception as e:
+                if self.frame_count < 5:
+                    logger.error(f"❌ [Full] write_frame 실패: {e}")
+        elif self.frame_count == 0 and not self.is_recording:
+            pass  # 아직 녹화 시작 전
+        elif self.frame_count == 0 and not self.ffmpeg_process:
+            logger.warning(f"⚠️ [Full] write_frame 호출됐으나 ffmpeg_process가 None")
 
     def add_event(self, event_type, metadata=None):
         if not self.is_recording: return
@@ -225,26 +298,41 @@ class FullSessionRecorder:
         })
 
     def stop_recording(self, auto_upload=True, video_id=None):
+        logger.info(f"🔵 [Full] stop_recording 호출됨 - frame_count={self.frame_count}, is_recording={self.is_recording}")
         if not self.is_recording: return None, None
         self.is_recording = False
         effective_video_id = video_id if video_id is not None else self.video_id
 
         if self.writer_thread and self.writer_thread.is_alive():
+            logger.info(f"🔵 [Full] writer_thread 종료 대기 중...")
             self.writer_running = False
             self.frame_queue.put(None)
             self.writer_thread.join(timeout=5.0)
+            logger.info(f"🔵 [Full] writer_thread 종료됨")
 
         if self.ffmpeg_process:
+            logger.info(f"🔵 [Full] FFmpeg 프로세스 종료 중... (PID: {self.ffmpeg_process.pid})")
             try:
                 self.ffmpeg_process.stdin.close()
-                self.ffmpeg_process.wait(timeout=10.0)
-            except: pass
+                exit_code = self.ffmpeg_process.wait(timeout=10.0)
+                logger.info(f"🔵 [Full] FFmpeg 종료됨 (exit code: {exit_code})")
+            except Exception as e:
+                logger.error(f"❌ [Full] FFmpeg 종료 중 에러: {e}")
             self.ffmpeg_process = None
+        else:
+            logger.warning(f"⚠️ [Full] stop_recording 시점에 ffmpeg_process가 None!")
 
         self.add_event("session_end", {"timestamp": time.time()})
 
         json_path = self.video_path.replace(".mp4", ".json")
         duration = self.frame_count / self.fps if self.fps > 0 else 0.0
+
+        # 파일 상태 확인
+        if os.path.exists(self.video_path):
+            file_size = os.path.getsize(self.video_path)
+            logger.info(f"🔵 [Full] 비디오 파일 크기: {file_size} bytes ({file_size/1024/1024:.2f} MB)")
+        else:
+            logger.error(f"❌ [Full] 비디오 파일이 생성되지 않음: {self.video_path}")
 
         meta = {
             "session_id": self.session_id,
@@ -393,7 +481,7 @@ class RealTimeClipRecorder:
                     filepath
                 ]
 
-                process = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
+                process = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # [FIX] PIPE → DEVNULL
 
                 for f in frames: process.stdin.write(f.tobytes())
                 process.stdin.close()

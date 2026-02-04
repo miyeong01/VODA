@@ -41,25 +41,34 @@ ENV PRODUCT_CLASS_INFO_YAML="/app/ai_model_test/models/checkpoints/class_info.ya
 ENV PRODUCT_DETECTION_CONFIDENCE=0.5
 ENV AI_VIEWER_URL="http://localhost:8000/static"
 
-# 1. Timezone 및 시스템 패키지 설치
-# [수정] FFmpeg는 conda로 설치하므로 apt에서 제외 (libx264 지원 보장)
+# 1. Timezone 설정
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# 2. 기본 패키지 설치 (디스크 공간 최적화를 위해 단계별 캐시 정리)
 RUN apt-get update && \
     apt-get install -y -q --no-install-recommends \
-    gnupg curl wget unzip libgl1-mesa-glx libglib2.0-0 tzdata openssh-server && \
-    wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - && \
-    sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list' && \
+    gnupg curl wget unzip ca-certificates && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+# 3. 추가 패키지 설치 (libgl, openssh 등)
+RUN apt-get update && \
+    apt-get install -y -q --no-install-recommends \
+    libgl1-mesa-glx libglib2.0-0 tzdata openssh-server && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
+
+# 4. Google Chrome 설치
+RUN wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | apt-key add - && \
+    echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list && \
     apt-get update && \
     apt-get install -y google-chrome-stable && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
-# [수정] apt FFmpeg 설치 (libx264 포함 - 브라우저 호환 h264 인코딩 지원)
-# conda ffmpeg 제거 후 apt ffmpeg 설치 (PATH 우선순위 문제 해결)
+# 5. FFmpeg 설치 (libx264 포함)
 RUN conda remove -y ffmpeg --force || true && \
     rm -f /opt/conda/bin/ffmpeg /opt/conda/bin/ffprobe || true && \
     apt-get update && \
-    apt-get install -y ffmpeg && \
-    rm -rf /var/lib/apt/lists/* && \
+    apt-get install -y --no-install-recommends ffmpeg && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* && \
     echo "=== FFmpeg 설치 검증 ===" && \
     which ffmpeg && \
     ffmpeg -version | head -3 && \
