@@ -57,6 +57,8 @@ export const formatDateToApi = (date) => {
 export const formatAlarmTime = (datetime) => {
   if (!datetime) return ''
   const date = new Date(datetime)
+  // UTC → KST 변환 (9시간 추가)
+  date.setHours(date.getHours() + 9)
   return date.toLocaleTimeString('ko-KR', {
     hour: '2-digit',
     minute: '2-digit',
@@ -70,6 +72,8 @@ export const formatAlarmTime = (datetime) => {
 export const formatAlarmDate = (datetime) => {
   if (!datetime) return ''
   const date = new Date(datetime)
+  // UTC → KST 변환 (9시간 추가)
+  date.setHours(date.getHours() + 9)
   const month = date.getMonth() + 1
   const day = date.getDate()
   return `${month}월 ${day}일`

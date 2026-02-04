@@ -252,10 +252,8 @@ export function ProductScanPage() {
       const response = await processPayment(analysisSessionId, customerItems);
       if (response.data.hasMismatch) {
         if (response.data.mismatchItems && response.data.mismatchItems.length > 0) {
-          const firstMismatch = response.data.mismatchItems[0];
-          // 차이값 계산: 고객이 더 많이 입력 또는 AI가 더 많이 감지
-          const diff = Math.abs(firstMismatch.customerCount - firstMismatch.aiCount);
-          setMismatchedProduct({ name: firstMismatch.name, quantity: diff });
+          // 모든 불일치 항목 전달
+          setMismatchedProduct(response.data.mismatchItems);
         }
         setShowMismatchModal(true);
       } else {
