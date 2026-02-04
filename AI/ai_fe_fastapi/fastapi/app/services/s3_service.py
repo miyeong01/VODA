@@ -1,5 +1,6 @@
 import boto3
 import os
+import logging
 import threading
 import asyncio
 from datetime import datetime
@@ -8,6 +9,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import get_settings
 from app.services.backend_api import notify_theft_event
+
+logger = logging.getLogger(__name__)
 
 # 글로벌 S3 클라이언트 (싱글톤 패턴)
 _s3_client = None
@@ -34,9 +37,9 @@ def init_s3_client():
                     aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
                     region_name=settings.AWS_REGION
                 )
-                print(f"✅ [S3] 클라이언트 초기화 완료 (Region: {settings.AWS_REGION})")
+                logger.info(f"✅ [S3] 클라이언트 초기화 완료 (Region: {settings.AWS_REGION})")
             except Exception as e:
-                print(f"❌ [S3] 클라이언트 초기화 실패: {e}")
+                logger.error(f"❌ [S3] 클라이언트 초기화 실패: {e}")
                 raise
     
     return _s3_client
@@ -58,12 +61,12 @@ def upload_file_to_s3(file_path: str, s3_key: str, content_type: str = "applicat
     client = init_s3_client()
     
     if not os.path.exists(file_path):
-        print(f"❌ [S3] 파일이 존재하지 않음: {file_path}")
+        logger.error(f"❌ [S3] 파일이 존재하지 않음: {file_path}")
         return None
     
     try:
         file_size = os.path.getsize(file_path)
-        print(f"☁️ [S3] 업로드 시작: {os.path.basename(file_path)} ({file_size / 1024 / 1024:.2f} MB)")
+        logger.info(f"☁️ [S3] 업로드 시작: {os.path.basename(file_path)} ({file_size / 1024 / 1024:.2f} MB)")
         
         client.upload_file(
             file_path,
@@ -72,14 +75,14 @@ def upload_file_to_s3(file_path: str, s3_key: str, content_type: str = "applicat
             ExtraArgs={'ContentType': content_type}
         )
         
-        print(f"✅ [S3] 업로드 완료: {s3_key}")
+        logger.info(f"✅ [S3] 업로드 완료: {s3_key}")
         return s3_key
         
     except (BotoCoreError, ClientError) as e:
-        print(f"❌ [S3] 업로드 실패: {e}")
+        logger.error(f"❌ [S3] 업로드 실패: {e}")
         return None
     except Exception as e:
-        print(f"❌ [S3] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [S3] 예상치 못한 오류: {e}")
         return None
 
 
@@ -104,7 +107,7 @@ def upload_full_session(video_path: str, json_path: str, session_id: str) -> Dic
     video_s3_key = f"full/{uuid.uuid4()}_{video_filename}"
     json_s3_key = f"full/{uuid.uuid4()}_{json_filename}"
     
-    print(f"📦 [S3] Full 세션 업로드 시작 (session_id: {session_id})")
+    logger.info(f"📦 [S3] Full 세션 업로드 시작 (session_id: {session_id})")
     
     # 영상 업로드
     video_result = upload_file_to_s3(video_path, video_s3_key, "video/mp4")
@@ -118,9 +121,9 @@ def upload_full_session(video_path: str, json_path: str, session_id: str) -> Dic
     }
     
     if video_result and json_result:
-        print(f"✅ [S3] Full 세션 업로드 완료")
+        logger.info(f"✅ [S3] Full 세션 업로드 완료")
     else:
-        print(f"⚠️ [S3] Full 세션 업로드 일부 실패")
+        logger.warning(f"⚠️ [S3] Full 세션 업로드 일부 실패")
     
     return result
 
@@ -145,7 +148,7 @@ def upload_clip_with_thumbnail(clip_path: str, thumbnail_path: str) -> Dict[str,
     clip_s3_key = f"clip/{uuid.uuid4()}_{clip_filename}"
     thumbnail_s3_key = f"thumbnail/{uuid.uuid4()}_{thumbnail_filename}"
     
-    print(f"🚨 [S3] 절도 클립 업로드 시작")
+    logger.info(f"🚨 [S3] 절도 클립 업로드 시작")
     
     # 클립 영상 업로드
     clip_result = upload_file_to_s3(clip_path, clip_s3_key, "video/mp4")
@@ -159,9 +162,9 @@ def upload_clip_with_thumbnail(clip_path: str, thumbnail_path: str) -> Dict[str,
     }
     
     if clip_result and thumbnail_result:
-        print(f"✅ [S3] 절도 클립 업로드 완료")
+        logger.info(f"✅ [S3] 절도 클립 업로드 완료")
     else:
-        print(f"⚠️ [S3] 절도 클립 업로드 일부 실패")
+        logger.warning(f"⚠️ [S3] 절도 클립 업로드 일부 실패")
     
     return result
 
@@ -185,10 +188,10 @@ def upload_full_session_async(video_path: str, json_path: str, session_id: str, 
         if result.get("video_key"):
             send_video_end(video_id, result["video_key"], duration)
         else:
-            print(f"⚠️ [S3] 영상 업로드 실패로 백엔드 API 호출 생략")
+            logger.warning(f"⚠️ [S3] 영상 업로드 실패로 백엔드 API 호출 생략")
             
     except Exception as e:
-        print(f"❌ [S3] Full 세션 비동기 업로드 오류: {e}")
+        logger.error(f"❌ [S3] Full 세션 비동기 업로드 오류: {e}")
 
 
 def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video_id: int, event_id: int):
@@ -212,7 +215,7 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
         thumbnail_created = create_thumbnail_from_video(clip_path, thumbnail_path, frame_index=0)
         
         if not thumbnail_created:
-            print(f"⚠️ [S3] 썸네일 생성 실패")
+            logger.warning(f"⚠️ [S3] 썸네일 생성 실패")
             return
         
         # 2. 썸네일 S3 업로드
@@ -222,7 +225,7 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
         thumbnail_upload = upload_file_to_s3(thumbnail_path, thumbnail_s3_key, "image/jpeg")
         
         if not thumbnail_upload:
-            print(f"⚠️ [S3] 썸네일 업로드 실패")
+            logger.warning(f"⚠️ [S3] 썸네일 업로드 실패")
             return
         
         # 3. 클립 영상 S3 업로드
@@ -231,10 +234,10 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
         clip_upload = upload_file_to_s3(clip_path, clip_s3_key, "video/mp4")
         
         if not clip_upload:
-            print(f"⚠️ [S3] 클립 업로드 실패")
+            logger.warning(f"⚠️ [S3] 클립 업로드 실패")
             return
         
-        print(f"✅ [S3] 절도 클립 업로드 완료")
+        logger.info(f"✅ [S3] 절도 클립 업로드 완료")
         
         # 4. 백엔드 API 호출 (절도 이벤트 종료) → clipUrl 포함
         # event_id는 recording_service.py에서 이미 생성되어 전달됨
@@ -246,7 +249,7 @@ def upload_clip_with_thumbnail_and_notify(clip_path: str, session_id: str, video
         )
             
     except Exception as e:
-        print(f"❌ [S3] 클립 비동기 업로드 오류: {e}")
+        logger.error(f"❌ [S3] 클립 비동기 업로드 오류: {e}")
 
 
 def upload_mismatch_session_and_notify(
@@ -306,4 +309,4 @@ def upload_mismatch_session_and_notify(
             )
             
     except Exception as e:
-        print(f"❌ [S3] Mismatch 세션 업로드/알림 실패: {e}")
+        logger.error(f"❌ [S3] Mismatch 세션 업로드/알림 실패: {e}")

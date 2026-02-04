@@ -38,22 +38,22 @@ def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
         seconds = duration % 60
         duration_str = f"{minutes}분 {seconds}초" if minutes > 0 else f"{seconds}초"
         
-        print(f"🌐 [API] 영상 종료 알림 전송 (videoId: {video_id}, duration: {duration_str})")
+        logger.info(f"🌐 [API] 영상 종료 알림 전송 (videoId: {video_id}, duration: {duration_str})")
         
         response = httpx.post(api_url, json=payload, timeout=10.0)
         response.raise_for_status()
         
-        print(f"✅ [API] 영상 종료 알림 성공")
+        logger.info(f"✅ [API] 영상 종료 알림 성공")
         return True
         
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return False
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return False
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return False
 
 
@@ -82,7 +82,7 @@ async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]
     }
     
     try:
-        print(f"🌐 [API] 영상 시작 알림 전송 (session: {session_id})")
+        logger.info(f"🌐 [API] 영상 시작 알림 전송 (session: {session_id})")
         
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(url, json=payload)
@@ -92,20 +92,20 @@ async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]
             video_id = result.get("data", {}).get("videoId")
             
             if video_id:
-                print(f"✅ [API] 영상 시작 알림 성공 (videoId: {video_id})")
+                logger.info(f"✅ [API] 영상 시작 알림 성공 (videoId: {video_id})")
                 return video_id
             else:
-                print(f"⚠️ [API] 응답에 videoId가 없음: {result}")
+                logger.warning(f"⚠️ [API] 응답에 videoId가 없음: {result}")
                 return None
                 
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return None
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return None
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return None
 
 
@@ -137,7 +137,7 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
     }
     
     try:
-        print(f"🌐 [API] 절도 이벤트 전송 (videoId: {video_id})")
+        logger.info(f"🌐 [API] 절도 이벤트 전송 (videoId: {video_id})")
         
         async with httpx.AsyncClient(timeout=10.0) as client:
             response = await client.post(url, json=payload)
@@ -147,20 +147,20 @@ async def notify_theft_event(video_id: int, session_id: str, camera_role: str, a
             
             if "data" in result and "eventId" in result["data"]:
                 event_id = result["data"]["eventId"]
-                print(f"✅ [API] 절도 이벤트 생성 성공 (eventId: {event_id})")
+                logger.info(f"✅ [API] 절도 이벤트 생성 성공 (eventId: {event_id})")
                 return event_id
             else:
-                print(f"⚠️ [API] 응답에 eventId가 없음: {result}")
+                logger.warning(f"⚠️ [API] 응답에 eventId가 없음: {result}")
                 return None
                 
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return None
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return None
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return None
 
 
@@ -244,22 +244,22 @@ def send_theft_event_end(event_id: int, clip_url: str, end_time: str, thumbnail_
     }
     
     try:
-        print(f"🌐 [API] 절도 이벤트 종료 전송 (eventId: {event_id})")
+        logger.info(f"🌐 [API] 절도 이벤트 종료 전송 (eventId: {event_id})")
         
         response = httpx.post(api_url, json=payload, timeout=10.0)
         response.raise_for_status()
         
-        print(f"✅ [API] 절도 이벤트 종료 성공")
+        logger.info(f"✅ [API] 절도 이벤트 종료 성공")
         return True
         
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return False
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return False
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return False
 
 
@@ -289,22 +289,22 @@ def send_mismatch_event_end(session_id: str, hall_clip_url: str, kiosk_clip_url:
     }
     
     try:
-        print(f"🌐 [API] 불일치 이벤트 종료 전송 (session: {session_id})")
+        logger.info(f"🌐 [API] 불일치 이벤트 종료 전송 (session: {session_id})")
         
         response = httpx.post(api_url, json=payload, timeout=10.0)
         response.raise_for_status()
         
-        print(f"✅ [API] 불일치 이벤트 종료 성공")
+        logger.info(f"✅ [API] 불일치 이벤트 종료 성공")
         return True
         
     except httpx.HTTPStatusError as e:
-        print(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
+        logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
         return False
     except httpx.RequestError as e:
-        print(f"❌ [API] 요청 오류: {e}")
+        logger.error(f"❌ [API] 요청 오류: {e}")
         return False
     except Exception as e:
-        print(f"❌ [API] 예상치 못한 오류: {e}")
+        logger.error(f"❌ [API] 예상치 못한 오류: {e}")
         return False
 
 
@@ -324,10 +324,10 @@ def get_session_id_by_store(store_id: int) -> Optional[str]:
         # ResTemplate 구조 파싱: { "data": { "sessionId": "..." }, ... }
         if "data" in result and "sessionId" in result["data"]:
             return result["data"]["sessionId"]
-        print(f"⚠️ [API] 세션 ID 없음: {result}")
+        logger.warning(f"⚠️ [API] 세션 ID 없음: {result}")
         return None
     except Exception as e:
-        print(f"❌ [API] 세션 조회 실패: {e}")
+        logger.error(f"❌ [API] 세션 조회 실패: {e}")
         return None
 
 
@@ -347,8 +347,8 @@ def get_connection_token(session_id: str, role: str = "SUBSCRIBER") -> Optional[
         # ResTemplate 구조 파싱: { "data": { "token": "..." }, ... }
         if "data" in result and "token" in result["data"]:
             return result["data"]["token"]
-        print(f"⚠️ [API] 토큰 발급 실패: {result}")
+        logger.warning(f"⚠️ [API] 토큰 발급 실패: {result}")
         return None
     except Exception as e:
-        print(f"❌ [API] 토큰 요청 실패: {e}")
+        logger.error(f"❌ [API] 토큰 요청 실패: {e}")
         return None

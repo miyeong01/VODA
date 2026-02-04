@@ -1,5 +1,6 @@
 import cv2
 import os
+import logging
 import json
 import threading
 import time
@@ -11,6 +12,8 @@ from collections import deque
 # S3 업로드 및 백엔드 API 연동
 from app.services.s3_service import upload_full_session_async, upload_clip_with_thumbnail_and_notify
 from app.services.backend_api import notify_video_start, notify_theft_event
+
+logger = logging.getLogger(__name__)
 
 class FullSessionRecorder:
     """
@@ -55,13 +58,13 @@ class FullSessionRecorder:
         if request_video_id:
             self.video_id = video_id  # 외부에서 전달받은 값 사용
             if not self.video_id:
-                print(f"⚠️ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
-                print(f"⚠️ [Full] S3 업로드 및 Backend 알림은 생략됩니다.")
+                logger.warning(f"⚠️ [Full] videoId를 받지 못했지만 로컬 녹화는 계속 진행합니다.")
+                logger.warning(f"⚠️ [Full] S3 업로드 및 Backend 알림은 생략됩니다.")
         else:
             # videoId 요청 비활성화 (키오스크 녹화 등)
             self.video_id = video_id  # None일 수 있음
             if not self.video_id:
-                print(f"ℹ️ [Full] videoId 없이 로컬 녹화만 수행합니다.")
+                logger.info(f"ℹ️ [Full] videoId 없이 로컬 녹화만 수행합니다.")
             
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.video_path = os.path.join(self.save_dir, f"{self.session_id}_full_{timestamp}.mp4")
@@ -72,10 +75,10 @@ class FullSessionRecorder:
         
         if width % 2 != 0:
             width -= 1
-            print(f"⚠️ [Full] 너비가 홀수여서 {width+1} → {width}로 조정")
+            logger.warning(f"⚠️ [Full] 너비가 홀수여서 {width+1} → {width}로 조정")
         if height % 2 != 0:
             height -= 1
-            print(f"⚠️ [Full] 높이가 홀수여서 {height+1} → {height}로 조정")
+            logger.warning(f"⚠️ [Full] 높이가 홀수여서 {height+1} → {height}로 조정")
             
         self.width = width   # 저장 (write_frame에서 사용)
         self.height = height
@@ -107,13 +110,13 @@ class FullSessionRecorder:
             
             if self.ffmpeg_process.poll() is None:
                 gpu_success = True
-                print(f"✅ [Full] GPU(NVENC) preset=p1 인코딩 사용")
+                logger.info(f"✅ [Full] GPU(NVENC) preset=p1 인코딩 사용")
             else:
                 raise Exception("GPU encoding failed to start")
                 
         except Exception as e:
             # GPU 실패 시 CPU fallback
-            print(f"⚠️ [Full] GPU 인코딩 실패, CPU로 fallback: {e}")
+            logger.warning(f"⚠️ [Full] GPU 인코딩 실패, CPU로 fallback: {e}")
             self.ffmpeg_process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
@@ -128,7 +131,7 @@ class FullSessionRecorder:
                 '-pix_fmt', 'yuv420p',
                 self.video_path
             ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
-            print(f"✅ [Full] CPU(libx264) 인코딩 사용")
+            logger.info(f"✅ [Full] CPU(libx264) 인코딩 사용")
         
         self.is_recording = True
         self.start_time = time.time()
@@ -141,7 +144,7 @@ class FullSessionRecorder:
         
         # 시작 로그
         self.add_event("session_start", {"timestamp": self.start_time, "videoId": self.video_id})
-        print(f"🎥 [Full] 세션 녹화 시작 (videoId: {self.video_id}): {self.video_path}")
+        logger.info(f"� [Full] 세션 녹화 시작 (videoId: {self.video_id}): {self.video_path}")
 
 
     def _frame_writer_loop(self):
@@ -235,7 +238,7 @@ class FullSessionRecorder:
         with open(json_path, "w", encoding='utf-8') as f:
             json.dump(meta_content, f, indent=4, ensure_ascii=False)
             
-        print(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
+        logger.info(f"💾 [Full] 세션 녹화 종료 및 메타데이터 저장 완료")
         
         # ========== AI 차단 플래그 끄기 (손님 퇴장) ==========
         # Mismatch Clip Recorder는 AI 재개 불필요 (Full Recorder만 재개)
@@ -243,7 +246,7 @@ class FullSessionRecorder:
             # 손님이 매장에서 완전히 나갔으므로 AI 절도 감지 재개
             from app.services.session_manager import session_manager
             session_manager.set_payment_in_progress(self.session_id, False)
-            print(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
+            logger.info(f"✅ [AI 재개] 손님 퇴장으로 AI 절도 감지 재개: sessionId={self.session_id}")
         
         # S3 업로드 + 백엔드 API 호출 (비동기)
         if auto_upload and effective_video_id:
@@ -255,7 +258,7 @@ class FullSessionRecorder:
                 args=(self.video_path, json_path, self.session_id, effective_video_id, duration_s)
             ).start()
         else:
-            print(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
+            logger.warning(f"⚠️ [Full] videoId가 없어 S3 업로드 및 API 호출 생략")
         
         return self.video_path, json_path
 
@@ -337,13 +340,13 @@ class RealTimeClipRecorder:
                 
                 if event_id:
                     state.current_theft_event_id = event_id
-                    print(f"✅ [CACHE] eventId={event_id} cached")
+                    logger.info(f"✅ [CACHE] eventId={event_id} cached")
                 else:
-                    print(f"⚠️ [API] Failed to get eventId")
+                    logger.warning(f"⚠️ [API] Failed to get eventId")
             except Exception as e:
-                print(f"❌ [API] notify_theft_event failed: {e}")
+                logger.error(f"❌ [API] notify_theft_event failed: {e}")
         elif state:
-            print(f"⚠️ [API] videoId not found in state, skipping theft event notification")
+            logger.warning(f"⚠️ [API] videoId not found in state, skipping theft event notification")
         
         # 파일명 생성
         ts = datetime.now().strftime("%H%M%S")
@@ -405,7 +408,7 @@ class RealTimeClipRecorder:
             # 프로세스 종료 여부 확인
             if process.poll() is not None:
                 stderr_output = process.stderr.read().decode('utf-8', errors='ignore')
-                print(f"⚠️ [녹화] GPU 인코딩 사용 불가: {stderr_output[:200]}")
+                logger.warning(f"⚠️ [녹화] GPU 인코딩 사용 불가: {stderr_output[:200]}")
                 raise Exception("GPU 인코딩 실패")
             
             # GPU 사용 가능 - 프레임 쓰기
@@ -414,15 +417,15 @@ class RealTimeClipRecorder:
                     process.stdin.write(f.tobytes())
                 process.stdin.close()
                 process.wait()
-                print(f"🚨 [클립] 긴급 알림 영상 생성 (GPU): {filepath}")
+                logger.info(f"🚨 [클립] 긴급 알림 영상 생성 (GPU): {filepath}")
             except BrokenPipeError:
                 # GPU 인코딩 중 실패 - CPU fallback으로
-                print("⚠️ [녹화] GPU 인코딩 중 실패 - CPU로 전환")
+                logger.warning("⚠️ [녹화] GPU 인코딩 중 실패 - CPU로 전환")
                 raise Exception("GPU 인코딩 쓰기 중 실패")
             
         except Exception as e:
             # CPU fallback (libx264)
-            print(f"ℹ️ [녹화] CPU 인코딩 사용 (사유: {str(e)[:100]})")
+            logger.info(f"ℹ️ [녹화] CPU 인코딩 사용 (사유: {str(e)[:100]})")
             
             process = subprocess.Popen([
                 'ffmpeg', '-y',
@@ -445,12 +448,12 @@ class RealTimeClipRecorder:
             process.stdin.close()
             process.wait()
             
-            print(f"🚨 [클립] 긴급 알림 영상 생성 (CPU): {filepath}")
+            logger.info(f"🚨 [클립] 긴급 알림 영상 생성 (CPU): {filepath}")
         
         
         # event_id가 없으면 S3 업로드 생략
         if not event_id:
-            print(f"⚠️ [Clip] event_id가 없어서 S3 업로드 생략")
+            logger.warning(f"⚠️ [Clip] event_id가 없어서 S3 업로드 생략")
             return
         
         # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 종료 API 호출 (비동기)
