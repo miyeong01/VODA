@@ -98,6 +98,10 @@ public class Event extends BaseEntity {
     this.thumbnailUrl = thumbnailUrl;
   }
 
+  public void updateAiMessage(String aiMessage) {
+    this.aiMessage = aiMessage;
+  }
+
   public void updateErrorReport(Boolean errorCheck, String errorComment) {
     this.errorCheck = errorCheck;
     this.errorComment = errorComment;

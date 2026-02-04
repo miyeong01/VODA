@@ -229,7 +229,7 @@ public class EventService {
     // 1. Kiosk에 절도 의심 음성 URL 전송 (고객호출 설정 포함)
     KioskNotification kioskNotification = KioskNotification.ofTheft(
         event.getEventId(),
-        store.getSuspiciousVoiceUrl(),
+        s3UrlUtil.toUrl(store.getSuspiciousVoiceUrl()),
         store.getSuspiciousMsg(),
         store.isEnableCustomerCall(),
         store.getCallStartTime(),
@@ -237,8 +237,8 @@ public class EventService {
     );
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
-    // 2. Owner에게 알림 전송 + Alarm 테이블 저장
-    alarmService.createAlarm(store, event, aiMessage);
+    // 2. Alarm 레코드만 생성 (WebSocket 전송은 영상 준비 후에)
+    alarmService.createAlarmOnly(store, event, aiMessage);
 
     return event.getEventId();
   }
@@ -281,8 +281,7 @@ public class EventService {
   @Transactional
   public Long createMismatchEvent(AnalysisSession session) {
     Store store = session.getStore();
-    String aiMessage = generateAiMessage(EventType.MISMATCH, 100); // 100% confidence for mismatch detected by logic
-
+    
     // videoId로 Video 엔티티 조회
     Video video = null;
     if (session.getVideoId() != null) {
@@ -292,7 +291,7 @@ public class EventService {
     Event event = Event.builder()
         .category(EventType.MISMATCH)
         .aiScore(100)
-        .aiMessage(aiMessage)
+        .aiMessage("임시 메시지") // 나중에 업데이트
         .startDateTime(session.getStartDateTime())
         .store(store)
         .video(video)
@@ -302,12 +301,45 @@ public class EventService {
 
     List<DetectionItemDto> items = parseAiDetectedItemsInService(session.getAiDetectedItems());
     saveDetectionItems(event, items);
+    
+    // 간결한 aiMessage 생성 (Owner 알림/타임라인용)
+    String aiMessage = generateMismatchSummaryMessage(event.getAiDetectionItems());
+    event.updateAiMessage(aiMessage);
 
-    // Alarm 생성 (Owner에게 알림 전송)
-    alarmService.createAlarm(store, event, aiMessage);
+    // Alarm 레코드만 생성 (WebSocket 전송은 영상 준비 후에)
+    alarmService.createAlarmOnly(store, event, aiMessage);
 
     log.info("MISMATCH 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
     return event.getEventId();
+  }
+  
+  /**
+   * 미결제 감지 간결한 요약 메시지 생성 (Owner용)
+   * 예: "미결제 의심 행위가 감지되었습니다. (새우깡 외 2건)"
+   */
+  private String generateMismatchSummaryMessage(List<AiDetectionItem> detectionItems) {
+    if (detectionItems == null || detectionItems.isEmpty()) {
+      return "미결제 의심 행위가 감지되었습니다.";
+    }
+    
+    // 불일치 항목만 필터링
+    List<AiDetectionItem> mismatchItems = detectionItems.stream()
+        .filter(item -> item.getCount() != item.getAiCount())
+        .collect(Collectors.toList());
+    
+    if (mismatchItems.isEmpty()) {
+      return "미결제 의심 행위가 감지되었습니다.";
+    }
+    
+    // 첫 번째 상품명 + 나머지 개수
+    String firstName = mismatchItems.get(0).getProductName();
+    int additionalCount = mismatchItems.size() - 1;
+    
+    if (additionalCount == 0) {
+      return String.format("미결제 의심 행위가 감지되었습니다. (%s)", firstName);
+    } else {
+      return String.format("미결제 의심 행위가 감지되었습니다. (%s 외 %d건)", firstName, additionalCount);
+    }
   }
 
   private Store findStoreBySession(String sessionId) {
@@ -328,7 +360,7 @@ public class EventService {
 
     log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
     
-    // [NEW] Owner에게 영상 종료 알림 전송 (WS)
+    // Owner에게 영상 준비 완료 알림 전송 (WS)
     com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
         com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
@@ -388,7 +420,7 @@ public class EventService {
     log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
         event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
         
-    // Owner에게 영상 종료 알림 전송 (WS)
+    // Owner에게 영상 준비 완료 알림 전송 (WS)
     com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
         com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
@@ -452,7 +484,16 @@ public class EventService {
 
   private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
-      case THEFT -> String.format("도난 의심 행위가 감지되었습니다.");
+      case THEFT -> {
+        // aiScore에 따라 메시지 강도 차별화
+        if (aiScore >= 85) {
+          yield "절도 의심 정황이 명확히 포착되었습니다. 즉각적인 대응을 권장합니다.";
+        } else if (aiScore >= 70) {
+          yield "절도 의심 행위가 명확히 감지되었습니다. 빠른 확인이 필요합니다.";
+        } else {
+          yield "절도 의심 행위가 감지되었습니다. 확인 후 조치하시기 바랍니다.";
+        }
+      }
       case MISMATCH -> String.format("미결제 의심 행위가 감지되었습니다.");
       case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다.");
       default -> null;

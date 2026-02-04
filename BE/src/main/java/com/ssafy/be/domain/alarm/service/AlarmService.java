@@ -35,7 +35,18 @@ public class AlarmService {
   private final NotificationService notificationService;
 
   /**
-   * 1. 알림 생성 및 Owner에게 WebSocket 알림 전송
+   * 1-1. 알림 생성만 (WebSocket 전송 없이)
+   */
+  @Transactional
+  public Alarm createAlarmOnly(Store store, Event event, String message) {
+    Alarm alarm = Alarm.of(message, store, event, LocalDateTime.now());
+    alarmRepository.save(alarm);
+    log.info("알림 레코드 생성 (WebSocket 전송 안 함): alarmId={}, eventId={}", alarm.getAlarmId(), event.getEventId());
+    return alarm;
+  }
+
+  /**
+   * 1-2. 알림 생성 및 Owner에게 WebSocket 알림 전송
    */
   @Transactional
   public Alarm createAlarm(Store store, Event event, String message) {
