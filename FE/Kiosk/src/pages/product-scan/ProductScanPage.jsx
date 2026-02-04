@@ -1,67 +1,167 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
+import { BackConfirmModal } from '@/features/back-confirm';
 import { processPayment, endPayment } from '@/features/payment';
-import { searchItems } from '@/features/item-search/api/searchItems';
 import useKioskStore from '@/features/store/model/useKioskStore';
+import { OpenVidu } from 'openvidu-browser';
+import { api } from '@/shared/api/client';
 import styles from './ProductScanPage.module.css';
+
+// 이미지 import
+import peperoImg from '@/assets/pepero.png';
+import oreoImg from '@/assets/oreo.png';
+import yegamImg from '@/assets/yegam.png';
+import honeyImg from '@/assets/honey.png';
+
+// 하드코딩된 제품 목록 (DB 제품명과 일치시킴)
+const PRODUCTS = [
+  { id: 1, name: '빼빼로', barcode: '8801234001001', image: peperoImg },
+  { id: 2, name: '오레오', barcode: '8801234003003', image: oreoImg },
+  { id: 3, name: '예감', barcode: '8801234004004', image: yegamImg },
+  { id: 4, name: '허니버터칩', barcode: '8801234002002', image: honeyImg },
+];
+
+// VideoElement 컴포넌트 - OpenVidu subscriber를 video에 연결
+function VideoElement({ subscriber }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (subscriber && videoRef.current) {
+      subscriber.addVideoElement(videoRef.current);
+    }
+  }, [subscriber]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      className={styles.cameraVideo}
+    />
+  );
+}
 
 export function ProductScanPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const analysisSessionId = location.state?.analysisSessionId;
-  const [inputValue, setInputValue] = useState('');
+
+  // localStorage를 사용하여 새로고침에도 sessionId 유지
+  const [analysisSessionId] = useState(() => {
+    const stateId = location.state?.analysisSessionId;
+    if (stateId) {
+      // location.state에서 받은 sessionId를 localStorage에 저장
+      localStorage.setItem('currentAnalysisSessionId', stateId);
+      return stateId;
+    }
+    // state가 없으면 localStorage에서 가져오기
+    return localStorage.getItem('currentAnalysisSessionId');
+  });
+
   const [cartItems, setCartItems] = useState([]);
-  const [searchResults, setSearchResults] = useState([]);
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [showDropdown, setShowDropdown] = useState(false);
+
+  // sessionId가 없으면 메인 페이지로 리다이렉트
+  useEffect(() => {
+    if (!analysisSessionId) {
+      alert('세션이 만료되었습니다. 처음부터 다시 시작해주세요.');
+      navigate('/');
+    }
+  }, [analysisSessionId, navigate]);
 
   // TODO: 관리자와 대화중 상태 (RTC 연동 후 구현)
   const [isConnectedToAdmin, setIsConnectedToAdmin] = useState(false);
 
-  // 입력값 변경 시 상품 검색 API 호출
-  useEffect(() => {
-    if (!inputValue.trim()) {
-      setSearchResults([]);
-      setShowDropdown(false);
-      return;
-    }
+  // 간단한 WebRTC 스트리밍 (OpenVidu 직접 사용)
+  const { sessionId: storeSessionId } = useKioskStore();
+  const [kioskStream, setKioskStream] = useState(null);
+  const sessionRef = useRef(null);
 
-    const fetchItems = async () => {
+  useEffect(() => {
+    if (!storeSessionId) return;
+
+    const connectStream = async () => {
       try {
-        const response = await searchItems(inputValue.trim());
-        setSearchResults(response.data.items || []);
-        setShowDropdown(true);
+        // 1. OpenVidu 세션 생성
+        const OV = new OpenVidu();
+        const session = OV.initSession();
+        sessionRef.current = session;
+
+        // 2. 토큰 받기
+        const response = await api.post(`/sessions/${storeSessionId}/connections`, {});
+        const token = response.data.data?.token || response.data.token;
+
+        // 3. 스트림 구독
+        session.on('streamCreated', (event) => {
+          const subscriber = session.subscribe(event.stream, undefined);
+          const rawData = event.stream.connection.data;
+
+          // 안전하게 파싱
+          let streamName = '알 수 없음';
+          try {
+            // OpenVidu는 clientData와 serverData를 %/% 로 구분
+            const clientPart = rawData.split('%/%')[0];
+            const parsed = JSON.parse(clientPart);
+
+            if (parsed.clientData) {
+              if (typeof parsed.clientData === 'string') {
+                try {
+                  const innerParsed = JSON.parse(parsed.clientData);
+                  streamName = innerParsed.cameraRole || innerParsed.name || parsed.clientData;
+                } catch {
+                  streamName = parsed.clientData;
+                }
+              } else if (typeof parsed.clientData === 'object') {
+                streamName = parsed.clientData.cameraRole || parsed.clientData.name || '알 수 없음';
+              }
+            } else {
+              streamName = parsed.cameraRole || parsed.name || '알 수 없음';
+            }
+          } catch (error) {
+            console.warn('[Kiosk] connection.data 파싱 실패:', rawData, error);
+            streamName = rawData || '알 수 없음';
+          }
+
+          console.log('[Kiosk] 스트림 수신 - raw:', rawData, '/ parsed name:', streamName);
+
+          // KIOSK 카메라만 저장
+          if (streamName === 'KIOSK') {
+            console.log('[Kiosk] KIOSK 카메라 발견!');
+            setKioskStream(subscriber);
+          }
+        });
+
+        // 4. 연결
+        await session.connect(token);
+        console.log('[Kiosk] WebRTC 연결 성공');
       } catch (error) {
-        console.error('상품 검색 실패:', error);
-        setSearchResults([]);
+        console.error('[Kiosk] WebRTC 연결 실패:', error);
       }
     };
 
-    const debounceTimer = setTimeout(fetchItems, 300);
-    return () => clearTimeout(debounceTimer);
-  }, [inputValue]);
+    connectStream();
+
+    return () => {
+      if (sessionRef.current) {
+        sessionRef.current.disconnect();
+      }
+    };
+  }, [storeSessionId]);
 
   // 불일치 모달 상태
   const [showMismatchModal, setShowMismatchModal] = useState(false);
   // TODO: AI 분석 데이터 연동하여 실제 누락 상품 정보 받아오기
   const [mismatchedProduct, setMismatchedProduct] = useState({ name: '월드콘', quantity: 1 });
 
-  // 드롭다운에서 상품 선택
-  const handleSelectItem = (item) => {
-    setSelectedItem(item);
-    setInputValue(item.name);
-    setShowDropdown(false);
-  };
+  // 뒤로가기 확인 모달 상태
+  const [showBackModal, setShowBackModal] = useState(false);
 
-  // 장바구니에 상품 추가
-  const handleAddItem = () => {
-    if (!selectedItem) return;
-
+  // 제품 클릭 시 장바구니에 추가
+  const handleProductClick = (product) => {
     // 이미 있는 상품인지 확인
     const existingIndex = cartItems.findIndex(
-      (item) => item.name === selectedItem.name
+      (item) => item.name === product.name
     );
 
     if (existingIndex !== -1) {
@@ -75,22 +175,12 @@ export function ProductScanPage() {
         ...cartItems,
         {
           id: Date.now(),
-          name: selectedItem.name,
-          barcode: selectedItem.barcode,
+          name: product.name,
+          barcode: product.barcode,
           quantity: 1,
-          image: null,
+          image: product.image,
         },
       ]);
-    }
-
-    setInputValue('');
-    setSelectedItem(null);
-  };
-
-  // Enter 키로 추가
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      handleAddItem();
     }
   };
 
@@ -119,16 +209,44 @@ export function ProductScanPage() {
     setCartItems(cartItems.filter((item) => item.id !== id));
   };
 
-  // 뒤로가기
-  const handleBack = () => {
+  // 뒤로가기 버튼 클릭 (모달 열기)
+  const handleBackClick = () => {
+    setShowBackModal(true);
+  };
+
+  // 뒤로가기 실제 실행
+  const handleBackConfirm = async () => {
+    setShowBackModal(false);
+
+    // 1. Backend를 통해 AI 절도 탐지 재개 요청
+    if (analysisSessionId) {
+      try {
+        await api.post(`/kiosk/${analysisSessionId}/payment/cancel`);
+        console.log('[Kiosk] AI 절도 탐지 재개 성공');
+      } catch (error) {
+        console.error('[Kiosk] AI 재개 실패 (무시하고 계속):', error);
+      }
+    }
+
+    // 2. 이전 세션 정리 (메인으로 돌아가면 새 세션 시작)
+    localStorage.removeItem('currentAnalysisSessionId');
+    console.log('[Kiosk] 뒤로가기 - 세션 정리 완료');
     navigate('/');
   };
 
   // 결제 처리
   const handlePayment = async () => {
+    // sessionId 검증
+    if (!analysisSessionId) {
+      alert('세션이 만료되었습니다. 처음부터 다시 시작해주세요.');
+      navigate('/');
+      return;
+    }
+
     try {
       const customerItems = cartItems.map((item) => ({
         name: item.name,
+        barcode: item.barcode,
         count: item.quantity,
       }));
       const response = await processPayment(analysisSessionId, customerItems);
@@ -144,10 +262,18 @@ export function ProductScanPage() {
         // sessionId는 OpenVidu sessionId (AI 제어용)
         const sessionId = useKioskStore.getState().sessionId;
         await endPayment(analysisSessionId, sessionId, false);
+        // 결제 성공 - localStorage 정리
+        localStorage.removeItem('currentAnalysisSessionId');
         navigate('/payment-complete');
       }
     } catch (error) {
       console.error('결제 처리 실패:', error);
+      // 404 에러 시 안내
+      if (error.response?.status === 404) {
+        alert('세션을 찾을 수 없습니다. 처음부터 다시 시작해주세요.');
+        localStorage.removeItem('currentAnalysisSessionId');
+        navigate('/');
+      }
     }
   };
 
@@ -164,6 +290,8 @@ export function ProductScanPage() {
       const sessionId = useKioskStore.getState().sessionId;
       await endPayment(analysisSessionId, sessionId, true);
       setShowMismatchModal(false);
+      // 결제 성공 - localStorage 정리
+      localStorage.removeItem('currentAnalysisSessionId');
       navigate('/payment-complete', {
         state: {
           analysisSessionId,
@@ -172,6 +300,11 @@ export function ProductScanPage() {
       });
     } catch (error) {
       console.error('결제 확인 실패:', error);
+      if (error.response?.status === 404) {
+        alert('세션을 찾을 수 없습니다. 처음부터 다시 시작해주세요.');
+        localStorage.removeItem('currentAnalysisSessionId');
+        navigate('/');
+      }
     }
   };
 
@@ -187,7 +320,7 @@ export function ProductScanPage() {
       )}
 
       <div className={styles.header}>
-        <button className={styles.backButton} onClick={handleBack}>
+        <button className={styles.backButton} onClick={handleBackClick}>
           뒤로가기
         </button>
       </div>
@@ -196,48 +329,40 @@ export function ProductScanPage() {
         {/* 왼쪽: 카메라 영역 */}
         <div className={styles.cameraSection}>
           <div className={styles.cameraPlaceholder}>
-            {/* TODO: AI 카메라 실시간 탐지 화면 출력 (52.1.1) */}
-            <span className={styles.placeholderText}>
-              카메라 영역
-              <br />
-              (AI 카메라 연동 예정)
-            </span>
+            {kioskStream ? (
+              <VideoElement subscriber={kioskStream} />
+            ) : (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '100%',
+                color: '#888',
+                fontSize: '16px'
+              }}>
+                📹 KIOSK 카메라 연결 중...
+              </div>
+            )}
           </div>
         </div>
 
-        {/* 오른쪽: 장바구니 영역 */}
+        {/* 오른쪽: 제품 선택 + 장바구니 영역 */}
         <div className={styles.cartWrapper}>
-          {/* 입력 영역 - 장바구니 위 별도 공간 */}
-          <div className={styles.inputArea}>
-            <div className={styles.inputWrapper}>
-              <input
-                type="text"
-                className={styles.input}
-                placeholder="상품명 검색"
-                value={inputValue}
-                onChange={(e) => {
-                  setInputValue(e.target.value);
-                  setSelectedItem(null);
-                }}
-                onKeyDown={handleKeyDown}
-              />
-              {showDropdown && searchResults.length > 0 && (
-                <ul className={styles.dropdown}>
-                  {searchResults.map((item) => (
-                    <li
-                      key={item.barcode}
-                      className={styles.dropdownItem}
-                      onClick={() => handleSelectItem(item)}
-                    >
-                      {item.name}
-                    </li>
-                  ))}
-                </ul>
-              )}
+          {/* 제품 선택 영역 */}
+          <div className={styles.productSection}>
+            <div className={styles.productHeader}>제품 선택</div>
+            <div className={styles.productGrid}>
+              {PRODUCTS.map((product) => (
+                <button
+                  key={product.id}
+                  className={styles.productButton}
+                  onClick={() => handleProductClick(product)}
+                >
+                  {product.name}
+                </button>
+              ))}
             </div>
-            <button className={styles.addButton} onClick={handleAddItem}>
-              추가
-            </button>
           </div>
 
           {/* 장바구니 목록 */}
@@ -297,10 +422,17 @@ export function ProductScanPage() {
       {/* 불일치 모달 */}
       <MismatchModal
         isOpen={showMismatchModal}
-        onClose={handleCloseMismatchModal}
+        onClose={() => setShowMismatchModal(false)}
         onProceedPayment={handleProceedPayment}
         mismatchedProduct={mismatchedProduct}
       />
+
+      <BackConfirmModal
+        isOpen={showBackModal}
+        onClose={() => setShowBackModal(false)}
+        onConfirm={handleBackConfirm}
+      />
+
     </div>
   );
 }

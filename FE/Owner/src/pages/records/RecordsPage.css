@@ -45,6 +45,12 @@
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
 
+.records-date-range .fa-calendar {
+  color: #9CA3AF;
+  font-size: 14px;
+  margin-right: 2px;
+}
+
 .records-date-range .records-date-picker-input {
   border: none;
   background: transparent;

@@ -17,7 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -88,6 +90,32 @@ public class AiAnalysisService {
 		} catch (Exception e) {
 			log.error("영상 녹화 종료 요청 실패: {}", e.getMessage());
 			// 비즈니스 로직에 영향을 주지 않도록 예외를 던지지 않고 로그만 남김
+		}
+	}
+
+	/**
+	 * AI 서버에 결제 취소 요청 (뒤로가기 시 AI 절도 탐지 재개)
+	 */
+	public void cancelPayment(String storeSessionId) {
+		// AI Server Spec: POST /kiosk/payment/cancel
+		// Body: { "storeSessionId": "..." }
+		String apiUrl = aiServerUrl + "/kiosk/payment/cancel";
+
+		// Map으로 request body 생성
+		Map<String, String> requestDto = new HashMap<>();
+		requestDto.put("storeSessionId", storeSessionId);
+
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		HttpEntity<Map<String, String>> requestEntity = new HttpEntity<>(requestDto, headers);
+
+		try {
+			log.info("AI 서버로 결제 취소 요청: storeSessionId={}", storeSessionId);
+			restTemplate.postForObject(apiUrl, requestEntity, String.class);
+			log.info("✅ AI 절도 탐지 재개 완료");
+		} catch (Exception e) {
+			log.error("결제 취소 요청 실패: {}", e.getMessage());
+			// 에러가 발생해도 비즈니스 로직에 영향을 주지 않도록 예외를 던지지 않음
 		}
 	}
 }

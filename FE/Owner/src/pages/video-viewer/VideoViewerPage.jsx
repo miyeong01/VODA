@@ -14,7 +14,7 @@ const getEventColor = (type) => {
     case 'theft':
       return '#ef4444';
     case 'mismatch':
-      return '#f59e0b';
+      return '#3b82f6';
     default:
       return '#6b7280';
   }

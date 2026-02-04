@@ -1,9 +1,12 @@
 import time
+import logging
 from collections import deque
 import threading
 import cv2
 import os
 import datetime
+
+logger = logging.getLogger(__name__)
 
 # [핵심 1] 이벤트 판단 로직 (Debouncing State Machine)
 class EventStateManager:
@@ -42,7 +45,7 @@ class EventStateManager:
                 # 여기서는 로직상 현재 시간으로 기록하고, 버퍼에서 뺄 때 여유를 둠.
                 self.start_time = current_time
                 event_signal = 'start'
-                print(f"🔥 이벤트 확정! (연속 {self.consecutive_cnt}회 감지)")
+                logger.info(f"🔥 이벤트 확정! (연속 {self.consecutive_cnt}회 감지)")
 
         else: # 감지 안 됨
             self.consecutive_cnt = 0 # 연속 카운트 초기화
@@ -55,7 +58,7 @@ class EventStateManager:
                     self.is_active = False
                     self.end_time = current_time
                     event_signal = 'end'
-                    print(f"❄️ 이벤트 종료 (미감지 {self.missing_cnt}회 초과)")
+                    logger.info(f"❄️ 이벤트 종료 (미감지 {self.missing_cnt}회 초과)")
 
         return event_signal
 

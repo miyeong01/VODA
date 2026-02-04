@@ -226,11 +226,14 @@ public class EventService {
     log.info("도난 이벤트 생성 완료: eventId={}, storeId={}, videoId={}",
         event.getEventId(), store.getStoreId(), request.getVideoId());
 
-    // 1. Kiosk에 절도 의심 음성 URL 전송
+    // 1. Kiosk에 절도 의심 음성 URL 전송 (고객호출 설정 포함)
     KioskNotification kioskNotification = KioskNotification.ofTheft(
         event.getEventId(),
         store.getSuspiciousVoiceUrl(),
-        store.getSuspiciousMsg()
+        store.getSuspiciousMsg(),
+        store.isEnableCustomerCall(),
+        store.getCallStartTime(),
+        store.getCallEndTime()
     );
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
@@ -449,9 +452,9 @@ public class EventService {
 
   private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
-      case THEFT -> String.format("도난 의심 행위가 감지되었습니다. (신뢰도: %d%%)", aiScore);
-      case MISMATCH -> String.format("결제 상품 수량과 실제 상품 수량이 일치하지 않습니다. (신뢰도: %d%%)", aiScore);
-      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다. (신뢰도: %d%%)", aiScore);
+      case THEFT -> String.format("도난 의심 행위가 감지되었습니다.");
+      case MISMATCH -> String.format("미결제 의심 행위가 감지되었습니다.");
+      case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다.");
       default -> null;
     };
   }
@@ -466,6 +469,17 @@ public class EventService {
       log.error("DetectionItems JSON 변환 실패", e);
       return "[]";
     }
+  }
+
+  // ==================== 오류신고 ====================
+
+  @Transactional
+  public void reportError(Long eventId, Boolean errorCheck, String errorComment) {
+    Event event = eventRepository.findById(eventId)
+        .orElseThrow(EventNotFoundException::new);
+
+    event.updateErrorReport(errorCheck, errorComment);
+    log.info("오류신고 완료: eventId={}, errorCheck={}, errorComment={}", eventId, errorCheck, errorComment);
   }
 
 }

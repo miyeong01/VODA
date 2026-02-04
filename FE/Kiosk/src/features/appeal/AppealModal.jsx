@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import styles from './AppealModal.module.css';
+import { reportError } from './api/reportError';
 
-export function AppealModal({ isOpen, onClose }) {
+export function AppealModal({ isOpen, onClose, eventId }) {
   const [isChecked, setIsChecked] = useState(false);
   const [explanation, setExplanation] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
 
@@ -21,10 +23,31 @@ export function AppealModal({ isOpen, onClose }) {
     onClose();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    console.log('[AppealModal] 제출 시도 - eventId:', eventId, 'isChecked:', isChecked);
+
     if (!isChecked) return;
-    // TODO: API 연동
-    setIsSubmitted(true);
+
+    if (!eventId) {
+      console.warn('[AppealModal] eventId가 없습니다. THEFT 알림이 먼저 와야 합니다.');
+      alert('감지된 이벤트가 없습니다. 도난 감지 알림이 온 후에 신고할 수 있습니다.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      await reportError({
+        eventId,
+        errorCheck: isChecked,
+        errorComment: explanation,
+      });
+      setIsSubmitted(true);
+    } catch (error) {
+      console.error('오류신고 실패:', error);
+      alert('오류신고 전송에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // 제출 완료 화면
@@ -96,11 +119,11 @@ export function AppealModal({ isOpen, onClose }) {
         />
 
         <button
-          className={`${styles.submitButton} ${!isChecked ? styles.disabled : ''}`}
+          className={`${styles.submitButton} ${!isChecked || isLoading ? styles.disabled : ''}`}
           onClick={handleSubmit}
-          disabled={!isChecked}
+          disabled={!isChecked || isLoading}
         >
-          제출하기
+          {isLoading ? '전송 중...' : '제출하기'}
         </button>
       </div>
     </div>

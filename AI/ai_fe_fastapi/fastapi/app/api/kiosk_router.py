@@ -229,6 +229,33 @@ async def analyze_products(request: KioskAnalyzeRequest):
         return KioskAnalyzeResponse(items=[])
 
 
+class PaymentCancelRequest(BaseModel):
+    """결제 취소 요청 모델"""
+    storeSessionId: str  # OpenVidu sessionId (AI 절도 탐지 재개용)
+
+
+@router.post("/payment/cancel")
+async def cancel_payment(request: PaymentCancelRequest):
+    """
+    결제 취소 (뒤로가기) 시 AI 절도 탐지 재개
+    
+    - 고객이 결제 화면에서 뒤로가기 클릭
+    - AI 절도 탐지 플래그를 False로 변경하여 재개
+    """
+    try:
+        # AI 차단 플래그 끄기 (절도 탐지 재개)
+        session_manager.set_payment_in_progress(request.storeSessionId, False)
+        logger.info(f"✅ [AI 재개] 결제 취소로 AI 절도 감지 재개: storeSessionId={request.storeSessionId}")
+        
+        return {"message": "AI theft detection resumed", "storeSessionId": request.storeSessionId}
+    
+    except Exception as e:
+        logger.error(f"[API] 결제 취소 처리 실패: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to cancel payment: {str(e)}")
+
+
+
+
 class VideoRecordRequest(BaseModel):
     """
     녹화 제어 요청 모델
@@ -323,4 +350,3 @@ async def stop_kiosk_recording(request: VideoRecordRequest):
     except Exception as e:
         logger.error(f"[API] 녹화 중단 실패: {e}", exc_info=True)
         return
-
