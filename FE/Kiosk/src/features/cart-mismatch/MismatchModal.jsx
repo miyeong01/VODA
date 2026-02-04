@@ -21,7 +21,7 @@ export function MismatchModal({
 
   mismatchedProduct.forEach(item => {
     const diff = Math.abs(item.customerCount - item.aiCount);
-    const itemDesc = `${item.name}(${diff}개)`;
+    const itemDesc = `${item.name} ${diff}개`;  // 괄호 제거
 
     if (item.customerCount < item.aiCount) {
       // 고객이 빠뜨림
@@ -35,13 +35,13 @@ export function MismatchModal({
   // 메시지 생성
   const messages = [];
   if (missedItems.length > 0) {
-    messages.push(`[${missedItems.join(', ')}]을(를) 빼먹지 않으셨나요?`);
+    messages.push(`${missedItems.join(', ')}를 빼먹지 않으셨나요?`);
   }
   if (addedItems.length > 0) {
-    messages.push(`[${addedItems.join(', ')}]을(를) 더 추가하지 않으셨나요?`);
+    messages.push(`${addedItems.join(', ')}를 더 추가하지 않으셨나요?`);
   }
 
-  const displayMessage = messages.join(' ');
+  const displayMessage = messages.join('\n');  // 줄바꿈 추가
 
   return (
     <div className={styles.overlay} onClick={handleOverlayClick}>

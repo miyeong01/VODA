@@ -289,13 +289,14 @@ public class KioskService {
     List<String> missedItems = new ArrayList<>();  // 고객 < AI
     
     for (PaymentResponse.MismatchItemDto item : mismatchItems) {
-      String itemDesc = String.format("%s(%d개)", item.getName(), Math.abs(item.getCustomerCount() - item.getAiCount()));
+      int diff = Math.abs(item.getCustomerCount() - item.getAiCount());
+      String itemDesc = String.format("%s %d개", item.getName(), diff);  // 괄호 제거
       
       if (item.getCustomerCount() > item.getAiCount()) {
         // 고객이 더 많이 담음
         addedItems.add(itemDesc);
       } else {
-        // 고객이 빠뜨림
+        // 고객이 빼뜨림
         missedItems.add(itemDesc);
       }
     }
@@ -304,16 +305,16 @@ public class KioskService {
     List<String> messages = new ArrayList<>();
     
     if (!missedItems.isEmpty()) {
-      String missedMsg = String.format("[%s]을(를) 빼먹지 않으셨나요?", String.join(", ", missedItems));
+      String missedMsg = String.format("%s를 빼먹지 않으셨나요?", String.join(", ", missedItems));
       messages.add(missedMsg);
     }
     
     if (!addedItems.isEmpty()) {
-      String addedMsg = String.format("[%s]을(를) 더 추가하지 않으셨나요?", String.join(", ", addedItems));
+      String addedMsg = String.format("%s를 더 추가하지 않으셨나요?", String.join(", ", addedItems));
       messages.add(addedMsg);
     }
     
-    String aiMessage = String.join(" ", messages);
+    String aiMessage = String.join("\n", messages);  // 줄바꿨 추가
 
     Store store = session.getStore();
     KioskNotification kioskNotification = KioskNotification.ofMismatch(null, aiMessage);
