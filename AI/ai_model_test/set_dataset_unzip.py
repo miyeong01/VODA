@@ -36,7 +36,7 @@ from ultralytics import YOLO
 # 상품선택 검증
 ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\01.원천데이터\VS_02.구매행동_02.선택.zip"
 XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\02.라벨링데이터\VL_02.구매행동_02.선택"
-OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video"
+OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video\validation"
 
 # 절도 훈련
 # ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_03.이상행동_12.절도.zip"
@@ -224,13 +224,18 @@ def process_stationary_tube():
 
 
                 if not os.path.exists(target_xml_path): continue
-                # with open(target_xml_path, 'r', encoding='utf-8') as f: segments = parse_xml_select_points(f.read())  # 상품선택 영상 저장
-                with open(target_xml_path, 'r', encoding='utf-8') as f:
-                    xml_content = f.read()
-                
-                if not xml_content: continue
 
-                segments = parse_xml_theft_points(xml_content, total_frames)
+                # 상품 절도 영상
+                # with open(target_xml_path, 'r', encoding='utf-8') as f:
+                    # xml_content = f.read()
+                # if not xml_content: continue
+
+                # segments = parse_xml_theft_points(xml_content, total_frames)
+
+
+                # 상품선택 영상 저장
+                with open(target_xml_path, 'r', encoding='utf-8') as f: segments = parse_xml_select_points(f.read())  
+                if not segments: continue                
 
                 for idx, (start_f, end_f) in enumerate(segments):
                     if start_f >= total_frames: continue
