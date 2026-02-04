@@ -200,14 +200,15 @@ async def analyze_products(request: KioskAnalyzeRequest):
                     logger.info("🤖 [AI 감지] 상품 없음")
                 
                 # ========== 3. Backend에 인식 결과 전송 (videoId 포함) ==========
-                if kiosk_video_id:
-                    items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
-                    await notify_mismatch_event(
-                        video_id=kiosk_video_id,
-                        session_id=request.sessionId,  # analysisSessionId
-                        store_session_id=request.storeSessionId,  # storeSessionId
-                        items=items_payload
-                    )
+                # [FIX] videoId가 없어도 콜백 전송 (AnalysisSession 생성을 위해 필수)
+                items_payload = [{"name": item.name, "count": item.count} for item in detected_items]
+                await notify_mismatch_event(
+                    video_id=kiosk_video_id if kiosk_video_id else 0,  # videoId 없으면 0 전송
+                    session_id=request.sessionId,  # analysisSessionId
+                    store_session_id=request.storeSessionId,  # storeSessionId
+                    items=items_payload
+                )
+                logger.info(f"✅ [API] Backend 콜백 전송 완료: sessionId={request.sessionId}, videoId={kiosk_video_id}")
                 
             except Exception as e:
                 logger.error(f"[API] 상품 인식 추론 실패: {e}", exc_info=True)
