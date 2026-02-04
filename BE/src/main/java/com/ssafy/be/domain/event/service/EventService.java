@@ -229,7 +229,7 @@ public class EventService {
     // 1. Kiosk에 절도 의심 음성 URL 전송 (고객호출 설정 포함)
     KioskNotification kioskNotification = KioskNotification.ofTheft(
         event.getEventId(),
-        s3UrlUtil.toUrl(store.getSuspiciousVoiceUrl()),  // S3 키 → CloudFront URL 변환
+        s3UrlUtil.toUrl(store.getSuspiciousVoiceUrl()),
         store.getSuspiciousMsg(),
         store.isEnableCustomerCall(),
         store.getCallStartTime(),
@@ -237,8 +237,8 @@ public class EventService {
     );
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
-    // 2. Owner에게 알림 전송 + Alarm 테이블 저장
-    alarmService.createAlarm(store, event, aiMessage);
+    // 2. Alarm 레코드만 생성 (WebSocket 전송은 영상 준비 후에)
+    alarmService.createAlarmOnly(store, event, aiMessage);
 
     return event.getEventId();
   }
@@ -303,8 +303,8 @@ public class EventService {
     List<DetectionItemDto> items = parseAiDetectedItemsInService(session.getAiDetectedItems());
     saveDetectionItems(event, items);
 
-    // Alarm 생성 (Owner에게 알림 전송)
-    alarmService.createAlarm(store, event, aiMessage);
+    // Alarm 레코드만 생성 (WebSocket 전송은 영상 준비 후에)
+    alarmService.createAlarmOnly(store, event, aiMessage);
 
     log.info("MISMATCH 이벤트 생성 완료: eventId={}, storeId={}", event.getEventId(), store.getStoreId());
     return event.getEventId();
@@ -328,7 +328,7 @@ public class EventService {
 
     log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
     
-    // [NEW] Owner에게 영상 종료 알림 전송 (WS)
+    // Owner에게 영상 준비 완료 알림 전송 (WS)
     com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
         com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
@@ -388,7 +388,7 @@ public class EventService {
     log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
         event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
         
-    // Owner에게 영상 종료 알림 전송 (WS)
+    // Owner에게 영상 준비 완료 알림 전송 (WS)
     com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
         com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
