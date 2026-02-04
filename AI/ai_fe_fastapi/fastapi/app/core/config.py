@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     AWS_S3_BUCKET: str = ""
 
     # Product Detection AI Model
+    # Docker: 환경 변수로 절대 경로 주입 (/app/ai_model_test/...)
+    # 로컬: 상대 경로 기본값 사용 (../../ai_model_test/...)
     PRODUCT_DETECTION_MODEL_PATH: str = "../../ai_model_test/models/checkpoints/item_detect_model.pt"
     PRODUCT_CLASS_INFO_YAML: str = "../../ai_model_test/models/checkpoints/class_info.yaml"
     PRODUCT_DETECTION_CONFIDENCE: float = 0.5

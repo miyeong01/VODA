@@ -1,10 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useBidirectionalCall } from '@/features/voice-call-bidirectional';
+import { useBidirectionalCall, useBidirectionalStore } from '@/features/voice-call-bidirectional';
 import { useKioskWebSocket } from '@/features/voice-call-request/api/useWebSocket';
 import { useCallRequestStore } from '@/features/voice-call-request';
 import { useKioskStore } from '@/features/store';
 import styles from './CommunicationPage.module.css';
+
+// API Base URL (sendBeacon용)
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export function CommunicationPage() {
   const navigate = useNavigate();
@@ -61,6 +64,24 @@ export function CommunicationPage() {
     }, 1000);
 
     return () => clearInterval(timerInterval);
+  }, []);
+
+  // 새로고침/페이지 이탈 시 통화 종료 API 호출 (sendBeacon)
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      const currentCallId = useBidirectionalStore.getState().callId;
+      if (currentCallId) {
+        console.log('[CommunicationPage] beforeunload - sendBeacon으로 통화 종료 전송, callId:', currentCallId);
+        const blob = new Blob(
+          [JSON.stringify({ callId: currentCallId })],
+          { type: 'application/json' }
+        );
+        navigator.sendBeacon(`${API_BASE_URL}/calls/end`, blob);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
   // 시간 포맷팅 (MM:SS)
