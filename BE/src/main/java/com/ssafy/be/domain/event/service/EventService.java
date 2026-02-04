@@ -78,13 +78,6 @@ public class EventService {
       throw new StoreAccessDeniedException();
     }
 
-    // ▼▼▼▼▼ [여기 3줄 추가] 서버 콘솔에 범인을 출력합니다 ▼▼▼▼▼
-    System.out.println("================= [403 추적] =================");
-    System.out.println("👉 내 토큰 ID: " + userId + " (타입: " + userId.getClass().getSimpleName() + ")");
-    System.out.println("👉 점포 주인 ID: " + store.getUser().getUserId() + " (타입: " + store.getUser().getUserId().getClass().getSimpleName() + ")");
-    System.out.println("==============================================");
-    // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
-
     LocalDate targetDate = request.getSearchDate() != null ? request.getSearchDate() : LocalDate.now();
     LocalDateTime startOfDay = targetDate.atStartOfDay();
     LocalDateTime endOfDay = targetDate.atTime(LocalTime.MAX);
@@ -249,34 +242,33 @@ public class EventService {
 
   @Transactional
   public String saveMismatchToSession(AiMismatchEventRequest request) {
-    Store store = findStoreBySession(request.getSessionId());
+    // storeSessionId로 Store 조회
+    Store store = findStoreBySession(request.getStoreSessionId());
 
-    // 1. sessionId로 직접 조회 (중복 방지)
-    AnalysisSession session = analysisSessionRepository.findBySessionId(request.getSessionId())
+    // ✅ Upsert 패턴: 기존 세션 조회 후 없으면 생성
+    AnalysisSession session = analysisSessionRepository
+        .findBySessionId(request.getSessionId())
         .orElseGet(() -> {
-          // 2. sessionId로 못 찾았으면 Store의 최근 활성 세션 조회
-          List<AnalysisStatus> activeStatuses = List.of(AnalysisStatus.PENDING, AnalysisStatus.PAYMENT_CHECKED);
-          return analysisSessionRepository
-              .findTopByStoreAndStatusInOrderByCreatedAtDesc(store, activeStatuses)
-              .orElseGet(() -> {
-                // 3. 그래도 없으면 새로 생성
-                log.info("활성 AnalysisSession이 없어서 새로 생성: sessionId={}, storeId={}", 
-                    request.getSessionId(), store.getStoreId());
-                AnalysisSession newSession = AnalysisSession.builder()
-                    .sessionId(request.getSessionId())
-                    .store(store)
-                    .status(AnalysisStatus.PENDING)
-                    .expiresAt(LocalDateTime.now().plusMinutes(10))
-                    .build();
-                return analysisSessionRepository.save(newSession);
-              });
+          // KioskService가 생성 안 했으면 여기서 생성
+          log.info("분석 세션 새로 생성: sessionId={}, storeId={}", 
+              request.getSessionId(), store.getStoreId());
+          AnalysisSession newSession = AnalysisSession.builder()
+              .sessionId(request.getSessionId())
+              .store(store)
+              .status(AnalysisStatus.PENDING)
+              .expiresAt(LocalDateTime.now().plusMinutes(10))
+              .build();
+          return analysisSessionRepository.save(newSession);
         });
 
     // AI 인식 항목을 JSON으로 변환하여 세션에 저장
     String aiDetectedItemsJson = convertDetectionItemsToJson(request.getItems());
     session.updateAiDetection(request.getVideoId(), aiDetectedItemsJson, request.getStartDateTime());
+    
+    // ✅ 변경사항 저장 (updateAiDetection 이후)
+    analysisSessionRepository.save(session);
 
-    log.info("AI 인식 결과 세션 저장 완료: sessionId={}, storeId={}, videoId={}, itemCount={}",
+    log.info("AI 인식 결과 저장 완료: sessionId={}, storeId={}, videoId={}, itemCount={}",
         session.getSessionId(), store.getStoreId(), request.getVideoId(),
         request.getItems() != null ? request.getItems().size() : 0);
 
@@ -370,6 +362,25 @@ public class EventService {
     if (request.getThumbnailUrl() != null) {
 	    event.updateThumbnail(request.getThumbnailUrl());
 	  }
+
+    // 4. ✅ AnalysisSession도 업데이트 (clip URLs 저장)
+    // Store의 가장 최근 세션 조회
+    List<AnalysisStatus> activeStatuses = List.of(
+        AnalysisStatus.PENDING, 
+        AnalysisStatus.PAYMENT_CHECKED, 
+        AnalysisStatus.COMPLETED
+    );
+    analysisSessionRepository.findTopByStoreAndStatusInOrderByCreatedAtDesc(store, activeStatuses)
+        .ifPresent(session -> {
+            session.updateClipUrls(
+                request.getHallClipUrl(),
+                request.getKioskClipUrl(),
+                request.getEndDateTime(),
+                request.getThumbnailUrl()
+            );
+            log.info("AnalysisSession 클립 URL 저장 완료: sessionId={}, hallClipUrl={}, kioskClipUrl={}",
+                session.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
+        });
 
     log.info("AI 상품 인식 이벤트 종료 처리 완료: eventId={}, sessionId={}, hallClipUrl={}, kioskClipUrl={}",
         event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());

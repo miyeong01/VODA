@@ -41,10 +41,11 @@ public class CallService {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
 
-    // 3. DB 저장
+    // 3. DB 저장 - 양방향 통화는 매번 새로운 세션ID 생성 (다른 WebRTC 흐름과 분리)
+    String callSessionId = "call-" + java.util.UUID.randomUUID().toString();
     Call call = Call.builder()
         .store(store)
-        .sessionId(store.getSessionId())
+        .sessionId(callSessionId)
         .build();
 
     Call savedCall = callRepository.save(call);

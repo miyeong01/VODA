@@ -12,5 +12,6 @@ import java.util.List;
 public class AiProductAnalysisRequest {
 
   private String sessionId;
+  private String storeSessionId; // Store.sessionId (카메라 찾기용)
   private List<String> cameraRoles;
 }

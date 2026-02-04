@@ -1,67 +1,71 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { CallButton } from '@/widgets/call-button';
 import { MismatchModal } from '@/features/cart-mismatch';
 import { processPayment, endPayment } from '@/features/payment';
-import { searchItems } from '@/features/item-search/api/searchItems';
 import useKioskStore from '@/features/store/model/useKioskStore';
 import styles from './ProductScanPage.module.css';
+
+// 이미지 import
+import peperoImg from '@/assets/pepero.png';
+import oreoImg from '@/assets/oreo.png';
+import yegamImg from '@/assets/yegam.png';
+import honeyImg from '@/assets/honey.png';
+
+// 하드코딩된 제품 목록
+const PRODUCTS = [
+  { id: 1, name: '빼빼로 초코', barcode: '8801062123456', image: peperoImg },
+  { id: 2, name: '오레오 화이트크림', barcode: '8801037234567', image: oreoImg },
+  { id: 3, name: '예감 볶은양파맛', barcode: '8801117345678', image: yegamImg },
+  { id: 4, name: '허니버터칩', barcode: '8801019456789', image: honeyImg },
+];
 
 export function ProductScanPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const analysisSessionId = location.state?.analysisSessionId;
-  const [inputValue, setInputValue] = useState('');
   const [cartItems, setCartItems] = useState([]);
-  const [searchResults, setSearchResults] = useState([]);
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [showDropdown, setShowDropdown] = useState(false);
+  const videoRef = useRef(null);
 
   // TODO: 관리자와 대화중 상태 (RTC 연동 후 구현)
   const [isConnectedToAdmin, setIsConnectedToAdmin] = useState(false);
 
-  // 입력값 변경 시 상품 검색 API 호출
+  // 카메라 연결
   useEffect(() => {
-    if (!inputValue.trim()) {
-      setSearchResults([]);
-      setShowDropdown(false);
-      return;
-    }
-
-    const fetchItems = async () => {
+    const startCamera = async () => {
       try {
-        const response = await searchItems(inputValue.trim());
-        setSearchResults(response.data.items || []);
-        setShowDropdown(true);
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false,
+        });
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
       } catch (error) {
-        console.error('상품 검색 실패:', error);
-        setSearchResults([]);
+        console.error('카메라 연결 실패:', error);
       }
     };
 
-    const debounceTimer = setTimeout(fetchItems, 300);
-    return () => clearTimeout(debounceTimer);
-  }, [inputValue]);
+    startCamera();
+
+    return () => {
+      if (videoRef.current?.srcObject) {
+        const tracks = videoRef.current.srcObject.getTracks();
+        tracks.forEach((track) => track.stop());
+      }
+    };
+  }, []);
 
   // 불일치 모달 상태
   const [showMismatchModal, setShowMismatchModal] = useState(false);
   // TODO: AI 분석 데이터 연동하여 실제 누락 상품 정보 받아오기
   const [mismatchedProduct, setMismatchedProduct] = useState({ name: '월드콘', quantity: 1 });
 
-  // 드롭다운에서 상품 선택
-  const handleSelectItem = (item) => {
-    setSelectedItem(item);
-    setInputValue(item.name);
-    setShowDropdown(false);
-  };
-
-  // 장바구니에 상품 추가
-  const handleAddItem = () => {
-    if (!selectedItem) return;
-
+  // 제품 클릭 시 장바구니에 추가
+  const handleProductClick = (product) => {
     // 이미 있는 상품인지 확인
     const existingIndex = cartItems.findIndex(
-      (item) => item.name === selectedItem.name
+      (item) => item.name === product.name
     );
 
     if (existingIndex !== -1) {
@@ -75,22 +79,12 @@ export function ProductScanPage() {
         ...cartItems,
         {
           id: Date.now(),
-          name: selectedItem.name,
-          barcode: selectedItem.barcode,
+          name: product.name,
+          barcode: product.barcode,
           quantity: 1,
-          image: null,
+          image: product.image,
         },
       ]);
-    }
-
-    setInputValue('');
-    setSelectedItem(null);
-  };
-
-  // Enter 키로 추가
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      handleAddItem();
     }
   };
 
@@ -196,48 +190,32 @@ export function ProductScanPage() {
         {/* 왼쪽: 카메라 영역 */}
         <div className={styles.cameraSection}>
           <div className={styles.cameraPlaceholder}>
-            {/* TODO: AI 카메라 실시간 탐지 화면 출력 (52.1.1) */}
-            <span className={styles.placeholderText}>
-              카메라 영역
-              <br />
-              (AI 카메라 연동 예정)
-            </span>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className={styles.cameraVideo}
+            />
           </div>
         </div>
 
-        {/* 오른쪽: 장바구니 영역 */}
+        {/* 오른쪽: 제품 선택 + 장바구니 영역 */}
         <div className={styles.cartWrapper}>
-          {/* 입력 영역 - 장바구니 위 별도 공간 */}
-          <div className={styles.inputArea}>
-            <div className={styles.inputWrapper}>
-              <input
-                type="text"
-                className={styles.input}
-                placeholder="상품명 검색"
-                value={inputValue}
-                onChange={(e) => {
-                  setInputValue(e.target.value);
-                  setSelectedItem(null);
-                }}
-                onKeyDown={handleKeyDown}
-              />
-              {showDropdown && searchResults.length > 0 && (
-                <ul className={styles.dropdown}>
-                  {searchResults.map((item) => (
-                    <li
-                      key={item.barcode}
-                      className={styles.dropdownItem}
-                      onClick={() => handleSelectItem(item)}
-                    >
-                      {item.name}
-                    </li>
-                  ))}
-                </ul>
-              )}
+          {/* 제품 선택 영역 */}
+          <div className={styles.productSection}>
+            <div className={styles.productHeader}>제품 선택</div>
+            <div className={styles.productGrid}>
+              {PRODUCTS.map((product) => (
+                <button
+                  key={product.id}
+                  className={styles.productButton}
+                  onClick={() => handleProductClick(product)}
+                >
+                  {product.name}
+                </button>
+              ))}
             </div>
-            <button className={styles.addButton} onClick={handleAddItem}>
-              추가
-            </button>
           </div>
 
           {/* 장바구니 목록 */}
