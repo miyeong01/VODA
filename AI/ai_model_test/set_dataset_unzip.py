@@ -36,7 +36,7 @@ from ultralytics import YOLO
 # 상품선택 검증
 ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\01.원천데이터\VS_02.구매행동_02.선택.zip"
 XML_DIR_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\01-1.정식개방데이터\Validation\02.라벨링데이터\VL_02.구매행동_02.선택"
-OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video\validation"
+OUTPUT_DIR = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-1.실내(편의점, 매장) 사람 구매행동 데이터\croped_video"
 
 # 절도 훈련
 # ZIP_FILE_PATH = r"G:\내 드라이브\SSAFY_PJT_VODA\dataset\238-2.실내(편의점, 매장) 사람 이상행동 데이터\01-1.정식개방데이터\Training\01.원천데이터\TS_03.이상행동_12.절도.zip"
