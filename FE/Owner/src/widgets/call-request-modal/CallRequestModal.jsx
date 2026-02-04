@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import './CallRequestModal.css'
 
-const AUTO_REJECT_TIMEOUT = 60000 // 1분
+const AUTO_REJECT_TIMEOUT = 20000 // 20초 (Kiosk 타임아웃과 동기화)
 
 function CallRequestModal({ isOpen, onAccept, onReject }) {
   // 1분간 미응답 시 자동 거절 처리
