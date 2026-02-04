@@ -118,6 +118,29 @@ public class CallService {
   }
 
   /**
+   * 통화 취소 (Kiosk->Owner) - 타임아웃 등으로 Kiosk가 취소
+   */
+  public CallResponse cancelCall(Long callId) {
+    Call call = findCall(callId);
+
+    // 1. 상태 변경 (거절과 동일)
+    call.reject();
+
+    CallResponse response = CallResponse.of(call);
+
+    // 2. 점주에게 취소 알림 전송
+    notificationService.sendToOwner(call.getStore().getStoreId(), CallSignal.of(
+        CallType.CALL_REJECTED,
+        call.getCallId(),
+        "고객이 통화 요청을 취소했습니다.",
+        response
+    ));
+
+    log.info("통화 취소 (Kiosk): callId={}", callId);
+    return response;
+  }
+
+  /**
    * 통화 종료 (Any->Peer)
    */
   public CallResponse endCall(Long callId) {
