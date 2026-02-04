@@ -484,7 +484,16 @@ public class EventService {
 
   private String generateAiMessage(EventType category, int aiScore) {
     return switch (category) {
-      case THEFT -> String.format("도난 의심 행위가 감지되었습니다.");
+      case THEFT -> {
+        // aiScore에 따라 메시지 강도 차별화
+        if (aiScore >= 85) {
+          yield "절도 의심 정황이 명확히 포착되었습니다. 즉각적인 대응을 권장합니다.";
+        } else if (aiScore >= 70) {
+          yield "절도 의심 행위가 명확히 감지되었습니다. 빠른 확인이 필요합니다.";
+        } else {
+          yield "절도 의심 행위가 감지되었습니다. 확인 후 조치하시기 바랍니다.";
+        }
+      }
       case MISMATCH -> String.format("미결제 의심 행위가 감지되었습니다.");
       case LONGTERM -> String.format("장시간 체류 고객이 감지되었습니다.");
       default -> null;
