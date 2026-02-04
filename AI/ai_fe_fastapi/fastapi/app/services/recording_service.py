@@ -99,7 +99,7 @@ class FullSessionRecorder:
                 '-preset', 'p1',  # 가장 빠른 NVENC preset (실시간 인코딩 최적화)
                 '-pix_fmt', 'yuv420p',
                 self.video_path
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**8)  # 100MB 버퍼
             
             # 잠시 대기 후 프로세스 상태 확인
             import time
@@ -107,13 +107,26 @@ class FullSessionRecorder:
             
             if self.ffmpeg_process.poll() is None:
                 gpu_success = True
-                print(f"✅ [Full] GPU(NVENC) preset=p1 인코딩 사용")
+                print(f"✅ [녹화] GPU(NVENC) preset=p1 인코딩 사용")
             else:
-                raise Exception("GPU encoding failed to start")
+                # GPU 프로세스가 즉시 종료됨 = 실패
+                stderr_output = self.ffmpeg_process.stderr.read().decode('utf-8', errors='ignore')
+                raise Exception(f"GPU encoding process terminated: {stderr_output[:200]}")
                 
         except Exception as e:
             # GPU 실패 시 CPU fallback
-            print(f"⚠️ [Full] GPU 인코딩 실패, CPU로 fallback: {e}")
+            print(f"⚠️ [녹화] GPU 인코딩 사용 불가: {str(e)[:200]}")
+            print(f"ℹ️ [녹화] CPU 인코딩 사용 (사유: GPU 인코딩 실패)")
+            
+            # 기존 프로세스 정리
+            if hasattr(self, 'ffmpeg_process') and self.ffmpeg_process and self.ffmpeg_process.poll() is None:
+                try:
+                    self.ffmpeg_process.kill()
+                    self.ffmpeg_process.wait(timeout=2)
+                except:
+                    pass
+            
+            # CPU fallback
             self.ffmpeg_process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
@@ -127,8 +140,9 @@ class FullSessionRecorder:
                 '-preset', 'ultrafast',
                 '-pix_fmt', 'yuv420p',
                 self.video_path
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**8)  # 100MB 버퍼
-            print(f"✅ [Full] CPU(libx264) 인코딩 사용")
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**8)  # 100MB 버퍼
+            print(f"✅ [녹화] CPU(libx264) 인코딩 사용")
+
         
         self.is_recording = True
         self.start_time = time.time()
@@ -365,7 +379,13 @@ class RealTimeClipRecorder:
         return filepath
 
     def _save_task(self, filepath, frames, session_id, video_id, event_id):
-        if not frames: return
+        """
+        별도 스레드에서 실행되어 프레임을 FFmpeg로 인코딩하여 저장합니다.
+        GPU 인코딩 실패 시 자동으로 CPU 인코딩으로 fallback합니다.
+        """
+        if not frames: 
+            print(f"⚠️ [Clip] 프레임이 비어있어 저장을 건너뜁니다.")
+            return
         
         h, w = frames[0].shape[:2]
         
@@ -381,13 +401,16 @@ class RealTimeClipRecorder:
             frames = [cv2.resize(f, (w, h)) for f in frames]
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
+        gpu_success = False
+        process = None
+        
         try:
-            # GPU 시도
+            # GPU 인코딩 시도 (NVENC)
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -396,46 +419,73 @@ class RealTimeClipRecorder:
                 '-preset', 'p1',  # 가장 빠른 NVENC preset
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
             
-            # GPU 확인
+            # GPU 프로세스 시작 확인
             import time
             time.sleep(0.05)
+            
             if process.poll() is not None:
-                raise Exception("GPU encoding failed")
+                # 프로세스가 즉시 종료됨 = GPU 인코딩 실패
+                stderr_output = process.stderr.read().decode('utf-8', errors='ignore')
+                raise Exception(f"GPU encoding process terminated: {stderr_output[:200]}")
             
-            # 프레임 쓰기
+            # GPU 인코딩 성공 - 프레임 쓰기
             for f in frames:
                 process.stdin.write(f.tobytes())
             process.stdin.close()
-            process.wait()
+            process.wait(timeout=30)  # 최대 30초 대기
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
+            gpu_success = True
+            print(f"✅ [녹화] GPU(NVENC) 인코딩 성공: {filepath}")
             
-        except Exception:
-            # CPU fallback
-            process = subprocess.Popen([
-                'ffmpeg', '-y',
-                '-f', 'rawvideo',
-                '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
-                '-pix_fmt', 'bgr24',
-                '-r', str(self.fps),
-                '-i', '-',
-                '-an',
-                '-vcodec', 'libx264',
-                '-preset', 'ultrafast',
-                '-pix_fmt', 'yuv420p',
-                filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+        except Exception as e:
+            # GPU 실패 로깅
+            print(f"⚠️ [녹화] GPU 인코딩 사용 불가: {str(e)[:200]}")
+            print(f"ℹ️ [녹화] CPU 인코딩 사용 (사유: GPU 인코딩 실패)")
             
-            # 프레임 쓰기
-            for f in frames:
-                process.stdin.write(f.tobytes())
-            process.stdin.close()
-            process.wait()
+            # 기존 프로세스 정리
+            if process and process.poll() is None:
+                try:
+                    process.kill()
+                    process.wait(timeout=2)
+                except:
+                    pass
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
+            # CPU fallback 시도
+            try:
+                process = subprocess.Popen([
+                    'ffmpeg', '-y',
+                    '-f', 'rawvideo',
+                    '-vcodec', 'rawvideo',
+                    '-s', f'{w}x{h}',
+                    '-pix_fmt', 'bgr24',
+                    '-r', str(self.fps),
+                    '-i', '-',
+                    '-an',
+                    '-vcodec', 'libx264',
+                    '-preset', 'ultrafast',
+                    '-pix_fmt', 'yuv420p',
+                    filepath
+                ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
+                
+                # CPU 인코딩 - 프레임 쓰기
+                for f in frames:
+                    process.stdin.write(f.tobytes())
+                process.stdin.close()
+                process.wait(timeout=30)
+                
+                print(f"✅ [녹화] CPU(libx264) 인코딩 성공: {filepath}")
+                
+            except Exception as cpu_error:
+                print(f"❌ [녹화] CPU 인코딩도 실패: {str(cpu_error)}")
+                # 프로세스 정리
+                if process and process.poll() is None:
+                    try:
+                        process.kill()
+                    except:
+                        pass
+                return  # 인코딩 실패 시 S3 업로드 건너뛰기
         
         # event_id가 없으면 S3 업로드 생략
         if not event_id:
@@ -445,5 +495,5 @@ class RealTimeClipRecorder:
         # 썸네일 생성 + S3 업로드 + 백엔드 절도 이벤트 종료 API 호출 (비동기)
         threading.Thread(
             target=upload_clip_with_thumbnail_and_notify,
-            args=(filepath, session_id, video_id, event_id)  # event_id 추가
+            args=(filepath, session_id, video_id, event_id)
         ).start()
