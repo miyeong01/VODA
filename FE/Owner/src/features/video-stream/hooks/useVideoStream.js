@@ -13,7 +13,7 @@ export const useVideoStream = (sessionId) => {
 
   const connect = async () => {
     // 이미 연결되어 있으면 스킵
-    if (isConnected || session) {
+    if (isConnected) {
       return;
     }
 
@@ -49,13 +49,28 @@ export const useVideoStream = (sessionId) => {
   };
 
   useEffect(() => {
-    if (sessionId && !isConnected && !session) {
-      connect();
+    // sessionId가 없으면 아무것도 안 함
+    if (!sessionId) return;
+
+    // 기존 연결이 있으면 먼저 끊기
+    if (sessionRef.current) {
+      disconnectSession(sessionRef.current);
+      sessionRef.current = null;
+      reset();  // Zustand 상태 초기화
     }
 
-    // cleanup은 컴포넌트가 언마운트될 때만 실행되지 않도록 함
-    // 마지막 사용자가 나갈 때만 연결 해제하려면 별도 로직 필요
-  }, [sessionId]);
+    // 새 sessionId로 연결
+    connect();
+
+    // cleanup: 컴포넌트 언마운트 시 연결 해제
+    return () => {
+      if (sessionRef.current) {
+        disconnectSession(sessionRef.current);
+        sessionRef.current = null;
+      }
+      reset();
+    };
+  }, [sessionId]);  // sessionId가 바뀔 때마다 재연결
 
   return {
     subscribers,
