@@ -196,14 +196,15 @@ def initialize_product_detection_model():
         model_path = settings.PRODUCT_DETECTION_MODEL_PATH
         class_info_yaml = settings.PRODUCT_CLASS_INFO_YAML
         
-        # 상대 경로를 절대 경로로 변환
+        # 상대 경로를 절대 경로로 변환 (경로 정규화 포함)
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         
         if not os.path.isabs(model_path):
-            model_path = os.path.join(base_dir, model_path)
+            # os.path.normpath()로 .. 경로를 올바르게 정규화
+            model_path = os.path.normpath(os.path.join(base_dir, model_path))
         
         if class_info_yaml and not os.path.isabs(class_info_yaml):
-            class_info_yaml = os.path.join(base_dir, class_info_yaml)
+            class_info_yaml = os.path.normpath(os.path.join(base_dir, class_info_yaml))
         
         # 모델 파일 존재 확인
         if not os.path.exists(model_path):
