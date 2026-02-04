@@ -2,6 +2,20 @@ import { useState, useEffect } from 'react'
 import { getMismatchDetail } from '@/features/event'
 import './PaymentDetailModal.css'
 
+// 상품 이미지 import
+import peperoImg from '@/assets/pepero.png'
+import oreoImg from '@/assets/oreo.png'
+import yegamImg from '@/assets/yegam.png'
+import honeyImg from '@/assets/honey.png'
+
+// 상품명 기반 이미지 매핑
+const PRODUCT_IMAGES = {
+  '빼빼로': peperoImg,
+  '오레오': oreoImg,
+  '예감': yegamImg,
+  '허니버터칩': honeyImg,
+}
+
 
 function PaymentDetailModal({ isOpen, onClose, eventId }) {
   const [items, setItems] = useState([])
@@ -73,7 +87,15 @@ function PaymentDetailModal({ isOpen, onClose, eventId }) {
                   <tr key={index}>
                     <td className="item-image-cell">
                       <div className="item-image-placeholder">
-                        {/* TODO: 상품 이미지 URL 연결 */}
+                        {PRODUCT_IMAGES[item.name] ? (
+                          <img
+                            src={PRODUCT_IMAGES[item.name]}
+                            alt={item.name}
+                            className="item-image"
+                          />
+                        ) : (
+                          <div className="item-image-fallback">{item.name[0]}</div>
+                        )}
                       </div>
                     </td>
                     <td className={`item-name ${item.isMismatch ? 'mismatch-text' : ''}`}>
