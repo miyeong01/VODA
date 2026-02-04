@@ -229,7 +229,7 @@ public class EventService {
     // 1. Kiosk에 절도 의심 음성 URL 전송 (고객호출 설정 포함)
     KioskNotification kioskNotification = KioskNotification.ofTheft(
         event.getEventId(),
-        store.getSuspiciousVoiceUrl(),
+        s3UrlUtil.toUrl(store.getSuspiciousVoiceUrl()),  // S3 키 → CloudFront URL 변환
         store.getSuspiciousMsg(),
         store.isEnableCustomerCall(),
         store.getCallStartTime(),
