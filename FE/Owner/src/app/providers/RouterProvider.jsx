@@ -136,8 +136,18 @@ function RouterContent() {
   }, [callRequest]);
 
   // 알림 핸들러 (조건부 리턴 전에 정의해야 함)
+  const [lastEventId, setLastEventId] = useState(null);
+  const [lastEventTime, setLastEventTime] = useState(0);
+
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
+
+    // 중복 알림 방지 (5초 이내 같은 eventId는 무시)
+    const now = Date.now();
+    if (notification.eventId === lastEventId && (now - lastEventTime) < 5000) {
+      console.log('[RouterProvider] ⚠️ 중복 알림 무시:', notification.eventId);
+      return;
+    }
 
     // 알림 목록 및 읽지 않은 개수 갱신
     if (currentStore?.storeId) {
@@ -149,8 +159,10 @@ function RouterContent() {
     if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
       setAlertNotification(notification);
       setIsAlertModalOpen(true);
+      setLastEventId(notification.eventId);
+      setLastEventTime(now);
     }
-  }, [currentStore?.storeId, queryClient]);
+  }, [currentStore?.storeId, queryClient, lastEventId, lastEventTime]);
 
   // 알림 모달 - 확인하기 클릭
   const handleAlertConfirm = useCallback(() => {

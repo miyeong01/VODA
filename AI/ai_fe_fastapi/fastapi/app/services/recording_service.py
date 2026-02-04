@@ -381,7 +381,7 @@ class RealTimeClipRecorder:
         # 해상도가 보정되었다면 모든 프레임을 리사이즈
         if frames[0].shape[:2] != (h, w):
             import cv2
-            frames = [cv2.resize(f, (w, h)) for f in frames]
+            frames = [cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA) for f in frames]
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
         try:
