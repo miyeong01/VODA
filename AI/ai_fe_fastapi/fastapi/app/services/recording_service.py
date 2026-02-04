@@ -315,7 +315,7 @@ class RealTimeClipRecorder:
                             camera_role=state.camera_role,
                             ai_score=ai_score
                         ))
-                        loop.close()
+                        # loop.close() 제거: 루프를 유지하여 경고 방지
                     else:
                         event_id = loop.run_until_complete(notify_theft_event(
                             video_id=state.current_video_id,
@@ -333,7 +333,7 @@ class RealTimeClipRecorder:
                         camera_role=state.camera_role,
                         ai_score=ai_score
                     ))
-                    loop.close()
+                    # loop.close() 제거: 루프를 유지하여 경고 방지
                 
                 if event_id:
                     state.current_theft_event_id = event_id
@@ -382,43 +382,53 @@ class RealTimeClipRecorder:
         
         # FFmpeg subprocess로 H264 인코딩 (GPU 우선, CPU fallback)
         try:
-            # GPU 시도
+            # GPU 시도 (NVIDIA h264_nvenc)
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
                 '-an',
                 '-vcodec', 'h264_nvenc',
-                '-preset', 'p1',  # 가장 빠른 NVENC preset
+                '-preset', 'p1',
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=10**7)
             
-            # GPU 확인
+            # GPU 확인 (stderr 체크 포함)
             import time
-            time.sleep(0.05)
+            time.sleep(0.2)  # 0.05 → 0.2초로 증가 (더 확실한 체크)
+            
+            # 프로세스 종료 여부 확인
             if process.poll() is not None:
-                raise Exception("GPU encoding failed")
+                stderr_output = process.stderr.read().decode('utf-8', errors='ignore')
+                print(f"⚠️ [녹화] GPU 인코딩 사용 불가: {stderr_output[:200]}")
+                raise Exception("GPU 인코딩 실패")
             
-            # 프레임 쓰기
-            for f in frames:
-                process.stdin.write(f.tobytes())
-            process.stdin.close()
-            process.wait()
+            # GPU 사용 가능 - 프레임 쓰기
+            try:
+                for f in frames:
+                    process.stdin.write(f.tobytes())
+                process.stdin.close()
+                process.wait()
+                print(f"🚨 [클립] 긴급 알림 영상 생성 (GPU): {filepath}")
+            except BrokenPipeError:
+                # GPU 인코딩 중 실패 - CPU fallback으로
+                print("⚠️ [녹화] GPU 인코딩 중 실패 - CPU로 전환")
+                raise Exception("GPU 인코딩 쓰기 중 실패")
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (GPU): {filepath}")
+        except Exception as e:
+            # CPU fallback (libx264)
+            print(f"ℹ️ [녹화] CPU 인코딩 사용 (사유: {str(e)[:100]})")
             
-        except Exception:
-            # CPU fallback
             process = subprocess.Popen([
                 'ffmpeg', '-y',
                 '-f', 'rawvideo',
                 '-vcodec', 'rawvideo',
-                '-s', f'{w}x{h}',  # 정규화된 짝수 해상도 사용
+                '-s', f'{w}x{h}',
                 '-pix_fmt', 'bgr24',
                 '-r', str(self.fps),
                 '-i', '-',
@@ -427,7 +437,7 @@ class RealTimeClipRecorder:
                 '-preset', 'ultrafast',
                 '-pix_fmt', 'yuv420p',
                 filepath
-            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # 10MB 버퍼 (클립용)
+            ], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)
             
             # 프레임 쓰기
             for f in frames:
@@ -435,7 +445,8 @@ class RealTimeClipRecorder:
             process.stdin.close()
             process.wait()
             
-            print(f"🚨 [Clip] 긴급 알림 영상 생성 (CPU): {filepath}")
+            print(f"🚨 [클립] 긴급 알림 영상 생성 (CPU): {filepath}")
+        
         
         # event_id가 없으면 S3 업로드 생략
         if not event_id:

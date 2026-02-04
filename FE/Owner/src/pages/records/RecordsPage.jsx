@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import DatePicker from 'react-datepicker'
+import { ko } from 'date-fns/locale'
 import 'react-datepicker/dist/react-datepicker.css'
 import Header from '@/widgets/header/ui/Header'
 import Sidebar from '@/widgets/sidebar/ui/Sidebar'
@@ -140,10 +141,12 @@ function RecordsPage() {
 
           <div className="records-date-range">
             <DatePicker
+              locale={ko}
               selectsRange
               startDate={datePickerStart}
               endDate={datePickerEnd}
               onChange={handleDateChange}
+              maxDate={new Date()}
               dateFormat="yyyy. M. d"
               placeholderText="날짜 선택"
               className="records-date-picker-input"
@@ -151,6 +154,7 @@ function RecordsPage() {
               popperClassName="records-date-picker-popper"
               showPopperArrow={false}
             />
+            <i className="fa-regular fa-calendar"></i>
           </div>
         </div>
 

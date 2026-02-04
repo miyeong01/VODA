@@ -4,7 +4,8 @@ import styles from './AlertOverlay.module.css';
 export function AlertOverlay() {
   const { isAlertVisible, alertType, alertMessage, hideAlert } = useAlertStore();
 
-  if (!isAlertVisible) return null;
+  // THEFT는 메인페이지에서 오류신고 버튼으로 처리하므로 오버레이 표시 안함
+  if (!isAlertVisible || alertType === 'THEFT') return null;
 
   const defaultMessages = {
     THEFT: '도난이 의심됩니다. 확인해주세요.',

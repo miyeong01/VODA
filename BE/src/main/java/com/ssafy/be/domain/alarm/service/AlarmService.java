@@ -39,7 +39,8 @@ public class AlarmService {
    */
   @Transactional
   public Alarm createAlarm(Store store, Event event, String message) {
-    Alarm alarm = Alarm.of(message, store, event, event.getCreatedAt());
+    // ✅ 현재 시각(KST)을 사용하여 알림 생성
+    Alarm alarm = Alarm.of(message, store, event, LocalDateTime.now());
     alarmRepository.save(alarm);
 
     // Owner에게 WebSocket 알림 전송

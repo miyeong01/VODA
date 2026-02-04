@@ -95,13 +95,26 @@ public class VoiceService {
       case "long_term", "longterm" -> oldKey = store.getLongTermStayVoiceUrl();
     }
 
-    // 키가 존재하면 S3에서 삭제 요청
-    if (oldKey != null && !oldKey.isBlank()) {
+    // 키가 존재하고, 기본 파일이 아닌 경우에만 S3에서 삭제
+    if (oldKey != null && !oldKey.isBlank() && !isDefaultVoiceFile(oldKey)) {
       try {
         s3Service.deleteFile(oldKey);
+        log.info("기존 음성 파일 삭제: {}", oldKey);
       } catch (Exception e) {
         log.warn("기존 파일 삭제 실패 (무시하고 진행): {}", oldKey);
       }
+    } else if (isDefaultVoiceFile(oldKey)) {
+      log.info("기본 음성 파일은 삭제하지 않음: {}", oldKey);
     }
+  }
+
+  /**
+   * 기본 음성 파일인지 확인 (모든 점포가 공유)
+   */
+  private boolean isDefaultVoiceFile(String objectKey) {
+    if (objectKey == null) return false;
+    return objectKey.equals("voice/greeting_voice.mp3")
+        || objectKey.equals("voice/suspicious_voice.mp3")
+        || objectKey.equals("voice/longterm_voice.mp3");
   }
 }
