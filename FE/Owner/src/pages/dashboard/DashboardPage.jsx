@@ -41,7 +41,6 @@ function DashboardPage() {
   // 등록된 카메라와 스트림 매칭 함수
   const findMatchingStream = useCallback((camera) => {
     // Publisher는 role 기반 이름(KIOSK, MAIN_HALL)을 전송하므로 role로 매칭
-    console.log('[매칭] camera.role:', camera.role, '/ subscribers:', subscribers.map(s => s.name));
     return subscribers.find((sub) => sub.name === camera.role);
   }, [subscribers]);
 

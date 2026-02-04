@@ -223,8 +223,8 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             current_time = time.time()
             time_since_last_alert = current_time - state.last_alert_time
             
-            if not state.is_theft and time_since_last_alert > 30:  # 30초 쿨다운
-                # 상태가 Normal -> Theft로 바뀌는 순간 + 쿨다운 통과
+            if time_since_last_alert > 30:  # 30초 쿨다운 (is_theft 상태 무관)
+                # 쿨다운 통과 시 알림 (지속적인 절도 행위 시에도 30초마다 재알림)
                 state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
                 state.last_alert_time = current_time  # 쿨다운 타이머 갱신
                 
