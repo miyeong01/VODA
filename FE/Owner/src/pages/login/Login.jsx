@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import './Login.css'; // CSS 파일 임포트
 import loginScene1 from '../../assets/login-scene-1.jpg'; // 이미지 1
 import loginScene2 from '../../assets/login-scene-2.jpg'; // 이미지 2
+import vodaLogo from '../../assets/voda-logo.png'; // 로고 이미지
 import { useNavigate } from 'react-router-dom'; // 페이지 이동을 위해 추가
 import { useAuthStore, useLogin } from '../../features/auth';
 
@@ -121,8 +122,7 @@ const Login = () => {
         {/* 우측 폼 섹션 */}
         <div className="form-section">
           <header className="logo-area">
-            <div className="logo-icon">☀️</div>
-            <span className="logo-text">VODA</span>
+            <img src={vodaLogo} alt="VODA" className="logo-image" />
           </header>
 
           <div className="form-header">

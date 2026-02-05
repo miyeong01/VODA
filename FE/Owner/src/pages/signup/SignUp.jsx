@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, CheckCircle } from 'lucide-react';
 import './SignUp.css';
 import blue from '../../assets/blue.jpg';
+import vodaLogo from '../../assets/voda-logo.png';
 import { useSignup, useAuthStore, checkEmail } from '../../features/auth';
 
 const Signup = () => {
@@ -190,8 +191,7 @@ const Signup = () => {
 
         <div className="form-section">
           <header className="logo-area">
-            <div className="logo-icon">☀️</div>
-            <span className="logo-text">VODA</span>
+            <img src={vodaLogo} alt="VODA" className="logo-image" />
           </header>
 
           <div className="form-header">

@@ -65,6 +65,11 @@
   left: 30px;
 }
 
+.login-page .logo-image {
+  height: 40px;
+  width: auto;
+}
+
 .login-page .logo-icon {
   width: 28px;
   height: 28px;

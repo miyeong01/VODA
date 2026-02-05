@@ -54,6 +54,11 @@
   left: 30px;
 }
 
+.signup-page .logo-image {
+  height: 40px;
+  width: auto;
+}
+
 .signup-page .logo-icon {
   width: 28px;
   height: 28px;
