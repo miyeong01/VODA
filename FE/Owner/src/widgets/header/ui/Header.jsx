@@ -1,15 +1,14 @@
 import { Link } from 'react-router-dom'
 import NotificationBell from './NotificationBell'
 import StoreSelector from './StoreSelector'
+import vodaLogo from '../../../assets/voda-logo.png'
 import './Header.css'
 
 function Header() {
   return (
     <header className="header">
       <Link to="/dashboard" className="header-logo">
-        {/* TODO: 로고 이미지 넣어야 함  */}
-        <span className="logo-icon"></span>
-        <span className="logo-text">VODA</span>
+        <img src={vodaLogo} alt="VODA" className="logo-image" />
       </Link>
 
       <div className="header-right">
