@@ -114,24 +114,53 @@ function CameraPanel({ cameraId, sessionId }) {
 
 function DevPublisherPage() {
   const navigate = useNavigate();
-  const [sessionId, setSessionId] = useState('store_105');
+  const [sessionId, setSessionId] = useState('');  // 빈 값으로 시작
   const { loadCameraNames } = usePublishStore();
 
   // Kiosk 전역 설정
   const { storeId, setStore } = useKioskStore();
-  const [inputStoreId, setInputStoreId] = useState(storeId?.toString() || '1');
+  const [inputStoreId, setInputStoreId] = useState(storeId?.toString() || import.meta.env.VITE_STORE_ID || '1');
+  const [isLoading, setIsLoading] = useState(false);
 
+  // 초기 로드 시 Backend API에서 sessionId 조회
   useEffect(() => {
+    const fetchSessionId = async () => {
+      const targetStoreId = parseInt(inputStoreId, 10);
+      if (isNaN(targetStoreId)) return;
+
+      setIsLoading(true);
+      try {
+        console.log(`[DevPublisher] 세션 ID 조회 중... storeId: ${targetStoreId}`);
+        const response = await fetch(`http://localhost:8080/sessions?storeId=${targetStoreId}`);
+        const result = await response.json();
+
+        const fetchedSessionId = result.data?.sessionId || result.sessionId;
+        console.log('[DevPublisher] 세션 ID 조회 완료:', fetchedSessionId);
+
+        setSessionId(fetchedSessionId);
+
+        // Kiosk Store에 자동 저장
+        setStore({
+          storeId: targetStoreId,
+          sessionId: fetchedSessionId,
+          name: `Store ${targetStoreId}`,
+        });
+        console.log('[DevPublisher] Kiosk Store 초기화 완료');
+      } catch (error) {
+        console.error('[DevPublisher] 세션 ID 조회 실패:', error);
+        alert('세션 ID 조회에 실패했습니다. Backend 서버를 확인하세요.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     loadCameraNames();
-  }, []);
+    fetchSessionId();
+  }, [inputStoreId]);
 
   const handleStoreIdChange = (e) => {
     const value = e.target.value;
     setInputStoreId(value);
-    const numValue = parseInt(value, 10);
-    if (!isNaN(numValue)) {
-      setStore({ storeId: numValue, sessionId: sessionId, name: `Store ${numValue}` });
-    }
   };
 
   return (

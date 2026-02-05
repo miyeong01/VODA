@@ -2,9 +2,12 @@
 # [Class] 세션별 상태 관리 (SessionAIState)
 # ====================================================
 import os
+import logging
 from typing import Optional
 from collections import deque
 from app.services.recording_service import FullSessionRecorder, RealTimeClipRecorder
+
+logger = logging.getLogger(__name__)
 
 # 1. 개별 세션 상태 클래스 (기존과 동일)
 class SessionAIState:
@@ -89,8 +92,6 @@ class SessionManager:
         self._active_sessions[session_key] = state
         self._session_id_map[session_id] = client_id  # sessionId 매핑 저장
         
-        import logging
-        logger = logging.getLogger(__name__)
         logger.info(f"[SessionManager] 새 세션 생성: camera={camera_role}, sessionId={session_id[:8]}...")
         return state
 
@@ -158,9 +159,9 @@ class SessionManager:
         state = self.get_session_by_id(session_id)
         if state:
             state.is_payment_in_progress = in_progress
-            print(f"💳 [SessionManager] 결제 상태 변경: sessionId={session_id}, is_payment_in_progress={in_progress}")
+            logger.info(f"💳 [SessionManager] 결제 상태 변경: sessionId={session_id}, is_payment_in_progress={in_progress}")
         else:
-            print(f"⚠️ [SessionManager] 세션을 찾을 수 없음: sessionId={session_id}")
+            logger.warning(f"⚠️ [SessionManager] 세션을 찾을 수 없음: sessionId={session_id}")
     
     def get_payment_status(self, session_id: str) -> bool:
         """결제 진행 상태 조회"""

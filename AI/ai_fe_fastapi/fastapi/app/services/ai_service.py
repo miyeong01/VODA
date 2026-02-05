@@ -1,8 +1,11 @@
 import torch
 import numpy as np
 import cv2
+import logging
 import mmcv
 import os, sys
+
+logger = logging.getLogger(__name__)
 
 
 # PyTorch 2.6+의 보안 검사(weights_only)를 우회하여 체크포인트를 로드
@@ -30,7 +33,7 @@ if _reconstruct: safe_list.append(_reconstruct)
 if hasattr(torch.serialization, 'add_safe_globals'):
     torch.serialization.add_safe_globals(safe_list)
 else:
-    print(f"⚠️ Warning: torch.serialization.add_safe_globals not found (Current Torch: {torch.__version__})")
+    logger.warning(f"⚠️ Warning: torch.serialization.add_safe_globals not found (Current Torch: {torch.__version__})")
 
 # -----------------------------------------------------------------------------
 # 1. 경로 설정
@@ -51,7 +54,7 @@ try:
     
     if MMACTION_ROOT not in sys.path:
         sys.path.append(MMACTION_ROOT)
-        print(f"✅ MMAction2 경로 추가됨: {MMACTION_ROOT}")
+        logger.info(f"✅ MMAction2 경로 추가됨: {MMACTION_ROOT}")
 
     from mmaction.apis import init_recognizer, inference_recognizer
     from mmaction.structures import ActionDataSample
@@ -65,9 +68,9 @@ try:
     from mmengine.dataset import Compose as MMCompose # 혹시 몰라 추가
     
 except ImportError as e:
-    print(f"❌ 설정 실패: {e}")
+    logger.error(f"❌ 설정 실패: {e}")
     # 경로 디버깅용
-    print(f"참조하려던 경로: {MMACTION_ROOT}")
+    logger.error(f"참조하려던 경로: {MMACTION_ROOT}")
     sys.exit(1)
 
 # YOLO 관련 임포트 (Ultralytics 가정)
@@ -83,7 +86,7 @@ class TheftDetectionService:
         if device is None:
             device = 'cuda:0' if torch.cuda.is_available() else 'cpu'
         
-        print(f"🔧 [AI Service] 초기화... (Device: {device})")
+        logger.info(f"🔧 [AI Service] 초기화... (Device: {device})")
         
         # 1. YOLO 로드
         self.yolo_model = YOLO(yolo_path)
@@ -96,7 +99,7 @@ class TheftDetectionService:
         except Exception as e:
             raise RuntimeError(f"❌ TSM 모델 로드 실패: {e}\n💡Config 파일 경로가 정확한지 확인하세요.")
 
-        print(f"✅ [AI Service] 준비 완료 (Device: {self.device})")  # 서버 배포 시 삭제?
+        logger.info(f"✅ [AI Service] 준비 완료 (Device: {self.device})")
 
     def detect_person(self, frame):
         """YOLO 사람 감지"""
@@ -130,7 +133,7 @@ class TheftDetectionService:
             imgs_tensor = torch.from_numpy(imgs_np).float().unsqueeze(0).to(self.device)
 
         except Exception as e:
-            print(f"❌ 전처리 에러: {e}")
+            logger.error(f"❌ 전처리 에러: {e}")
             return {'status': 'error', 'label': 'Error'}
         
         # --- 메타데이터 및 추론 ---
@@ -156,5 +159,5 @@ class TheftDetectionService:
             }
 
         except Exception as e:
-            print(f"❌ 추론 에러: {e}")
+            logger.error(f"❌ 추론 에러: {e}")
             return {'status': 'error', 'label': 'Error'}

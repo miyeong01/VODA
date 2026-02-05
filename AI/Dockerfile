@@ -28,6 +28,17 @@ FROM pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Asia/Seoul
 ENV PROJECT_ROOT=/app
+
+# ⭐ AWS S3 환경 변수 (RunPod에서 주입)
+ENV AWS_ACCESS_KEY_ID=""
+ENV AWS_SECRET_ACCESS_KEY=""
+ENV AWS_REGION="ap-northeast-2"
+ENV AWS_S3_BUCKET=""
+
+# ⭐ Product Detection 모델 경로 (절대 경로로 설정)
+ENV PRODUCT_DETECTION_MODEL_PATH="/app/ai_model_test/models/checkpoints/item_detect_model.pt"
+ENV PRODUCT_CLASS_INFO_YAML="/app/ai_model_test/models/checkpoints/class_info.yaml"
+ENV PRODUCT_DETECTION_CONFIDENCE=0.5
 ENV AI_VIEWER_URL="http://localhost:8000/static"
 
 # 1. Timezone 및 시스템 패키지 설치

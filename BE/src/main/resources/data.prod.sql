@@ -80,64 +80,46 @@ INSERT INTO cameras (camera_id, store_id, custom_name, role, is_deleted, created
 
 
 -- ==========================================
--- 4. Products (상품 10개)
+-- 4. Products (기본 상품)
 -- ==========================================
 INSERT INTO products (barcode, name, is_deleted, created_at, updated_at) VALUES
 ('8801234001001', '빼빼로', false, NOW(), NOW()),
 ('8801234002002', '허니버터칩', false, NOW(), NOW()),
 ('8801234003003', '오레오', false, NOW(), NOW()),
-('8801234004004', '예감', false, NOW(), NOW()),
-('8801234005005', '포카칩', false, NOW(), NOW()),
-('8801234006006', '새우깡', false, NOW(), NOW()),
-('8801234007007', '홈런볼', false, NOW(), NOW()),
-('8801234008008', '꼬깔콘', false, NOW(), NOW()),
-('8801234009009', '맛동산', false, NOW(), NOW()),
-('8801234010010', '오징어땅콩', false, NOW(), NOW());
+('8801234004004', '예감', false, NOW(), NOW());
 
 -- ==========================================
 -- 5. Store Products (점포별 재고)
 -- ==========================================
 INSERT INTO store_products (barcode, store_id, count, is_deleted, created_at, updated_at) VALUES
-('8801234001001', 1, 50, false, NOW(), NOW()), -- 빼빼로
-('8801234002002', 1, 40, false, NOW(), NOW()), -- 허니버터칩
-('8801234003003', 1, 35, false, NOW(), NOW()), -- 오레오
-('8801234004004', 1, 100, false, NOW(), NOW()), -- 예감
-('8801234005005', 1, 20, false, NOW(), NOW()), -- 포카칩
-('8801234006006', 1, 30, false, NOW(), NOW()), -- 새우깡
-('8801234007007', 1, 40, false, NOW(), NOW()), -- 홈런볼
-('8801234008008', 1, 50, false, NOW(), NOW()), -- 꼬깔콘
-('8801234009009', 1, 10, false, NOW(), NOW()), -- 맛동산
-('8801234010010', 1, 15, false, NOW(), NOW()); -- 오징어땅콩
+-- [1호점: 부산점]
+('8801234001001', 1, 1000, false, NOW(), NOW()),  -- 빼빼로
+('8801234002002', 1, 1000, false, NOW(), NOW()),  -- 허니버터칩
+('8801234003003', 1, 1000, false, NOW(), NOW()),  -- 오레오
+('8801234004004', 1, 1000, false, NOW(), NOW()), -- 예감
+
+-- [2호점: 서울 역삼점] - 재고 넉넉하게 확보
+('8801234001001', 2, 1000, false, NOW(), NOW()),  -- 빼빼로
+('8801234002002', 2, 1000, false, NOW(), NOW()),  -- 허니버터칩
+('8801234003003', 2, 1000, false, NOW(), NOW()),  -- 오레오
+('8801234004004', 2, 1000, false, NOW(), NOW()), -- 예감
+
+-- [3호점: 광주점] - 재고 넉넉하게 확보
+('8801234001001', 3, 1000, false, NOW(), NOW()),  -- 빼빼로
+('8801234002002', 3, 1000, false, NOW(), NOW()),  -- 허니버터칩
+('8801234003003', 3, 1000, false, NOW(), NOW()),  -- 오레오
+('8801234004004', 3, 1000, false, NOW(), NOW()); -- 예감
 
 -- ==========================================
--- 6. Videos (샘플 10개)
+-- 6. Kiosks
 -- ==========================================
-INSERT INTO videos (video_id, video_url, duration, start_date_time, camera_id, is_deleted, created_at, updated_at) VALUES
-(1, 'https://voda-s3.ssafy.io/videos/busan_001.mp4', 600, NOW() - interval '1 hour', 1, false, NOW(), NOW()),
-(2, 'https://voda-s3.ssafy.io/videos/busan_002.mp4', 600, NOW() - interval '2 hour', 2, false, NOW(), NOW()),
-(3, 'https://voda-s3.ssafy.io/videos/busan_003.mp4', 600, NOW() - interval '3 hour', 1, false, NOW(), NOW()),
-(4, 'https://voda-s3.ssafy.io/videos/busan_004.mp4', 600, NOW() - interval '4 hour', 2, false, NOW(), NOW()),
-(5, 'https://voda-s3.ssafy.io/videos/busan_005.mp4', 600, NOW() - interval '5 hour', 1, false, NOW(), NOW()),
-(6, 'https://voda-s3.ssafy.io/videos/busan_006.mp4', 600, NOW() - interval '6 hour', 2, false, NOW(), NOW()),
-(7, 'https://voda-s3.ssafy.io/videos/busan_007.mp4', 600, NOW() - interval '7 hour', 1, false, NOW(), NOW()),
-(8, 'https://voda-s3.ssafy.io/videos/busan_008.mp4', 600, NOW() - interval '8 hour', 2, false, NOW(), NOW()),
-(9, 'https://voda-s3.ssafy.io/videos/busan_009.mp4', 600, NOW() - interval '9 hour', 1, false, NOW(), NOW()),
-(10, 'https://voda-s3.ssafy.io/videos/busan_010.mp4', 600, NOW() - interval '10 hour', 2, false, NOW(), NOW());
-
--- ⚠️ 시퀀스 리셋 (video_id를 명시적으로 지정했으므로 시퀀스를 11로 설정)
-SELECT setval('videos_video_id_seq', 11, false);
+-- [REMOVED] kiosk 테이블은 사용하지 않습니다 (localStorage storeId 사용)
 
 -- ==========================================
--- 7. Events (샘플 10개)
+-- 7. 시퀀스 초기화 (Auto Increment 충돌 방지)
 -- ==========================================
-INSERT INTO events (store_id, video_id, category, ai_score, ai_message, start_date_time, end_date_time, clip_url, thumbnail_url, is_deleted, created_at, updated_at) VALUES
-(1, 1, 'THEFT', 85, '상품 은닉 의심 행동 감지', NOW() - interval '55 minute', NOW() - interval '54 minute', 'https://voda-s3.ssafy.io/clips/1_1_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_1_1.jpg', false, NOW(), NOW()),
-(1, 1, 'MISMATCH', 0, '결제 수량 불일치 감지', NOW() - interval '53 minute', NOW() - interval '52 minute', 'https://voda-s3.ssafy.io/clips/1_1_2.mp4', 'https://voda-s3.ssafy.io/thumbs/1_1_2.jpg', false, NOW(), NOW()),
-(1, 2, 'THEFT', 92, '주머니 은닉 시도 감지', NOW() - interval '115 minute', NOW() - interval '114 minute', 'https://voda-s3.ssafy.io/clips/1_2_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_2_1.jpg', false, NOW(), NOW()),
-(1, 3, 'LONGTERM', 60, '매장 내 장시간 체류 감지', NOW() - interval '170 minute', NOW() - interval '165 minute', 'https://voda-s3.ssafy.io/clips/1_3_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_3_1.jpg', false, NOW(), NOW()),
-(1, 4, 'THEFT', 88, '가방 은닉 시도 감지', NOW() - interval '230 minute', NOW() - interval '229 minute', 'https://voda-s3.ssafy.io/clips/1_4_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_4_1.jpg', false, NOW(), NOW()),
-(1, 5, 'THEFT', 95, '상품 미결제 취식 감지', NOW() - interval '290 minute', NOW() - interval '289 minute', 'https://voda-s3.ssafy.io/clips/1_5_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_5_1.jpg', false, NOW(), NOW()),
-(1, 6, 'MISMATCH', 0, '결제 수량 불일치 감지', NOW() - interval '350 minute', NOW() - interval '349 minute', 'https://voda-s3.ssafy.io/clips/1_6_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_6_1.jpg', false, NOW(), NOW()),
-(1, 7, 'THEFT', 81, '계산대 미태그 통과', NOW() - interval '410 minute', NOW() - interval '409 minute', 'https://voda-s3.ssafy.io/clips/1_7_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_7_1.jpg', false, NOW(), NOW()),
-(1, 8, 'THEFT', 89, '상품 은닉 의심 행동 감지', NOW() - interval '470 minute', NOW() - interval '469 minute', 'https://voda-s3.ssafy.io/clips/1_8_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_8_1.jpg', false, NOW(), NOW()),
-(1, 9, 'THEFT', 90, '주머니 은닉 시도 감지', NOW() - interval '530 minute', NOW() - interval '529 minute', 'https://voda-s3.ssafy.io/clips/1_9_1.mp4', 'https://voda-s3.ssafy.io/thumbs/1_9_1.jpg', false, NOW(), NOW());
+-- 모든 테이블의 시퀀스를 현재 MAX 값으로 설정하여
+-- 새로운 데이터 삽입 시 ID 충돌을 방지합니다.
+SELECT setval('users_user_id_seq', (SELECT COALESCE(MAX(user_id), 0) FROM users));
+SELECT setval('stores_store_id_seq', (SELECT COALESCE(MAX(store_id), 0) FROM stores));
+SELECT setval('cameras_camera_id_seq', (SELECT COALESCE(MAX(camera_id), 0) FROM cameras));

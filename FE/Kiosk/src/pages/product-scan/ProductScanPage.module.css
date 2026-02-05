@@ -77,7 +77,8 @@
 .cameraVideo {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  /* 비율 유지하며 전체 표시 (레터박스) */
 }
 
 .placeholderText {
