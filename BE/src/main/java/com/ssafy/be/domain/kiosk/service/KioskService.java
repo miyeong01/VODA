@@ -76,6 +76,11 @@ public class KioskService {
     String sessionId = UUID.randomUUID().toString();
     log.info("분석 세션 ID 생성: sessionId={}, storeId={}", sessionId, storeId);
 
+    // [New] 세션 선행 생성 및 저장 (Race Condition 방지)
+    AnalysisSession session = AnalysisSession.create(sessionId, store);
+    analysisSessionRepository.save(session);
+    log.info("분석 세션 선행 생성 완료: sessionId={}", sessionId);
+
     // AI 분석 시작 요청 (AnalysisSession은 AI 콜백에서 EventService가 생성)
     AiProductAnalysisResponse aiResponse = aiAnalysisService.analyzeProducts(sessionId, store.getSessionId());
 
