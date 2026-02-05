@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import './Login.css'; // CSS 파일 임포트
-import blue from '../../assets/blue.jpg'; // 이미지 임포트
+import loginScene1 from '../../assets/login-scene-1.jpg'; // 이미지 1
+import loginScene2 from '../../assets/login-scene-2.jpg'; // 이미지 2
+import vodaLogo from '../../assets/voda-logo.png'; // 로고 이미지
 import { useNavigate } from 'react-router-dom'; // 페이지 이동을 위해 추가
-import { useLogin, useAuthStore } from '../../features/auth';
+import { useAuthStore, useLogin } from '../../features/auth';
 
 const Login = () => {
   // 입력값과 에러 메시지를 관리할 State
@@ -16,6 +18,19 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [keepLogin, setKeepLogin] = useState(false);
   const navigate = useNavigate(); // 페이지 이동 훅
+
+  // 이미지 슬라이더 상태
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const images = [loginScene1, loginScene2];
+
+  // 3초마다 이미지 자동 전환
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % images.length);
+    }, 3000); // 3초
+
+    return () => clearInterval(interval);
+  }, []);
 
   // 로그인 API 훅
   const { mutate: loginMutate, isPending } = useLogin();
@@ -34,76 +49,80 @@ const Login = () => {
     setPasswordError("");
     setApiError("");
 
-    let isValid = true;
-
+    // 첫 번째 에러만 표시
     if (!email) {
       setEmailError("이메일을 입력해주세요.");
-      isValid = false;
-    } else if (!validateEmail(email)) {
+      return;
+    }
+
+    if (!validateEmail(email)) {
       setEmailError("올바른 이메일 형식이 아닙니다.");
-      isValid = false;
+      return;
     }
 
     if (!password) {
       setPasswordError("비밀번호를 입력해주세요.");
-      isValid = false;
-    } else if (password.length < 8) {
-      setPasswordError("비밀번호는 최소 8자 이상이어야 합니다.");
-      isValid = false;
+      return;
     }
 
-    if (isValid) {
-      // 로그인 API 호출
-      loginMutate(
-        { email, password },
-        {
-          onSuccess: (response) => {
-            // 로그인 성공 시 토큰과 사용자 정보 저장
-            setAuth(response.data);
-            // 로그인 유지 설정 저장
-            localStorage.setItem('keepLogin', keepLogin.toString());
-            navigate("/dashboard");
-          },
-          onError: (error) => {
-            // API 에러 처리
-            if (error.code === 401) {
-              setApiError("아이디 또는 비밀번호를 확인해주세요.");
-            } else if (error.code === 404) {
-              setApiError("회원이 존재하지 않습니다. 회원가입을 해주세요.");
-            } else if (error.code === 429) {
-              setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
-            } else if (error.code === 500) {
-              setApiError("서버 오류입니다.");
-            } else if (error.code === 503) {
-              setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
-            } else {
-              setApiError(error.message || "로그인에 실패했습니다.");
-            }
-          },
-        }
-      );
+    if (password.length < 8) {
+      setPasswordError("비밀번호는 최소 8자 이상이어야 합니다.");
+      return;
     }
+
+    // 모든 검증 통과 시 로그인 API 호출
+    loginMutate(
+      { email, password },
+      {
+        onSuccess: (response) => {
+          // 로그인 성공 시 토큰과 사용자 정보 저장
+          setAuth(response.data);
+          // 로그인 유지 설정 저장
+          localStorage.setItem('keepLogin', keepLogin.toString());
+          navigate("/dashboard");
+        },
+        onError: (error) => {
+          // API 에러 처리
+          if (error.code === 401) {
+            setApiError("아이디 또는 비밀번호를 확인해주세요.");
+          } else if (error.code === 404) {
+            setApiError("회원이 존재하지 않습니다. 회원가입을 해주세요.");
+          } else if (error.code === 429) {
+            setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+          } else if (error.code === 500) {
+            setApiError("서버 오류입니다.");
+          } else if (error.code === 503) {
+            setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
+          } else {
+            setApiError(error.message || "로그인에 실패했습니다.");
+          }
+        },
+      }
+    );
   }
 
   return (
     <div className="login-page page-wrapper">
       <div className="main-container">
 
-        {/* 좌측 이미지 섹션 */}
+        {/* 좌측 이미지 섹션 - 자동 전환 슬라이더 */}
         <div className="image-section">
           <div className="inner-image-box">
-            <img
-              src={blue}
-              alt="Background"
-            />
+            {images.map((image, index) => (
+              <img
+                key={index}
+                src={image}
+                alt={`Background ${index + 1}`}
+                className={`slider-image ${index === currentImageIndex ? 'active' : ''}`}
+              />
+            ))}
           </div>
         </div>
 
         {/* 우측 폼 섹션 */}
         <div className="form-section">
           <header className="logo-area">
-            <div className="logo-icon">☀️</div>
-            <span className="logo-text">VODA</span>
+            <img src={vodaLogo} alt="VODA" className="logo-image" />
           </header>
 
           <div className="form-header">
