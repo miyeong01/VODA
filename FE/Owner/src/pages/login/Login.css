@@ -25,12 +25,23 @@
 .login-page .inner-image-box {
   width: 100%;
   height: 100%;
+  position: relative;
+  overflow: hidden;
 }
 
-.login-page .inner-image-box img {
+.login-page .slider-image {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity 1s ease-in-out;
+}
+
+.login-page .slider-image.active {
+  opacity: 1;
 }
 
 /* 우측 폼 섹션 */
@@ -176,7 +187,7 @@
 .login-page .checkbox-group {
   display: flex;
   align-items: center;
-  gap: 8px; 
+  gap: 8px;
   margin-top: 5px;
   margin-bottom: 5px;
 }
@@ -185,8 +196,8 @@
   width: 18px;
   height: 18px;
   cursor: pointer;
-  accent-color: #5E71EA; 
-  
+  accent-color: #5E71EA;
+
   border: 1.5px solid #eee;
   border-radius: 4px;
 }
@@ -196,7 +207,7 @@
   font-weight: bold;
   color: #666;
   cursor: pointer;
-  user-select: none; 
+  user-select: none;
 }
 
 .login-page .submit-btn {

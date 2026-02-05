@@ -299,8 +299,9 @@ public class EventService {
 
     eventRepository.save(event);
 
-    List<DetectionItemDto> items = parseAiDetectedItemsInService(session.getAiDetectedItems());
-    saveDetectionItems(event, items);
+    List<DetectionItemDto> aiItems = parseAiDetectedItemsInService(session.getAiDetectedItems());
+    List<DetectionItemDto> customerItems = parseAiDetectedItemsInService(session.getCustomerItems());
+    saveDetectionItemsWithCustomer(event, aiItems, customerItems);
     
     // 간결한 aiMessage 생성 (Owner 알림/타임라인용)
     String aiMessage = generateMismatchSummaryMessage(event.getAiDetectionItems());
@@ -478,6 +479,36 @@ public class EventService {
 
       if (product == null) {
         log.warn("상품을 찾을 수 없음: name={}", itemDto.getName());
+      }
+    }
+  }
+
+  public void saveDetectionItemsWithCustomer(Event event, List<DetectionItemDto> aiItems, List<DetectionItemDto> customerItems) {
+    // AI 감지 항목과 고객 입력을 매칭하여 저장
+    Map<String, Integer> customerMap = customerItems.stream()
+        .collect(Collectors.toMap(DetectionItemDto::getName, DetectionItemDto::getCount));
+
+    for (DetectionItemDto aiItem : aiItems) {
+      Product product = productRepository.findByName(aiItem.getName())
+          .orElse(null);
+
+      String productName = aiItem.getName();
+      int aiCount = aiItem.getCount();
+      int customerCount = customerMap.getOrDefault(productName, 0); // 고객 입력 수량
+
+      AiDetectionItem detectionItem = AiDetectionItem.builder()
+          .productName(productName)
+          .count(customerCount)  // 고객이 입력한 수량
+          .aiCount(aiCount)      // AI가 감지한 수량
+          .product(product)
+          .event(event)
+          .build();
+
+      aiDetectionRepository.save(detectionItem);
+      event.addAiDetectionItem(detectionItem);
+
+      if (product == null) {
+        log.warn("상품을 찾을 수 없음: name={}", productName);
       }
     }
   }
