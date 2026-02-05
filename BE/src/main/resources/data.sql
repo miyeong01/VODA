@@ -30,6 +30,7 @@ INSERT INTO stores (
     suspicious_msg, suspicious_voice_url,
     long_term_stay_msg, long_term_stay_voice_url,
     enable_realtime_alarm, enable_customer_call,
+    call_start_time, call_end_time,
     session_id, is_deleted, created_at, updated_at
 ) VALUES
 
@@ -38,21 +39,21 @@ INSERT INTO stores (
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, true, 'c0403777-dc3f-47ff-9d59-63d1fef0616b', false, NOW(), NOW()),
+ true, true, '09:00', '22:00', 'c0403777-dc3f-47ff-9d59-63d1fef0616b', false, NOW(), NOW()),
 
 -- 2호점: 서울 역삼
 (2, 1, '냠냠 무인과자점 역삼점', '서울특별시 강남구 테헤란로 212',
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, false, 'a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d', false, NOW(), NOW()),
+ true, true, '09:00', '22:00', 'a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d', false, NOW(), NOW()),
 
 -- 3호점: 광주
 (3, 1, 'VODA 간식가게 광주점', '광주광역시 북구 첨단과기로',
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, true, '12345678-9abc-def0-1234-56789abcdef0', false, NOW(), NOW());
+ true, true, '09:00', '22:00', '12345678-9abc-def0-1234-56789abcdef0', false, NOW(), NOW());
 
 -- ==========================================
 -- 3. Cameras (점포당 2대씩 필수: KIOSK, MAIN_HALL)

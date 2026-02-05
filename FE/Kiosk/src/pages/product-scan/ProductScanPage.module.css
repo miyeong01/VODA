@@ -292,12 +292,12 @@
 /* 하단 버튼 */
 .buttonSection {
   display: flex;
-  gap: 16px;
+  gap: 24px;
   margin-top: 16px;
 }
 
 .paymentButton {
-  flex: 1;
+  width: calc(50% - 12px);
   padding: 18px 60px;
   font-size: 20px;
   font-weight: 600;
@@ -307,8 +307,45 @@
   border-radius: 10px;
   cursor: pointer;
   transition: background-color 0.2s;
+  box-sizing: border-box;
 }
 
 .paymentButton:hover {
   background-color: #5558E3;
+}
+
+/* 상품 인식 중 메시지 */
+.scanningMessage {
+  width: calc(50% - 12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 40px;
+  font-size: 18px;
+  font-weight: 500;
+  color: #666;
+  background-color: #f8f9fa;
+  border: 2px solid #e9ecef;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.scanningDot {
+  width: 12px;
+  height: 12px;
+  background-color: #22c55e;
+  border-radius: 50%;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
 }
