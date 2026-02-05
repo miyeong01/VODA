@@ -61,7 +61,7 @@ def send_video_end(video_id: int, video_url: str, duration: int) -> bool:
 # [신규] 비동기 Backend API 함수들
 # ==========================================
 
-async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]:
+async def notify_video_start(session_id: str, camera_role: str) -> tuple[Optional[int], Optional[str]]:
     """
     영상 녹화 시작 알림 (비동기)
     
@@ -70,7 +70,7 @@ async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]
         camera_role: 카메라 역할 (MAIN_HALL, KIOSK)
     
     Returns:
-        videoId (성공 시) 또는 None (실패 시)
+        (videoId, greetingVoiceUrl) 튜플
     """
     settings = get_settings()
     url = f"{settings.BACKEND_URL}/ai/videos/start"
@@ -89,24 +89,26 @@ async def notify_video_start(session_id: str, camera_role: str) -> Optional[int]
             response.raise_for_status()
             
             result = response.json()
-            video_id = result.get("data", {}).get("videoId")
+            data = result.get("data", {})
+            video_id = data.get("videoId")
+            greeting_url = data.get("greetingVoiceUrl")
             
             if video_id:
-                logger.info(f"✅ [API] 영상 시작 알림 성공 (videoId: {video_id})")
-                return video_id
+                logger.info(f"✅ [API] 영상 시작 알림 성공 (videoId: {video_id}, greetingUrl: {greeting_url})")
+                return (video_id, greeting_url)
             else:
                 logger.warning(f"⚠️ [API] 응답에 videoId가 없음: {result}")
-                return None
+                return (None, None)
                 
     except httpx.HTTPStatusError as e:
         logger.error(f"❌ [API] HTTP 오류 ({e.response.status_code}): {e.response.text}")
-        return None
+        return (None, None)
     except httpx.RequestError as e:
         logger.error(f"❌ [API] 요청 오류: {e}")
-        return None
+        return (None, None)
     except Exception as e:
         logger.error(f"❌ [API] 예상치 못한 오류: {e}")
-        return None
+        return (None, None)
 
 
 async def notify_theft_event(video_id: int, session_id: str, camera_role: str, ai_score: int) -> Optional[int]:

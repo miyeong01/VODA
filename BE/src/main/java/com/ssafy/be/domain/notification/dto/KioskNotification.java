@@ -35,6 +35,14 @@ public class KioskNotification {
         .build();
   }
 
+  public static KioskNotification ofGreeting(String voiceUrl, String message) {
+    return KioskNotification.builder()
+        .type("GREETING")
+        .voiceUrl(voiceUrl)
+        .message(message)
+        .build();
+  }
+
   public static KioskNotification ofMismatch(Long eventId, String message) {
     return KioskNotification.builder()
         .type("MISMATCH")

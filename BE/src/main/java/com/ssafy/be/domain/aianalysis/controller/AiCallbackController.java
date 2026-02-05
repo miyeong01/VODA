@@ -122,12 +122,12 @@ public class AiCallbackController {
     log.info("AI 영상 시작 콜백 수신: sessionId={}, startDateTime={}, cameraRole={}",
         request.getSessionId(), request.getStartDateTime(), request.getCameraRole());
 
-    Long videoId = videoService.createVideo(request);
+    AiVideoStartResponse response = videoService.createVideo(request);
 
     return ResponseEntity.ok(ResTemplate.success(
         HttpStatus.OK,
         "영상 테이블이 생성되었습니다.",
-        new AiVideoStartResponse(videoId)
+        response
     ));
   }
 
