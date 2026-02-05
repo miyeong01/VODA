@@ -100,7 +100,27 @@ class OpenViduBidirectional {
         publishVideo: false,
         insertMode: 'APPEND',
         mirror: false,
+        // 에코 캔슬레이션 비활성화 (가까운 거리 통화 시 소리 씹힘 방지)
+        filter: {
+          type: 'GStreamerFilter',
+          options: { command: 'identity' }
+        }
       });
+
+      // 오디오 트랙의 에코/노이즈 처리 비활성화
+      try {
+        const audioTrack = this.publisher.stream.getMediaStream().getAudioTracks()[0];
+        if (audioTrack && audioTrack.applyConstraints) {
+          await audioTrack.applyConstraints({
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          });
+          console.log('[OpenViduBidirectional] ✅ 에코 캔슬레이션 비활성화됨');
+        }
+      } catch (constraintError) {
+        console.warn('[OpenViduBidirectional] ⚠️ 오디오 제약 조건 적용 실패:', constraintError);
+      }
       console.log('[OpenViduBidirectional] ✅ 마이크 권한 허용됨');
 
       await this.session.publish(this.publisher);
