@@ -94,7 +94,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             # [NEW] Backend API: 영상 시작 알림
             # ==========================================
             try:
-                video_id = asyncio.run(notify_video_start(
+                video_id, greeting_url = asyncio.run(notify_video_start(
                     session_id=state.session_id,
                     camera_role=state.camera_role
                 ))
@@ -102,6 +102,8 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                 if video_id:
                     state.current_video_id = video_id
                     logger.info(f"✅ [CACHE] videoId={video_id} cached for session={state.session_id}")
+                    if greeting_url:
+                        logger.info(f"🔊 [TTS] Greeting URL: {greeting_url} (전송됨 via WebSocket)")
                 else:
                     logger.warning(f"⚠️ [API] Failed to get videoId for session={state.session_id}")
             except Exception as e:

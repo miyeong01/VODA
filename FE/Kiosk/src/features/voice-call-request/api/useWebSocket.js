@@ -90,8 +90,29 @@ export const useKioskWebSocket = (storeId, onCallAccepted, onCallRejected, onCal
               }
               break;
             default:
-              // THEFT, MISMATCH 등 기타 알림 처리
-              if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
+              // =================================
+              // [GREETING] 손님 입장 시 인사 TTS 재생
+              // =================================
+              if (notification.type === 'GREETING' && notification.voiceUrl) {
+                console.log('[WebSocket] 👋 GREETING 알림 수신:', notification);
+
+                // TTS 재생
+                const audio = new Audio(notification.voiceUrl);
+                audio.play().catch(err => console.warn('[TTS] 인사 음성 재생 실패:', err));
+
+                // 알림 콜백 호출 (필요한 경우)
+                if (callbacksRef.current.onNotification) {
+                  callbacksRef.current.onNotification(notification);
+                }
+              }
+
+              // =================================
+              // [기타] THEFT, MISMATCH 등 기타 알림 처리
+              // =================================
+              else if (notification.type === 'THEFT' || notification.type === 'MISMATCH') {
+                console.log('[WebSocket] 📢 알림 수신:', notification.type);
+
+                // 콜백 호출
                 if (callbacksRef.current.onNotification) {
                   callbacksRef.current.onNotification(notification);
                 }
