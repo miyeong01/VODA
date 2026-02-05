@@ -287,6 +287,19 @@
   color: #333;
 }
 
+/* 고객 메모 뱃지 */
+.event-item-comment-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: #6366f1;
+  font-size: 12px;
+  flex-shrink: 0;
+}
 
 /* 반응형 */
 @media (max-width: 768px) {

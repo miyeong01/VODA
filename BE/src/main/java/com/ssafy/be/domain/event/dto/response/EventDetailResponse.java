@@ -21,6 +21,8 @@ public class EventDetailResponse {
   private LocalDateTime endDateTime;
   private LocalDateTime videoStartDateTime;
   private Integer duration;
+  private Boolean errorCheck;
+  private String errorComment;
 
   @Builder.Default
   private List<VideoInfo> videos = new ArrayList<>();
@@ -63,6 +65,8 @@ public class EventDetailResponse {
         .endDateTime(e.getEndDateTime())
         .videoStartDateTime(v != null ? v.getStartDateTime() : null)
         .duration(v != null ? v.getDuration() : null)
+        .errorCheck(e.getErrorCheck())
+        .errorComment(e.getErrorComment())
         .videos(videoList)
         .build();
   }

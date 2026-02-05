@@ -106,6 +106,8 @@ function VideoViewerPage() {
 
   const timestamp = formatDateDisplay(eventInfo.startDateTime);
   const aiMessage = eventInfo.aiMessage;
+  const errorCheck = eventInfo.errorCheck;
+  const errorComment = eventInfo.errorComment;
 
   // 다운로드 핸들러
   const handleDownload = (clipUrl) => {
@@ -155,6 +157,16 @@ function VideoViewerPage() {
 
             {/* AI 메시지 */}
             <p className="event-ai-message">{aiMessage}</p>
+
+            {/* 고객 오류신고 내용 */}
+            {errorCheck && errorComment && (
+              <div className="event-customer-comment">
+                <span className="comment-label">
+                  <i className="fa-solid fa-comment-dots"></i> 고객 메모
+                </span>
+                <p className="comment-content">{errorComment}</p>
+              </div>
+            )}
           </div>
         </div>
 

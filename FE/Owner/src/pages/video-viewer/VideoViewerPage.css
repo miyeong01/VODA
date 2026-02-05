@@ -120,6 +120,32 @@
   color: #333;
 }
 
+/* 고객 오류신고 코멘트 */
+.event-customer-comment {
+  margin-top: 16px;
+  padding: 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid #6366f1;
+}
+
+.event-customer-comment .comment-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6366f1;
+  margin-bottom: 8px;
+}
+
+.event-customer-comment .comment-content {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #333;
+}
+
 /* 카메라 탭 */
 .camera-tabs {
   display: flex;
