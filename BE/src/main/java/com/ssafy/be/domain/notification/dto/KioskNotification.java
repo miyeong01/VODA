@@ -1,7 +1,5 @@
 package com.ssafy.be.domain.notification.dto;
 
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -14,8 +12,6 @@ import lombok.Getter;
 @Builder
 public class KioskNotification {
 
-  private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
-
   private String type;          // 알림 타입 (THEFT, MISMATCH 등)
   private Long eventId;         // 이벤트 ID
   private String voiceUrl;      // 재생할 음성 URL
@@ -27,15 +23,15 @@ public class KioskNotification {
   private String callEndTime;          // 호출 가능 종료 시간 (HH:mm 형식)
 
   public static KioskNotification ofTheft(Long eventId, String voiceUrl, String message,
-      Boolean enableCustomerCall, LocalTime callStartTime, LocalTime callEndTime) {
+      Boolean enableCustomerCall, String callStartTime, String callEndTime) {
     return KioskNotification.builder()
         .type("THEFT")
         .eventId(eventId)
         .voiceUrl(voiceUrl)
         .message(message)
         .enableCustomerCall(enableCustomerCall)
-        .callStartTime(callStartTime != null ? callStartTime.format(TIME_FORMATTER) : null)
-        .callEndTime(callEndTime != null ? callEndTime.format(TIME_FORMATTER) : null)
+        .callStartTime(callStartTime)
+        .callEndTime(callEndTime)
         .build();
   }
 

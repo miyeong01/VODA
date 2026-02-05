@@ -120,11 +120,17 @@ public class StoreService {
     if (request.getEnableRealtimeAlarm() != null) {
       store.updateRealtimeAlarm(request.getEnableRealtimeAlarm());
     }
-    if (request.getEnableCustomerCall() != null) {
-      store.updateCustomerCall(request.getEnableCustomerCall());
+    
+    // Update call settings together
+    if (request.getEnableCustomerCall() != null || 
+        request.getCallStartTime() != null || 
+        request.getCallEndTime() != null) {
+      store.updateCallSettings(
+        request.getEnableCustomerCall() != null ? request.getEnableCustomerCall() : store.isEnableCustomerCall(),
+        request.getCallStartTime() != null ? request.getCallStartTime() : store.getCallStartTime(),
+        request.getCallEndTime() != null ? request.getCallEndTime() : store.getCallEndTime()
+      );
     }
-    if (request.getCallStartTime() != null) store.updateCallStartTime(request.getCallStartTime());
-    if (request.getCallEndTime() != null) store.updateCallEndTime(request.getCallEndTime());
 
     // 3. 수정 후 상세 정보 반환 (기존 상세 조회 DTO 재사용)
     return getStoreSettingDetail(userId, storeId);

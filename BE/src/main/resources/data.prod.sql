@@ -40,7 +40,7 @@ INSERT INTO stores (
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, true, '09:00:00', '22:00:00',
+ true, true, '09:00', '22:00',
  'c0403777-dc3f-47ff-9d59-63d1fef0616b',  -- 고정 UUID
  false, NOW(), NOW()),
 
@@ -49,7 +49,7 @@ INSERT INTO stores (
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, false, '09:00:00', '22:00:00',
+ true, true, '09:00', '22:00',
  'a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d',  -- 고정 UUID
  false, NOW(), NOW()),
 
@@ -58,7 +58,7 @@ INSERT INTO stores (
  '안녕하세요! 즐거운 쇼핑 되세요.', 'voice/greeting_voice.mp3',
  '고객님, 상품 확인이 필요합니다.', 'voice/suspicious_voice.mp3',
  '고객님, 장시간 머무르고 계십니다. 도움이 필요하신가요?', 'voice/longterm_voice.mp3',
- true, true, '09:00:00', '22:00:00',
+ true, true, '09:00', '22:00',
  '12345678-9abc-def0-1234-56789abcdef0',  -- 고정 UUID
  false, NOW(), NOW());
 

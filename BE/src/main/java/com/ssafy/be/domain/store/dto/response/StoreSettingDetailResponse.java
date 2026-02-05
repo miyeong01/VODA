@@ -1,6 +1,5 @@
 package com.ssafy.be.domain.store.dto.response;
 
-import java.time.LocalTime;
 import lombok.Builder;
 import lombok.Getter;
 import java.util.List;
@@ -24,7 +23,7 @@ public class StoreSettingDetailResponse {
     private String longTermStayVoiceUrl;   // 장기 체류 음성 경로
     private Boolean enableRealtimeAlarm;   // 실시간 알림 활성화
     private Boolean enableCustomerCall;    // 고객 호출 활성화
-    private LocalTime callStartTime;          // 호출 가능 시작 시간 (HH:mm)
-    private LocalTime callEndTime;            // 호출 가능 종료 시간 (HH:mm)
+    private String callStartTime;          // 호출 가능 시작 시간 (HH:mm)
+    private String callEndTime;            // 호출 가능 종료 시간 (HH:mm)
   }
 }

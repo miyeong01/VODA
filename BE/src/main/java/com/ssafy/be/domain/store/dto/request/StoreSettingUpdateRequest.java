@@ -1,7 +1,6 @@
 package com.ssafy.be.domain.store.dto.request;
 
 import jakarta.validation.constraints.Size;
-import java.time.LocalTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -27,6 +26,6 @@ public class StoreSettingUpdateRequest {
   private Boolean enableRealtimeAlarm;
   private Boolean enableCustomerCall;
 
-  private LocalTime callStartTime; // HH:mm
-  private LocalTime callEndTime;   // HH:mm
+  private String callStartTime; // HH:mm format
+  private String callEndTime;   // HH:mm format
 }

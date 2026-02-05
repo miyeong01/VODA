@@ -3,7 +3,6 @@ package com.ssafy.be.domain.store.entity;
 import com.ssafy.be.domain.user.entity.User;
 import com.ssafy.be.global.common.entity.BaseEntity;
 import jakarta.persistence.*;
-import java.time.LocalTime;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -66,10 +65,12 @@ public class Store extends BaseEntity {
   private boolean enableCustomerCall = true;
 
   @Builder.Default
-  private LocalTime callStartTime = LocalTime.of(9, 0);
+  @Column(length = 5)  // "HH:mm" format
+  private String callStartTime = "09:00";
   
   @Builder.Default
-  private LocalTime callEndTime = LocalTime.of(22, 0);
+  @Column(length = 5)  // "HH:mm" format
+  private String callEndTime = "22:00";
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "user_id", nullable = false)
@@ -109,15 +110,9 @@ public class Store extends BaseEntity {
     this.enableRealtimeAlarm = enable;
   }
 
-  public void updateCustomerCall(Boolean enable) {
+  public void updateCallSettings(Boolean enable, String startTime, String endTime) {
     this.enableCustomerCall = enable;
-  }
-
-  public void updateCallStartTime(LocalTime time) {
-    this.callStartTime = time;
-  }
-
-  public void updateCallEndTime(LocalTime time) {
-    this.callEndTime = time;
+    this.callStartTime = startTime;
+    this.callEndTime = endTime;
   }
 }
