@@ -411,7 +411,12 @@ export function ProductScanPage() {
 
       {/* 하단 버튼 영역 */}
       <div className={styles.buttonSection}>
+        {/* CallButton 숨김 처리 - 기능 삭제 아님 */}
         <CallButton />
+        <div className={styles.scanningMessage}>
+          <span className={styles.scanningDot}></span>
+          상품 인식 중...
+        </div>
         <button className={styles.paymentButton} onClick={handlePayment}>
           결제하기
         </button>

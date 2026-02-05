@@ -6,6 +6,6 @@ db-data/
 # AI 관련 임시 영상 파일 제외
 **/temp_clips/
 *.mp4
-*.jpg
+*_thumb.jpg
 docker-compose backup.yml
 docker-compose backkup_update.yml

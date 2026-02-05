@@ -2,6 +2,9 @@ package com.ssafy.be.domain.video.service;
 
 import com.ssafy.be.domain.aianalysis.dto.request.AiVideoEndRequest;
 import com.ssafy.be.domain.aianalysis.dto.request.AiVideoStartRequest;
+import com.ssafy.be.domain.aianalysis.dto.response.AiVideoStartResponse;
+import com.ssafy.be.domain.notification.dto.KioskNotification;
+import com.ssafy.be.domain.notification.service.NotificationService;
 import com.ssafy.be.domain.camera.entity.Camera;
 import com.ssafy.be.domain.camera.exception.CameraNotFoundException;
 import com.ssafy.be.domain.camera.repository.CameraRepository;
@@ -42,6 +45,7 @@ public class VideoService {
   private final EventRepository eventRepository;
   private final StoreRepository storeRepository;
   private final com.ssafy.be.global.common.util.S3UrlUtil s3UrlUtil; // S3 URL 변환
+  private final NotificationService notificationService; // WebSocket 알림
 
   public VideoListResponse getVideoRecords(Long userId, Long storeId, VideoListRequest request) {
     // 1. 권한 체크
@@ -160,13 +164,15 @@ public class VideoService {
    * - sessionId로 Store 찾고, Store + cameraRole로 Camera 찾아서 연결
    */
   @Transactional
-  public Long createVideo(AiVideoStartRequest request) {
+  public AiVideoStartResponse createVideo(AiVideoStartRequest request) {
     CameraRole role = CameraRole.valueOf(request.getCameraRole());
 
     // sessionId와 cameraRole로 Camera 조회
     Camera camera = cameraRepository.findByStore_SessionIdAndRole(request.getSessionId(), role)
         .orElseThrow(() -> new CameraNotFoundException(
             "세션 ID와 역할에 해당하는 카메라를 찾을 수 없습니다: sessionId=" + request.getSessionId() + ", role=" + role));
+
+    Store store = camera.getStore();
 
     Video video = Video.builder()
         .startDateTime(request.getStartDateTime())
@@ -177,7 +183,20 @@ public class VideoService {
     log.info("Video 엔티티 생성 완료: videoId={}, cameraId={}",
         video.getVideoId(), camera.getCameraId());
 
-    return video.getVideoId();
+    // Kiosk에 인사 TTS 전송
+    KioskNotification greetingNotification = KioskNotification.ofGreeting(
+        s3UrlUtil.toUrl(store.getGreetingVoiceUrl()),
+        store.getGreetingMsg()
+    );
+    notificationService.sendToKiosk(store.getStoreId(), greetingNotification);
+    log.info("인사 TTS 알림 전송 완료: storeId={}, voiceUrl={}", 
+        store.getStoreId(), store.getGreetingVoiceUrl());
+
+    // 인사 TTS URL 포함하여 응답
+    return new AiVideoStartResponse(
+        video.getVideoId(),
+        s3UrlUtil.toUrl(store.getGreetingVoiceUrl())
+    );
   }
 
   /**
