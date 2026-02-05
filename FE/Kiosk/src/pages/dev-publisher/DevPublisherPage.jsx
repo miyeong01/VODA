@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useVideoPublish, usePublishStore, getAvailableCameras } from '@/features/video-publish';
 import { useKioskStore } from '@/features/store';
+import { api } from '@/shared/api/client';
 import styles from './DevPublisherPage.module.css';
 
 function CameraPanel({ cameraId, sessionId }) {
@@ -131,8 +132,8 @@ function DevPublisherPage() {
       setIsLoading(true);
       try {
         console.log(`[DevPublisher] 세션 ID 조회 중... storeId: ${targetStoreId}`);
-        const response = await fetch(`http://localhost:8080/sessions?storeId=${targetStoreId}`);
-        const result = await response.json();
+        const response = await api.get(`/sessions?storeId=${targetStoreId}`);
+        const result = response.data;
 
         const fetchedSessionId = result.data?.sessionId || result.sessionId;
         console.log('[DevPublisher] 세션 ID 조회 완료:', fetchedSessionId);
