@@ -258,6 +258,11 @@ function RecordDetailPage() {
                     <span className="event-item-label">
                       {categoryToLabel[event.category] || event.category}
                     </span>
+                    {event.errorCheck && (
+                      <span className="event-item-comment-badge" title={event.errorComment}>
+                        <i className="fa-solid fa-comment-dots"></i>
+                      </span>
+                    )}
                     <span className="event-item-arrow">
                       <i className="fa-solid fa-chevron-right"></i>
                     </span>

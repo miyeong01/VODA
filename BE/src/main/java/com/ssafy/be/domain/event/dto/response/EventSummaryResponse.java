@@ -18,6 +18,8 @@ public class EventSummaryResponse {
   private LocalDateTime startDateTime;
   private Integer duration;
   private String thumbnailUrl;
+  private Boolean errorCheck;
+  private String errorComment;
 
   public static EventSummaryResponse of(Event e, S3UrlUtil s3UrlUtil) {
     int durationSeconds = 0;
@@ -35,6 +37,8 @@ public class EventSummaryResponse {
         .startDateTime(e.getStartDateTime())
         .duration(durationSeconds)
         .thumbnailUrl(s3UrlUtil.toUrl(e.getThumbnailUrl())) // S3 키 → CloudFront URL
+        .errorCheck(e.getErrorCheck())
+        .errorComment(e.getErrorComment())
         .build();
   }
 }
