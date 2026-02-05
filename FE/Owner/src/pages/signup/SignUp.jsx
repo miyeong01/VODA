@@ -34,6 +34,11 @@ const Signup = () => {
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
 
+  // 이메일 유효성 검사 함수
+  const validateEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
@@ -44,8 +49,8 @@ const Signup = () => {
   };
 
   const handleDuplicateCheck = async () => {
-    if (!formData.email || !formData.email.includes('@')) {
-      setErrors(prev => ({ ...prev, email: "유효한 이메일을 입력해 주세요." }));
+    if (!formData.email || !validateEmail(formData.email)) {
+      setErrors(prev => ({ ...prev, email: "올바른 이메일 형식이 아닙니다." }));
       return;
     }
 
@@ -83,82 +88,95 @@ const Signup = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    let newErrors = {};
 
+    setErrors({});
     setApiError('');
 
-    if (!isEmailVerified) {
-      newErrors.email = "이메일 중복 확인이 필요합니다.";
+    // 순서대로 검증하여 첫 번째 에러만 표시
+    if (!formData.email) {
+      setErrors({ email: "이메일을 입력해주세요." });
+      return;
     }
 
-    if (!formData.email) {
-      newErrors.email = "이메일을 입력해주세요.";
-    } else if (!formData.email.includes('@')) {
-      newErrors.email = "올바른 이메일 형식이 아닙니다.";
+    if (!validateEmail(formData.email)) {
+      setErrors({ email: "올바른 이메일 형식이 아닙니다." });
+      return;
+    }
+
+    if (!isEmailVerified) {
+      setErrors({ email: "이메일 중복 확인이 필요합니다." });
+      return;
     }
 
     if (!formData.password) {
-      newErrors.password = "비밀번호를 입력해주세요.";
-    } else if (formData.password.length < 8 || formData.password.length > 16) {
-      newErrors.password = "비밀번호는 8자 이상 16자 이하여야 합니다.";
-    } else if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,16}$/.test(formData.password)) {
-      newErrors.password = "영문, 숫자, 특수문자(@$!%*#?&)를 모두 포함해야 합니다.";
+      setErrors({ password: "비밀번호를 입력해주세요." });
+      return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = "비밀번호가 일치하지 않습니다.";
+    if (formData.password.length < 8 || formData.password.length > 16) {
+      setErrors({ password: "비밀번호는 8자 이상 16자 이하여야 합니다." });
+      return;
+    }
+
+    if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,16}$/.test(formData.password)) {
+      setErrors({ password: "영문, 숫자, 특수문자(@$!%*#?&)를 모두 포함해야 합니다." });
+      return;
+    }
+
+    if (!formData.confirmPassword || formData.password !== formData.confirmPassword) {
+      setErrors({ confirmPassword: "비밀번호가 일치하지 않습니다." });
+      return;
     }
 
     if (!formData.name) {
-      newErrors.name = "이름을 입력해주세요.";
+      setErrors({ name: "이름을 입력해주세요." });
+      return;
     }
 
     if (!formData.phone) {
-      newErrors.phone = "전화번호를 입력해주세요.";
+      setErrors({ phone: "전화번호를 입력해주세요." });
+      return;
     }
 
     if (!agreements.terms || !agreements.privacy) {
-      newErrors.agreements = "필수 약관에 동의해주세요.";
+      setErrors({ agreements: "필수 약관에 동의해주세요." });
+      return;
     }
 
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length === 0) {
-      // 실제 회원가입 API 호출
-      signupMutate(
-        {
-          email: formData.email,
-          password: formData.password,
-          name: formData.name,
-          phoneNumber: formData.phone,
-          serviceAgree: agreements.terms,
-          personalInfoAgree: agreements.privacy,
+    // 모든 검증 통과 시 회원가입 API 호출
+    signupMutate(
+      {
+        email: formData.email,
+        password: formData.password,
+        name: formData.name,
+        phoneNumber: formData.phone,
+        serviceAgree: agreements.terms,
+        personalInfoAgree: agreements.privacy,
+      },
+      {
+        onSuccess: (response) => {
+          // 회원가입 성공 시 토큰과 사용자 정보 저장
+          setAuth(response.data);
+          navigate("/dashboard");
         },
-        {
-          onSuccess: (response) => {
-            // 회원가입 성공 시 토큰과 사용자 정보 저장
-            setAuth(response.data);
-            navigate("/dashboard");
-          },
-          onError: (error) => {
-            // API 에러 처리
-            if (error.code === 400) {
-              setApiError("잘못된 요청입니다.");
-            } else if (error.code === 409) {
-              setApiError("이미 사용 중인 이메일입니다.");
-            } else if (error.code === 429) {
-              setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
-            } else if (error.code === 500) {
-              setApiError("서버 오류입니다.");
-            } else if (error.code === 503) {
-              setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
-            } else {
-              setApiError(error.message || "회원가입에 실패했습니다.");
-            }
-          },
-        }
-      );
-    }
+        onError: (error) => {
+          // API 에러 처리
+          if (error.code === 400) {
+            setApiError("잘못된 요청입니다.");
+          } else if (error.code === 409) {
+            setApiError("이미 사용 중인 이메일입니다.");
+          } else if (error.code === 429) {
+            setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+          } else if (error.code === 500) {
+            setApiError("서버 오류입니다.");
+          } else if (error.code === 503) {
+            setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
+          } else {
+            setApiError(error.message || "회원가입에 실패했습니다.");
+          }
+        },
+      }
+    );
   };
 
   return (
@@ -262,7 +280,7 @@ const Signup = () => {
               </div>
             )}
 
-            <button type="submit" className="submit-btn" disabled={!isEmailVerified || isPending}>
+            <button type="submit" className="submit-btn" disabled={isPending}>
               {isPending ? '회원가입 중...' : '회원가입'}
             </button>
             <div className="form-footer">

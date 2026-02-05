@@ -23,7 +23,7 @@
   height: 100%;
 }
 
-.signup-page .inner-image-box, 
+.signup-page .inner-image-box,
 .signup-page .inner-image-box img {
   width: 100%;
   height: 100%;
@@ -40,7 +40,7 @@
   align-items: center;
   position: relative;
   background-color: white;
-  overflow-y: auto; 
+  overflow-y: auto;
   max-height: 100vh;
 }
 
@@ -105,16 +105,18 @@
 .signup-page .input-group {
   position: relative;
   width: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .signup-page .floating-label {
   position: absolute;
-  top: -10px;           
+  top: -10px;
   left: 12px;
-  background: white;    
+  background: white;
   padding: 0 5px;
   font-size: 12px;
-  color: #ccc;          
+  color: #ccc;
   transition: color 0.2s;
   z-index: 10;
   pointer-events: none;
@@ -229,7 +231,7 @@
 .signup-page .form-footer a {
   color: #5E71EA;
   font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 .signup-page .input-group.error .input-field {
@@ -244,10 +246,12 @@
 .signup-page .error-text {
   color: #ff4d4f;
   font-size: 12px;
-  margin-top: 2px;
+  margin-top: 4px;
   display: block;
   text-align: left;
   padding-left: 5px;
+  width: 100%;
+  clear: both;
 }
 
 .signup-page .agreement-section.error {
@@ -255,7 +259,7 @@
 }
 
 .signup-page .email-input-wrapper {
-  position: relative; 
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
@@ -267,11 +271,11 @@
 
 .signup-page .duplicate-check-btn {
   position: absolute;
-  right: 10px; 
+  right: 10px;
   top: 50%;
-  transform: translateY(-50%); 
-  
-  background-color: #9AB7ED; 
+  transform: translateY(-50%);
+
+  background-color: #9AB7ED;
   color: white;
   border: none;
   border-radius: 8px;
@@ -282,6 +286,9 @@
   white-space: nowrap;
   z-index: 5;
   transition: opacity 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .signup-page .duplicate-check-btn:hover {
@@ -294,5 +301,6 @@
 }
 
 .signup-page .duplicate-check-btn.verified {
-  background-color: #4CAF50; /* 성공 시 초록색으로 변경 가능 */
+  background-color: #4CAF50;
+  /* 성공 시 초록색으로 변경 가능 */
 }

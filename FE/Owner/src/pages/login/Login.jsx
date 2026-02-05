@@ -48,55 +48,56 @@ const Login = () => {
     setPasswordError("");
     setApiError("");
 
-    let isValid = true;
-
+    // 첫 번째 에러만 표시
     if (!email) {
       setEmailError("이메일을 입력해주세요.");
-      isValid = false;
-    } else if (!validateEmail(email)) {
+      return;
+    }
+
+    if (!validateEmail(email)) {
       setEmailError("올바른 이메일 형식이 아닙니다.");
-      isValid = false;
+      return;
     }
 
     if (!password) {
       setPasswordError("비밀번호를 입력해주세요.");
-      isValid = false;
-    } else if (password.length < 8) {
-      setPasswordError("비밀번호는 최소 8자 이상이어야 합니다.");
-      isValid = false;
+      return;
     }
 
-    if (isValid) {
-      // 로그인 API 호출
-      loginMutate(
-        { email, password },
-        {
-          onSuccess: (response) => {
-            // 로그인 성공 시 토큰과 사용자 정보 저장
-            setAuth(response.data);
-            // 로그인 유지 설정 저장
-            localStorage.setItem('keepLogin', keepLogin.toString());
-            navigate("/dashboard");
-          },
-          onError: (error) => {
-            // API 에러 처리
-            if (error.code === 401) {
-              setApiError("아이디 또는 비밀번호를 확인해주세요.");
-            } else if (error.code === 404) {
-              setApiError("회원이 존재하지 않습니다. 회원가입을 해주세요.");
-            } else if (error.code === 429) {
-              setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
-            } else if (error.code === 500) {
-              setApiError("서버 오류입니다.");
-            } else if (error.code === 503) {
-              setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
-            } else {
-              setApiError(error.message || "로그인에 실패했습니다.");
-            }
-          },
-        }
-      );
+    if (password.length < 8) {
+      setPasswordError("비밀번호는 최소 8자 이상이어야 합니다.");
+      return;
     }
+
+    // 모든 검증 통과 시 로그인 API 호출
+    loginMutate(
+      { email, password },
+      {
+        onSuccess: (response) => {
+          // 로그인 성공 시 토큰과 사용자 정보 저장
+          setAuth(response.data);
+          // 로그인 유지 설정 저장
+          localStorage.setItem('keepLogin', keepLogin.toString());
+          navigate("/dashboard");
+        },
+        onError: (error) => {
+          // API 에러 처리
+          if (error.code === 401) {
+            setApiError("아이디 또는 비밀번호를 확인해주세요.");
+          } else if (error.code === 404) {
+            setApiError("회원이 존재하지 않습니다. 회원가입을 해주세요.");
+          } else if (error.code === 429) {
+            setApiError("요청이 너무 많습니다. 잠시 후 다시 시도해주세요.");
+          } else if (error.code === 500) {
+            setApiError("서버 오류입니다.");
+          } else if (error.code === 503) {
+            setApiError("서비스 불가 (서버 과부하, 유지보수 중)");
+          } else {
+            setApiError(error.message || "로그인에 실패했습니다.");
+          }
+        },
+      }
+    );
   }
 
   return (
