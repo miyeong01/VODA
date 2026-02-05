@@ -67,7 +67,6 @@ public class KioskService {
    * - AI로 상품 사진 촬영 및 분석 시작 요청만 보냄
    * - AnalysisSession은 AI 콜백(/ai/events/mismatch)에서 EventService가 생성
    */
-  @Transactional
   public AnalysisStartResponse startAnalysis(Long storeId) {
     Store store = storeRepository.findById(storeId)
         .orElseThrow(StoreNotFoundException::new);
