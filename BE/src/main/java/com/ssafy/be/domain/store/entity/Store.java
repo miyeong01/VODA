@@ -63,10 +63,13 @@ public class Store extends BaseEntity {
 
   @Builder.Default
   @Column(nullable = false)
-  private boolean enableCustomerCall = false;
+  private boolean enableCustomerCall = true;
 
-  private LocalTime callStartTime;
-  private LocalTime callEndTime;
+  @Builder.Default
+  private LocalTime callStartTime = LocalTime.of(9, 0);
+  
+  @Builder.Default
+  private LocalTime callEndTime = LocalTime.of(22, 0);
 
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "user_id", nullable = false)
