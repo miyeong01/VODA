@@ -25,6 +25,8 @@ public class VideoDetailResponse {
     private String category;
     private LocalDateTime startDateTime;
     private LocalDateTime endDateTime;
+    private Boolean errorCheck;
+    private String errorComment;
   }
 
   public static VideoDetailResponse of(Video video, S3UrlUtil s3UrlUtil) {
@@ -34,6 +36,8 @@ public class VideoDetailResponse {
             .category(e.getCategory().name())
             .startDateTime(e.getStartDateTime())
             .endDateTime(e.getEndDateTime())
+            .errorCheck(e.getErrorCheck())
+            .errorComment(e.getErrorComment())
             .build())
         .collect(Collectors.toList());
 

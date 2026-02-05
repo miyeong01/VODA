@@ -75,4 +75,23 @@ export const useAlertStore = create((set, get) => ({
       callEndTime: null,
     });
   },
+
+  // 타이머 연장 (오류신고 프로세스 중 호출)
+  extendAlertTimer: () => {
+    if (!get().isAlertVisible) return;
+
+    // 기존 타이머 클리어
+    if (alertTimerId) {
+      clearTimeout(alertTimerId);
+      alertTimerId = null;
+    }
+
+    console.log('[useAlertStore] 타이머 연장 (1분 추가)');
+
+    // 새 타이머 시작
+    alertTimerId = setTimeout(() => {
+      console.log('[useAlertStore] 1분 경과, 경고 자동 숨김');
+      get().hideAlert();
+    }, ALERT_DURATION);
+  },
 }));

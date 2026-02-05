@@ -26,6 +26,8 @@ export function KioskMainPage() {
     eventId,
     isAlertVisible,
     showAlert,
+    hideAlert,
+    extendAlertTimer,
     enableCustomerCall,
     callStartTime,
     callEndTime
@@ -80,6 +82,9 @@ export function KioskMainPage() {
 
   // 오류신고 버튼 클릭 핸들러
   const handleAppealClick = () => {
+    // 오류신고 프로세스 진입 시 타이머 연장
+    extendAlertTimer();
+
     if (isWithinCallTime()) {
       // 고객호출 활성화 & 시간대 내 → 통화 확인 모달 표시
       setIsCallConfirmModalOpen(true);
@@ -91,6 +96,9 @@ export function KioskMainPage() {
 
   // 통화 요청 확인 (예)
   const handleCallConfirm = async () => {
+    // 통화 요청 진행 시 타이머 연장
+    extendAlertTimer();
+
     setIsCallConfirmModalOpen(false);
     setIsConnectingModalOpen(true);
 
@@ -118,6 +126,9 @@ export function KioskMainPage() {
   // 연결 타임아웃 (20초)
   const handleConnectingTimeout = () => {
     console.log('[KioskMainPage] 연결 타임아웃');
+    // 타임아웃 후 AppealModal로 전환 시 타이머 연장
+    extendAlertTimer();
+
     setIsConnectingModalOpen(false);
     resetRequest();
     setIsAppealModalOpen(true);
@@ -125,6 +136,9 @@ export function KioskMainPage() {
 
   // 통화 요청 거절 (아니오)
   const handleCallReject = () => {
+    // 통화 거절 후 AppealModal로 전환 시 타이머 연장
+    extendAlertTimer();
+
     setIsCallConfirmModalOpen(false);
     setIsAppealModalOpen(true);
   };
@@ -248,7 +262,11 @@ export function KioskMainPage() {
 
       <AppealModal
         isOpen={isAppealModalOpen}
-        onClose={() => setIsAppealModalOpen(false)}
+        onClose={() => {
+          setIsAppealModalOpen(false);
+          // 오류신고 프로세스 종료 시 알림 상태 초기화
+          hideAlert();
+        }}
         eventId={eventId}
       />
 
