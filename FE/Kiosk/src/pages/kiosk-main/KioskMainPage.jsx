@@ -181,6 +181,27 @@ export function KioskMainPage() {
   const handleNotification = (notification) => {
     if (notification.type === 'THEFT') {
       console.log('[KioskMainPage] 🚨 절도 감지!', notification);
+
+      // 1. 먼저 효과음 재생
+      const beepSound = new Audio('/sounds/alert-beep.mp3');
+      beepSound.volume = 0.5; // 볼륨 50%
+
+      beepSound.play().catch(err => {
+        console.error('[KioskMainPage] 효과음 재생 실패:', err);
+      });
+
+      // 2. 효과음 재생 완료 후 TTS 재생
+      beepSound.onended = () => {
+        if (notification.voiceUrl) {
+          const ttsAudio = new Audio(notification.voiceUrl);
+          ttsAudio.volume = 0.8; // 볼륨 80%
+          ttsAudio.play().catch(err => {
+            console.error('[KioskMainPage] TTS 재생 실패:', err);
+          });
+        }
+      };
+
+      // 3. 알림 UI 표시
       showAlert(notification);
     }
   };

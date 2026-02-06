@@ -25,7 +25,10 @@ import com.ssafy.be.domain.kiosk.entity.AnalysisSession;
 import com.ssafy.be.domain.kiosk.entity.AnalysisStatus;
 import com.ssafy.be.domain.kiosk.repository.AnalysisSessionRepository;
 import com.ssafy.be.domain.notification.dto.KioskNotification;
+import com.ssafy.be.domain.notification.dto.OwnerNotification;
 import com.ssafy.be.domain.notification.service.NotificationService;
+import com.ssafy.be.domain.alarm.entity.Alarm;
+import com.ssafy.be.domain.alarm.repository.AlarmRepository;
 import com.ssafy.be.domain.product.entity.Product;
 import com.ssafy.be.domain.product.repository.ProductRepository;
 import com.ssafy.be.domain.store.entity.Store;
@@ -63,7 +66,7 @@ public class EventService {
   private final AiDetectionRepository aiDetectionRepository;
   private final NotificationService notificationService;
   private final AlarmService alarmService;
-  private final com.ssafy.be.domain.alarm.repository.AlarmRepository alarmRepository; // Add AlarmRepository
+  private final AlarmRepository alarmRepository;
   private final AnalysisSessionRepository analysisSessionRepository;
   private final VideoRepository videoRepository;
   private final ObjectMapper objectMapper;
@@ -237,8 +240,22 @@ public class EventService {
     );
     notificationService.sendToKiosk(store.getStoreId(), kioskNotification);
 
-    // 2. Alarm 레코드만 생성 (WebSocket 전송은 영상 준비 후에)
-    alarmService.createAlarmOnly(store, event, aiMessage);
+    // 2. Alarm 생성 및 Owner에게 즉시 WebSocket 알림 전송 (실시간성 확보)
+    Alarm alarm = alarmService.createAlarmOnly(store, event, aiMessage);
+    
+    // ✅ 즉시 WebSocket 알림 전송 (clipUrl 없이)
+    OwnerNotification initialNotification = OwnerNotification.ofVideo(
+        alarm.getAlarmId(),
+        event.getEventId(),
+        event.getCategory().name(),
+        aiMessage,
+        alarm.getTime(),
+        null,  // clipUrl은 아직 없음 (나중에 /theft/end에서 업데이트)
+        null
+    );
+    notificationService.sendToOwner(store.getStoreId(), initialNotification);
+    log.info("절도 이벤트 즉시 알림 전송: storeId={}, eventId={} (clipUrl은 추후 업데이트 예정)", 
+        store.getStoreId(), event.getEventId());
 
     return event.getEventId();
   }
@@ -361,21 +378,23 @@ public class EventService {
 
     log.info("절도 이벤트 종료 처리 완료: eventId={}, clipUrl={}", event.getEventId(), request.getClipUrl());
     
-    // Owner에게 영상 준비 완료 알림 전송 (WS)
-    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    // Owner에게 클립 URL 포함된 업데이트 알림 전송 (WS)
+    // - createTheftEvent()에서 이미 clipUrl 없이 1차 알림 전송함
+    // - 여기서는 clipUrl이 포함된 2차 알림을 전송하여 영상 재생 가능하도록 함
+    Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
-        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
-            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
-                alarm.getAlarmId(),
-                event.getEventId(),
-                event.getCategory().name(),
-                event.getAiMessage(),
-                alarm.getTime(),
-                request.getClipUrl(), 
-                null
-            );
+        OwnerNotification notification = OwnerNotification.ofVideo(
+            alarm.getAlarmId(),
+            event.getEventId(),
+            event.getCategory().name(),
+            event.getAiMessage(),
+            alarm.getTime(),
+            request.getClipUrl(),  // ✅ 클립 URL 포함
+            null
+        );
         notificationService.sendToOwner(event.getStore().getStoreId(), notification);
-        log.info("절도 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
+        log.info("절도 클립 URL 업데이트 알림 전송: storeId={}, eventId={}, clipUrl={}", 
+            event.getStore().getStoreId(), event.getEventId(), request.getClipUrl());
     }
   }
 
@@ -422,18 +441,17 @@ public class EventService {
         event.getEventId(), request.getSessionId(), request.getHallClipUrl(), request.getKioskClipUrl());
         
     // Owner에게 영상 준비 완료 알림 전송 (WS)
-    com.ssafy.be.domain.alarm.entity.Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
     if (alarm != null) {
-        com.ssafy.be.domain.notification.dto.OwnerNotification notification = 
-            com.ssafy.be.domain.notification.dto.OwnerNotification.ofVideo(
-                alarm.getAlarmId(),
-                event.getEventId(),
-                event.getCategory().name(),
-                event.getAiMessage(),
-                alarm.getTime(),
-                request.getHallClipUrl(),
-                request.getKioskClipUrl()
-            );
+        OwnerNotification notification = OwnerNotification.ofVideo(
+            alarm.getAlarmId(),
+            event.getEventId(),
+            event.getCategory().name(),
+            event.getAiMessage(),
+            alarm.getTime(),
+            request.getHallClipUrl(),
+            request.getKioskClipUrl()
+        );
         notificationService.sendToOwner(event.getStore().getStoreId(), notification);
         log.info("불일치 영상 알림 전송: storeId={}, eventId={}", event.getStore().getStoreId(), event.getEventId());
     }
