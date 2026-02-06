@@ -85,3 +85,18 @@
 .confirmButton:hover {
   background-color: #5558e3;
 }
+
+/* 불일치 메시지 색상 구분 */
+.itemText {
+  color: #111827;
+}
+
+.missed {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.added {
+  color: #5E71EA;
+  font-weight: 700;
+}

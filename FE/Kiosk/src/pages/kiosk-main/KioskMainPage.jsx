@@ -25,6 +25,7 @@ export function KioskMainPage() {
   const {
     eventId,
     isAlertVisible,
+    alertMessage,
     showAlert,
     hideAlert,
     extendAlertTimer,
