@@ -56,6 +56,12 @@ export function MismatchModal({
   return (
     <div className={styles.overlay} onClick={handleOverlayClick}>
       <div className={styles.modal}>
+        <button className={styles.closeButton} onClick={onClose}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+
         <img
           src={modalImage}
           alt="장바구니 불일치 안내"
