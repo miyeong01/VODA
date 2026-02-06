@@ -129,12 +129,16 @@
 
   0%,
   100% {
-    box-shadow: 0 0 0 8px rgba(255, 0, 0, 0);
+    box-shadow:
+      0 0 0 8px rgba(255, 0, 0, 0),
+      inset 0 0 0 rgba(255, 0, 0, 0);
     border: 8px solid rgba(255, 0, 0, 0);
   }
 
   50% {
-    box-shadow: 0 0 30px 12px rgba(255, 0, 0, 0.8);
+    box-shadow:
+      0 0 30px 12px rgba(255, 0, 0, 0.8),
+      inset 0 0 60px 20px rgba(255, 0, 0, 0.3);
     border: 8px solid rgba(255, 0, 0, 0.9);
   }
 }
@@ -155,6 +159,20 @@
   z-index: 9999;
   animation: messageSlide 0.5s ease-out;
   text-align: center;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.alertMessage:hover {
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 8px 28px rgba(255, 0, 0, 0.6);
+}
+
+.dismissHint {
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 8px;
+  opacity: 0.9;
 }
 
 @keyframes messageSlide {

@@ -272,8 +272,9 @@ export function KioskMainPage() {
     <div className={`${styles.container} ${isAlertVisible ? styles.alertActive : ''}`}>
       {/* 절도 알림 메시지 */}
       {isAlertVisible && alertMessage && (
-        <div className={styles.alertMessage}>
-          🚨 {alertMessage}
+        <div className={styles.alertMessage} onClick={hideAlert}>
+          <div>🚨 {alertMessage}</div>
+          <div className={styles.dismissHint}>터치하여 닫기</div>
         </div>
       )}
 
