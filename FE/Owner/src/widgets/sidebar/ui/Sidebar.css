@@ -324,6 +324,7 @@
   justify-content: center;
 }
 
+/* 모바일: 768px 이하에서 사이드바 강제 축소 및 토글 버튼 숨김 */
 @media (max-width: 768px) {
   .sidebar {
     width: 60px !important;
@@ -331,9 +332,7 @@
   }
 
   .sidebar-toggle-btn {
-    left: 50% !important;
-    right: auto !important;
-    transform: translateX(-50%) !important;
+    display: none !important;
   }
 
   .profile-info {

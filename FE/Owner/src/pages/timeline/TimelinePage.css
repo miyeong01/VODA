@@ -21,8 +21,13 @@
 body.sidebar-collapsed .timeline-content {
   margin-left: 100px;
   /* 사이드바 접힘 상태 (60px + 40px 여백) */
-  min-width: 700px;
-  /* collapsed 상태에서만 최소 너비 적용 */
+}
+
+/* 모바일: 768px 이하에서 margin 100px 고정 */
+@media (max-width: 768px) {
+  .timeline-content {
+    margin-left: 100px !important;
+  }
 }
 
 /* FilterButtons 마진 조정 */

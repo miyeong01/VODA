@@ -17,8 +17,14 @@
 /* 사이드바 접힌 상태 */
 body.sidebar-collapsed .dashboard-content {
   margin-left: 100px;
-  min-width: 700px;
-  /* collapsed 상태에서만 최소 너비 적용 */
+  /* min-width 제거: 작은 화면에서 가로 스크롤 방지 */
+}
+
+/* 모바일: 768px 이하에서 사이드바 강제 접힘으로 margin 100px 고정 */
+@media (max-width: 768px) {
+  .dashboard-content {
+    margin-left: 100px !important;
+  }
 }
 
 /* 스크롤바 숨기기 */
