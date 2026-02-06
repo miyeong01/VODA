@@ -447,10 +447,9 @@ class RealTimeClipRecorder:
                 if process.poll() is not None:
                     raise Exception("GPU process failed immediately")
 
-                # 쓰기
-                for f in frames: process.stdin.write(f.tobytes())
-                process.stdin.close()
-                process.wait()
+                # communicate()로 안정적 쓰기
+                all_frames = b''.join([f.tobytes() for f in frames])
+                process.communicate(input=all_frames)
                 logger.info(f"🚨 [Clip] GPU 저장 완료: {filepath}")
 
             except Exception:
@@ -483,9 +482,9 @@ class RealTimeClipRecorder:
 
                 process = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=10**7)  # [FIX] PIPE → DEVNULL
 
-                for f in frames: process.stdin.write(f.tobytes())
-                process.stdin.close()
-                process.wait()
+                # communicate()로 안정적 쓰기
+                all_frames = b''.join([f.tobytes() for f in frames])
+                process.communicate(input=all_frames)
                 logger.info(f"🚨 [Clip] CPU(libx264) 저장 완료: {filepath}")
 
             except Exception as e:

@@ -39,15 +39,8 @@ export const useAlertStore = create((set, get) => ({
       callEndTime: notification.callEndTime || null,
     });
 
-    // 음성 재생
-    if (notification.voiceUrl) {
-      try {
-        const audio = new Audio(notification.voiceUrl);
-        audio.play().catch((e) => console.error('음성 재생 실패:', e));
-      } catch (error) {
-        console.error('Audio 객체 생성 실패:', error);
-      }
-    }
+    // 음성 재생은 KioskMainPage.jsx의 handleNotification에서 처리
+    // (효과음 → TTS 순서 제어를 위해)
 
     // 1분 후 자동으로 경고 숨기기
     alertTimerId = setTimeout(() => {
