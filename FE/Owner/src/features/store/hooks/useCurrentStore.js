@@ -1,6 +1,6 @@
 import { useMemo, useEffect } from 'react';
 import { useGetStores } from './useGetStores';
-import useSelectedStore from '../model/useSelectedStore';
+import { useSelectedStore } from '../model/useSelectedStore';
 
 /**
  * 현재 선택된 점포 정보를 반환하는 커스텀 훅
