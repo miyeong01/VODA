@@ -6,12 +6,20 @@
 
 .timeline-content {
   margin-left: 256px;
+  /* 사이드바 펼침 상태 (216px + 40px 여백) */
   margin-top: 76px;
   padding: 30px;
   height: calc(100vh - 76px);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  transition: margin-left 0.3s ease;
+}
+
+/* 사이드바 접힌 상태 */
+body.sidebar-collapsed .timeline-content {
+  margin-left: 100px;
+  /* 사이드바 접힘 상태 (60px + 40px 여백) */
 }
 
 /* FilterButtons 마진 조정 */
@@ -62,4 +70,3 @@
   height: 1px;
   width: 100%;
 }
-

@@ -1,12 +1,14 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
 import './Sidebar.css'
 import profileImg from '@/assets/profile.png'
 import { useLogout, useAuthStore } from '../../../features/auth'
 import { useAudioPublish, useCallStore } from '../../../features/voice-call'
-import { useCurrentStore } from '../../../features/store'
+import { useCurrentStore, useSidebarStore } from '../../../features/store'
 import { queryClient } from '../../../app/providers/QueryProvider'
 
 function Sidebar() {
+  const { isCollapsed, toggleSidebar } = useSidebarStore()
   const navigate = useNavigate()
   const location = useLocation()
   const { mutate: logoutMutate } = useLogout()
@@ -16,6 +18,18 @@ function Sidebar() {
   // 음성 통화 관련
   const { connect, disconnect, startTalking, stopTalking } = useAudioPublish()
   const { connectionState, isPushing } = useCallStore()
+
+  // body 클래스 관리 (사이드바 상태에 따라 모든 페이지 레이아웃 조정)
+  useEffect(() => {
+    if (isCollapsed) {
+      document.body.classList.add('sidebar-collapsed')
+    } else {
+      document.body.classList.remove('sidebar-collapsed')
+    }
+    return () => {
+      document.body.classList.remove('sidebar-collapsed')
+    }
+  }, [isCollapsed])
 
   const menuItems = [
     { path: '/dashboard', icon: 'fa-solid fa-house', label: '대시보드' },
@@ -107,7 +121,16 @@ function Sidebar() {
   }
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+      {/* 토글 버튼 */}
+      <button
+        className="sidebar-toggle-btn"
+        onClick={toggleSidebar}
+        title={isCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
+      >
+        <i className={`fa-solid ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-left'}`}></i>
+      </button>
+
       <div className="sidebar-profile">
         <div className="profile-avatar">
           <img src={profileImg} alt="프로필" />
