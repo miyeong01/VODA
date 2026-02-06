@@ -309,3 +309,40 @@
   background-color: #4CAF50;
   /* 성공 시 초록색으로 변경 가능 */
 }
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .signup-page .image-section {
+    display: none;
+  }
+
+  .signup-page .form-section {
+    flex: 1;
+    padding: 0 30px;
+  }
+
+  .signup-page .logo-area {
+    position: relative;
+    left: 0;
+    margin-bottom: 20px;
+    justify-content: center;
+  }
+
+  .signup-page .form-header {
+    margin-top: 30px;
+  }
+
+  .signup-page .form-header h1 {
+    font-size: 24px;
+  }
+
+  .signup-page .form-header,
+  .signup-page .signup-form,
+  .signup-page .form-footer {
+    max-width: 100%;
+  }
+
+  .signup-page .row-group {
+    flex-direction: column;
+  }
+}

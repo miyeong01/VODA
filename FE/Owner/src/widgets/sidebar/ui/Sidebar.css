@@ -323,3 +323,44 @@
   padding: 12px;
   justify-content: center;
 }
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: 60px !important;
+    padding: 20px 8px !important;
+  }
+
+  .sidebar-toggle-btn {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .profile-info {
+    display: none !important;
+  }
+
+  .sidebar-profile {
+    justify-content: center !important;
+  }
+
+  .nav-text,
+  .sub-menu {
+    display: none !important;
+  }
+
+  .nav-item {
+    justify-content: center !important;
+  }
+
+  .customer-call-btn span,
+  .logout-btn span {
+    display: none !important;
+  }
+
+  .customer-call-btn,
+  .logout-btn {
+    padding: 12px !important;
+    justify-content: center !important;
+  }
+}

@@ -1,6 +1,7 @@
 .timeline-page {
   height: 100vh;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background-color: #F5F7FA;
 }
 
@@ -20,6 +21,8 @@
 body.sidebar-collapsed .timeline-content {
   margin-left: 100px;
   /* 사이드바 접힘 상태 (60px + 40px 여백) */
+  min-width: 700px;
+  /* collapsed 상태에서만 최소 너비 적용 */
 }
 
 /* FilterButtons 마진 조정 */
@@ -69,4 +72,20 @@ body.sidebar-collapsed .timeline-content {
 .timeline-scroll-trigger {
   height: 1px;
   width: 100%;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .timeline-content {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  body.sidebar-collapsed .timeline-content {
+    margin-left: 0;
+  }
+
+  .timeline-list {
+    padding-left: 0;
+  }
 }
