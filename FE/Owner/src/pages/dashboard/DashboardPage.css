@@ -1,22 +1,37 @@
 .dashboard-layout {
   min-height: 100vh;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   /* background-color: #f5f5f5; */
 }
 
 .dashboard-content {
   margin-left: 256px;
   margin-top: 76px;
-  padding: 10px 30px 20px;
+  padding: 30px;
   height: calc(100vh - 76px);
   overflow-y: auto;
-  /* 스크롤바 숨기기 */
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
+  transition: margin-left 0.3s ease;
+}
+
+/* 사이드바 접힌 상태 */
+body.sidebar-collapsed .dashboard-content {
+  margin-left: 100px;
+  min-width: 700px;
+  /* collapsed 상태에서만 최소 너비 적용 */
+}
+
+/* 스크롤바 숨기기 */
+.dashboard-content {
+  scrollbar-width: none;
+  /* Firefox */
+  -ms-overflow-style: none;
+  /* IE/Edge */
 }
 
 .dashboard-content::-webkit-scrollbar {
-  display: none; /* Chrome, Safari */
+  display: none;
+  /* Chrome, Safari */
 }
 
 /* 카메라 탭 */

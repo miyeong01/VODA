@@ -9,6 +9,14 @@
   min-height: calc(100vh - 76px);
   display: flex;
   justify-content: center;
+  transition: margin-left 0.3s ease;
+  /* 최소 너비 설정 */
+}
+
+body.sidebar-collapsed .settings-content {
+  margin-left: 100px;
+  min-width: 700px;
+  /* collapsed 상태에서만 최소 너비 적용 */
 }
 
 .settings-container {
@@ -245,4 +253,28 @@
   color: #888;
   font-size: 14px;
   min-height: 300px;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .settings-content {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  body.sidebar-collapsed .settings-content {
+    margin-left: 0;
+  }
+
+  .settings-container {
+    padding: 24px;
+  }
+
+  .store-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .row-group {
+    flex-direction: column;
+  }
 }

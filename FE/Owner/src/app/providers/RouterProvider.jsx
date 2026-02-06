@@ -142,14 +142,35 @@ function RouterContent() {
   const handleNotification = useCallback((notification) => {
     console.log('[RouterProvider] 🚨 알림 수신:', notification);
 
-    // 중복 알림 방지 (5초 이내 같은 eventId는 무시)
     const now = Date.now();
-    if (notification.eventId === lastEventId && (now - lastEventTime) < 5000) {
+    const isDuplicate = notification.eventId === lastEventId && (now - lastEventTime) < 10000; // 10초로 변경
+    const hasClipUrl = !!notification.clipUrl;
+
+    // 중복 알림이고 clipUrl이 있는 경우 = 두 번째 알림 (조용히 업데이트)
+    if (isDuplicate && hasClipUrl) {
+      console.log('[RouterProvider] 🔇 clipUrl 업데이트 (조용히):', notification.eventId);
+
+      // React Query 캐시만 업데이트 (모달 표시 안 함)
+      if (currentStore?.storeId) {
+        queryClient.invalidateQueries({ queryKey: ['alarmList', currentStore.storeId] });
+        queryClient.invalidateQueries({ queryKey: ['unreadCount', currentStore.storeId] });
+        queryClient.invalidateQueries({
+          queryKey: ['eventList', currentStore.storeId],
+          exact: false
+        });
+        queryClient.invalidateQueries({ queryKey: ['eventStats', currentStore.storeId] });
+        console.log('[RouterProvider] ✅ 이벤트 목록 및 통계 갱신 요청 (조용히)');
+      }
+      return; // 모달 표시하지 않고 종료
+    }
+
+    // 완전 중복 (clipUrl도 없음) = 무시
+    if (isDuplicate && !hasClipUrl) {
       console.log('[RouterProvider] ⚠️ 중복 알림 무시:', notification.eventId);
       return;
     }
 
-    // 알림 목록, 읽지 않은 개수, 이벤트 목록, 통계 갱신
+    // 정상 알림: React Query 캐시 업데이트
     if (currentStore?.storeId) {
       queryClient.invalidateQueries({ queryKey: ['alarmList', currentStore.storeId] });
       queryClient.invalidateQueries({ queryKey: ['unreadCount', currentStore.storeId] });

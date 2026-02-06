@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAlarmList } from '@/features/notification/api/useAlarmList'
 import { useReadAlarm } from '@/features/notification/api/useReadAlarm'
 import { useReadAllAlarms } from '@/features/notification/api/useReadAllAlarms'
-import useSelectedStore from '@/features/store/model/useSelectedStore'
+import { useSelectedStore } from '@/features/store/model/useSelectedStore'
 import { formatAlarmTime, formatAlarmDate } from '@/shared/lib/date'
 
 function NotificationDropdown({ onClose }) {

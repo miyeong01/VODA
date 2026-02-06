@@ -10,6 +10,13 @@
   min-height: calc(100vh - 76px);
   --record-detail-max-width: 820px;
   --record-detail-video-width: 820px;
+  transition: margin-left 0.3s ease;
+}
+
+body.sidebar-collapsed .record-detail-content {
+  margin-left: 100px;
+  min-width: 700px;
+  /* collapsed 상태에서만 최소 너비 적용 */
 }
 
 /* 영상 정보 영역 (버튼 + 박스) */

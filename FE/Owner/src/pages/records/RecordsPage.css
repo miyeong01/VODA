@@ -1,6 +1,7 @@
 .records-page {
   height: 100vh;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background-color: #F5F7FA;
 }
 
@@ -12,6 +13,13 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  transition: margin-left 0.3s ease;
+}
+
+body.sidebar-collapsed .records-content {
+  margin-left: 100px;
+  min-width: 700px;
+  /* collapsed 상태에서만 최소 너비 적용 */
 }
 
 .records-controls {
@@ -151,4 +159,26 @@
 .records-scroll-trigger {
   height: 1px;
   width: 100%;
+}
+
+/* 모바일 반응형 */
+@media (max-width: 768px) {
+  .records-content {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  body.sidebar-collapsed .records-content {
+    margin-left: 0;
+  }
+
+  .records-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .records-date-range {
+    width: 100%;
+    justify-content: center;
+  }
 }
