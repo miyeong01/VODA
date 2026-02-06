@@ -266,8 +266,16 @@ export function KioskMainPage() {
   // TODO: 방해금지 모드 상태 관리 (나중에 구현)
   // const [isDoNotDisturbMode, setIsDoNotDisturbMode] = useState(false);
 
+
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${isAlertVisible ? styles.alertActive : ''}`}>
+      {/* 절도 알림 메시지 */}
+      {isAlertVisible && alertMessage && (
+        <div className={styles.alertMessage}>
+          🚨 {alertMessage}
+        </div>
+      )}
+
       <div className={styles.logoSection}>
         <img src={KioskLogo} alt="경수네 아이스크림" className={styles.logo} />
       </div>
