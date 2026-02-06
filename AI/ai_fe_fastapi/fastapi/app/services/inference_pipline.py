@@ -225,7 +225,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
             current_time = time.time()
             time_since_last_alert = current_time - state.last_alert_time
             
-            if time_since_last_alert > 30:  # 30초 쿨다운 (is_theft 상태 무관)
+            if time_since_last_alert > 120:  # 2분(120초) 쿨다운 (is_theft 상태 무관)
                 # 쿨다운 통과 시 알림 (지속적인 절도 행위 시에도 30초마다 재알림)
                 state.full_recorder.add_event("theft_confirmed", {"confidence": confidence})
                 state.last_alert_time = current_time  # 쿨다운 타이머 갱신
@@ -241,11 +241,11 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                     if clip_path:
                         # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
                         current_alert_url = os.path.basename(clip_path)
-                        logger.info(f"✅ [ALERT] Theft detected! Cooldown reset. Next alert available in 30s.")
+                        logger.info(f"✅ [ALERT] Theft detected! Cooldown reset. Next alert available in 2min.")
                 else:
                     logger.warning(f"⚠️ [Clip] videoId가 없어 절도 클립 생성 생략")
-            elif time_since_last_alert <= 30:
-                logger.debug(f"⏳ [Cooldown] Theft detected but cooldown active ({30 - time_since_last_alert:.1f}s remaining)")
+            elif time_since_last_alert <= 120:
+                logger.debug(f"⏳ [Cooldown] Theft detected but cooldown active ({120 - time_since_last_alert:.1f}s remaining)")
 
             state.is_theft = True
             state.current_status = "THEFT DETECTED"

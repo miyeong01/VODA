@@ -178,28 +178,51 @@ export function KioskMainPage() {
   };
 
   // THEFT 알림 핸들러
-  const handleNotification = (notification) => {
+  const handleNotification = async (notification) => {
     if (notification.type === 'THEFT') {
       console.log('[KioskMainPage] 🚨 절도 감지!', notification);
 
-      // 1. 먼저 효과음 재생
-      const beepSound = new Audio('/sounds/alert-beep.mp3');
-      beepSound.volume = 0.5; // 볼륨 50%
+      try {
+        // 1. beep 효과음 재생
+        const beepSound = new Audio('/sounds/alert-beep.mp3');
+        beepSound.volume = 0.5;
+        await beepSound.play();
 
-      beepSound.play().catch(err => {
-        console.error('[KioskMainPage] 효과음 재생 실패:', err);
-      });
+        // beep이 끝날 때까지 대기 (최대 3초 타임아웃)
+        await new Promise((resolve) => {
+          beepSound.onended = resolve;
+          beepSound.onerror = () => {
+            console.error('[KioskMainPage] beep 재생 중 오류');
+            resolve(); // 오류 시에도 TTS 진행
+          };
+          // 타임아웃 설정 (최대 3초)
+          setTimeout(resolve, 3000);
+        });
 
-      // 2. 효과음 재생 완료 후 TTS 재생
-      beepSound.onended = () => {
+        // 2. TTS 재생 (beep 완료 후 확실히 실행)
         if (notification.voiceUrl) {
           const ttsAudio = new Audio(notification.voiceUrl);
-          ttsAudio.volume = 0.8; // 볼륨 80%
-          ttsAudio.play().catch(err => {
-            console.error('[KioskMainPage] TTS 재생 실패:', err);
-          });
+          ttsAudio.volume = 0.8;
+          await ttsAudio.play();
+          console.log('[KioskMainPage] ✅ TTS 재생 시작:', notification.voiceUrl);
+        } else {
+          console.warn('[KioskMainPage] ⚠️ voiceUrl이 없어 TTS 재생 불가');
         }
-      };
+      } catch (err) {
+        console.error('[KioskMainPage] 오디오 재생 실패:', err);
+
+        // beep 실패해도 TTS는 시도
+        if (notification.voiceUrl) {
+          try {
+            const ttsAudio = new Audio(notification.voiceUrl);
+            ttsAudio.volume = 0.8;
+            await ttsAudio.play();
+            console.log('[KioskMainPage] ✅ TTS 재생 시작 (beep 스킵):', notification.voiceUrl);
+          } catch (ttsErr) {
+            console.error('[KioskMainPage] TTS 재생 실패:', ttsErr);
+          }
+        }
+      }
 
       // 3. 알림 UI 표시
       showAlert(notification);
