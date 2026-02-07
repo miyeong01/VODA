@@ -10,13 +10,18 @@
   display: flex;
   justify-content: center;
   transition: margin-left 0.3s ease;
-  /* 최소 너비 설정 */
+  /* 사이드바 접힌 상태 */
 }
 
 body.sidebar-collapsed .settings-content {
   margin-left: 100px;
-  min-width: 700px;
-  /* collapsed 상태에서만 최소 너비 적용 */
+}
+
+/* 모바일: 768px 이하에서 margin 100px 고정 */
+@media (max-width: 768px) {
+  .settings-content {
+    margin-left: 100px !important;
+  }
 }
 
 .settings-container {
