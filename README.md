@@ -67,6 +67,7 @@ docker-compose up -d
 
 | 문서 | 경로 |
 |------|------|
+| 백엔드 | [BE/README.md](BE/README.md) |
 | 프론트엔드 | [FE/README.md](FE/README.md) |
 | AI 서버 | [AI/README.md](AI/README.md) |
 | 포팅 매뉴얼 | [exec/](exec/) |
