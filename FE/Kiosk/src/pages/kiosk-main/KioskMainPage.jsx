@@ -25,7 +25,6 @@ export function KioskMainPage() {
   const {
     eventId,
     isAlertVisible,
-    alertMessage,
     showAlert,
     hideAlert,
     extendAlertTimer,
@@ -83,6 +82,11 @@ export function KioskMainPage() {
 
   // 오류신고 버튼 클릭 핸들러
   const handleAppealClick = () => {
+    // 절도 알림이 활성화된 경우 먼저 숨김
+    if (isAlertVisible) {
+      hideAlert();
+    }
+
     // 오류신고 프로세스 진입 시 타이머 연장
     extendAlertTimer();
 
@@ -97,6 +101,10 @@ export function KioskMainPage() {
 
   // 통화 요청 확인 (예)
   const handleCallConfirm = async () => {
+    // 절도 알림이 활성화된 경우 먼저 숨김
+    if (isAlertVisible) {
+      hideAlert();
+    }
     // 통화 요청 진행 시 타이머 연장
     extendAlertTimer();
 
@@ -246,6 +254,9 @@ export function KioskMainPage() {
   }, [requestStatus, resetRequest]);
 
   const handleSelfCheckout = () => {
+    if (isAlertVisible) {
+      hideAlert();
+    }
     setIsModalOpen(true);
   };
 
@@ -268,13 +279,26 @@ export function KioskMainPage() {
   // const [isDoNotDisturbMode, setIsDoNotDisturbMode] = useState(false);
 
 
+  const handleContainerClick = (e) => {
+    // 버튼이 아닌 영역 클릭 시 경고 닫기
+    if (isAlertVisible) {
+      const clickedElement = e.target;
+      // 버튼이나 버튼 내부 요소를 클릭하지 않은 경우에만 경고 닫기
+      if (!clickedElement.closest('button')) {
+        hideAlert();
+      }
+    }
+  };
+
   return (
-    <div className={`${styles.container} ${isAlertVisible ? styles.alertActive : ''}`}>
+    <div
+      className={`${styles.container} ${isAlertVisible ? styles.alertActive : ''}`}
+      onClick={handleContainerClick}
+    >
       {/* 절도 알림 메시지 */}
-      {isAlertVisible && alertMessage && (
-        <div className={styles.alertMessage} onClick={hideAlert}>
-          <div>🚨 {alertMessage}</div>
-          <div className={styles.dismissHint}>터치하여 닫기</div>
+      {isAlertVisible && (
+        <div className={styles.alertMessage}>
+          🚨 고객님, 상품 확인이 필요합니다.
         </div>
       )}
 

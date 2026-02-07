@@ -159,20 +159,6 @@
   z-index: 9999;
   animation: messageSlide 0.5s ease-out;
   text-align: center;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.alertMessage:hover {
-  transform: translateX(-50%) translateY(-2px);
-  box-shadow: 0 8px 28px rgba(255, 0, 0, 0.6);
-}
-
-.dismissHint {
-  font-size: 14px;
-  font-weight: 400;
-  margin-top: 8px;
-  opacity: 0.9;
 }
 
 @keyframes messageSlide {
