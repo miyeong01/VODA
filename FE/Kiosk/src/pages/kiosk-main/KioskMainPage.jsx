@@ -40,6 +40,14 @@ export function KioskMainPage() {
 
   // 현재 시간이 호출 가능 시간대인지 체크
   const isWithinCallTime = () => {
+    // 🔧 테스트용: 시간대 체크 비활성화 (항상 true 반환)
+    if (!enableCustomerCall) {
+      return false;
+    }
+
+    return true;
+
+    /* 원본 코드 (테스트 후 복원용)
     const now = new Date();
     const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
@@ -78,6 +86,7 @@ export function KioskMainPage() {
     console.log('└─────────────────────────────────────────────────┘');
 
     return isWithin;
+    */
   };
 
   // 오류신고 버튼 클릭 핸들러
