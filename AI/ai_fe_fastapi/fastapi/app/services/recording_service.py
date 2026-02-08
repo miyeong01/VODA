@@ -266,8 +266,8 @@ class FullSessionRecorder:
                     logger.error(f"❌ [Full] BrokenPipe - FFmpeg 프로세스가 죽었습니다: {type(e).__name__}: {e}")
             except Exception as e:
                 errors += 1
-                if errors <= 3:  # 처음 3개 에러만 로깅
-                    logger.error(f"❌ [Full] 프레임 쓰기 실패: {type(e).__name__}: {e}")
+                # if errors <= 3:  # 처음 3개 에러만 로깅
+                    # logger.error(f"❌ [Full] 프레임 쓰기 실패: {type(e).__name__}: {e}")
         logger.info(f"🔵 [Full] _frame_writer_loop 종료 - 총 {frames_written}개 프레임 전송, {errors}개 에러")
 
     def write_frame(self, frame):
@@ -374,9 +374,9 @@ class RealTimeClipRecorder:
         self.buffer.append(frame)
 
     def trigger_alert(self, session_id, video_id, event_type="theft", state=None):
+        # [FIX] 쿨다운 체크 제거: inference_pipline.py에서 이미 120초 쿨다운 관리 중
+        # 중복 체크로 인한 알림 누락/중복 방지
         now = time.time()
-        if now - self.last_alert_time < self.COOLDOWN: return None
-        self.last_alert_time = now
 
         # --- API 알림 로직 (기존 유지) ---
         if state and state.current_video_id:

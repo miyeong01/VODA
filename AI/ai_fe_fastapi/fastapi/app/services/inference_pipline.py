@@ -205,7 +205,10 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
         if is_current_theft:
             state.full_recorder.add_event("theft_suspect", {"confidence": result['confidence']})
 
-        logger.info(f"[AI Result] {result['label']} {result['confidence']}")
+        if result['label'] == 'Theft':
+            logger.info(f"❌ [AI] 절도 의심 | 신뢰도: {result['confidence']*100:.2f}%")
+        else:
+            logger.info(f"✅ [AI] 정상 행동 | 신뢰도: {result['confidence']*100:.2f}%")
 
     else:
         if state.frame_cnt % 5 == 0:
@@ -241,7 +244,7 @@ def run_ai_pipeline(image: np.ndarray, state: SessionAIState) -> dict:
                     if clip_path:
                         # 클라이언트에게 알려줄 URL (S3 업로드 전이라 로컬 경로지만 식별자로 사용)
                         current_alert_url = os.path.basename(clip_path)
-                        logger.info(f"✅ [ALERT] Theft detected! Cooldown reset. Next alert available in 2min.")
+                        # logger.info(f"✅ [ALERT] Theft detected! Cooldown reset. Next alert available in 30s.")
                 else:
                     logger.warning(f"⚠️ [Clip] videoId가 없어 절도 클립 생성 생략")
             elif time_since_last_alert <= 120:
