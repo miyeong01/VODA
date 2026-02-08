@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import NotificationDropdown from './NotificationDropdown'
 import { useUnreadCount } from '@/features/notification/api/useUnreadCount'
-import useSelectedStore from '@/features/store/model/useSelectedStore'
+import { useSelectedStore } from '@/features/store/model/useSelectedStore'
 
 function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false)

@@ -368,7 +368,7 @@ class RealTimeClipRecorder:
         self.save_root = save_root
         if not os.path.exists(save_root): os.makedirs(save_root)
         self.last_alert_time = 0
-        self.COOLDOWN = 10
+        self.COOLDOWN = 120  # 2분
 
     def update_frame(self, frame):
         self.buffer.append(frame)

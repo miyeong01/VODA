@@ -32,20 +32,36 @@ export function MismatchModal({
     }
   });
 
-  // 메시지 생성
-  const messages = [];
+  // 메시지를 JSX 엘리먼트로 생성 (색상 구분)
+  const messageElements = [];
   if (missedItems.length > 0) {
-    messages.push(`${missedItems.join(', ')}를 빼먹지 않으셨나요?`);
+    messageElements.push(
+      <div key="missed">
+        <span className={styles.itemText}>{missedItems.join(', ')}를 </span>
+        <span className={styles.missed}>빼먹지</span>
+        <span className={styles.itemText}> 않으셨나요?</span>
+      </div>
+    );
   }
   if (addedItems.length > 0) {
-    messages.push(`${addedItems.join(', ')}를 더 추가하지 않으셨나요?`);
+    messageElements.push(
+      <div key="added">
+        <span className={styles.itemText}>{addedItems.join(', ')}를 더 </span>
+        <span className={styles.added}>추가하지</span>
+        <span className={styles.itemText}> 않으셨나요?</span>
+      </div>
+    );
   }
-
-  const displayMessage = messages.join('\n');  // 줄바꿈 추가
 
   return (
     <div className={styles.overlay} onClick={handleOverlayClick}>
       <div className={styles.modal}>
+        <button className={styles.closeButton} onClick={onClose}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+
         <img
           src={modalImage}
           alt="장바구니 불일치 안내"
@@ -53,7 +69,7 @@ export function MismatchModal({
         />
 
         <h2 className={styles.title}>
-          {displayMessage || '장바구니를 확인해주세요!'}
+          {messageElements.length > 0 ? messageElements : '장바구니를 확인해주세요!'}
         </h2>
 
         <p className={styles.subtitle}>

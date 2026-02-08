@@ -40,6 +40,14 @@ export function KioskMainPage() {
 
   // 현재 시간이 호출 가능 시간대인지 체크
   const isWithinCallTime = () => {
+    // 🔧 테스트용: 시간대 체크 비활성화 (항상 true 반환)
+    if (!enableCustomerCall) {
+      return false;
+    }
+
+    return true;
+
+    /* 원본 코드 (테스트 후 복원용)
     const now = new Date();
     const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
@@ -78,10 +86,16 @@ export function KioskMainPage() {
     console.log('└─────────────────────────────────────────────────┘');
 
     return isWithin;
+    */
   };
 
   // 오류신고 버튼 클릭 핸들러
   const handleAppealClick = () => {
+    // 절도 알림이 활성화된 경우 먼저 숨김
+    if (isAlertVisible) {
+      hideAlert();
+    }
+
     // 오류신고 프로세스 진입 시 타이머 연장
     extendAlertTimer();
 
@@ -96,6 +110,10 @@ export function KioskMainPage() {
 
   // 통화 요청 확인 (예)
   const handleCallConfirm = async () => {
+    // 절도 알림이 활성화된 경우 먼저 숨김
+    if (isAlertVisible) {
+      hideAlert();
+    }
     // 통화 요청 진행 시 타이머 연장
     extendAlertTimer();
 
@@ -178,28 +196,51 @@ export function KioskMainPage() {
   };
 
   // THEFT 알림 핸들러
-  const handleNotification = (notification) => {
+  const handleNotification = async (notification) => {
     if (notification.type === 'THEFT') {
       console.log('[KioskMainPage] 🚨 절도 감지!', notification);
 
-      // 1. 먼저 효과음 재생
-      const beepSound = new Audio('/sounds/alert-beep.mp3');
-      beepSound.volume = 0.5; // 볼륨 50%
+      try {
+        // 1. beep 효과음 재생
+        const beepSound = new Audio('/sounds/alert-beep.mp3');
+        beepSound.volume = 0.5;
+        await beepSound.play();
 
-      beepSound.play().catch(err => {
-        console.error('[KioskMainPage] 효과음 재생 실패:', err);
-      });
+        // beep이 끝날 때까지 대기 (최대 3초 타임아웃)
+        await new Promise((resolve) => {
+          beepSound.onended = resolve;
+          beepSound.onerror = () => {
+            console.error('[KioskMainPage] beep 재생 중 오류');
+            resolve(); // 오류 시에도 TTS 진행
+          };
+          // 타임아웃 설정 (최대 3초)
+          setTimeout(resolve, 3000);
+        });
 
-      // 2. 효과음 재생 완료 후 TTS 재생
-      beepSound.onended = () => {
+        // 2. TTS 재생 (beep 완료 후 확실히 실행)
         if (notification.voiceUrl) {
           const ttsAudio = new Audio(notification.voiceUrl);
-          ttsAudio.volume = 0.8; // 볼륨 80%
-          ttsAudio.play().catch(err => {
-            console.error('[KioskMainPage] TTS 재생 실패:', err);
-          });
+          ttsAudio.volume = 0.8;
+          await ttsAudio.play();
+          console.log('[KioskMainPage] ✅ TTS 재생 시작:', notification.voiceUrl);
+        } else {
+          console.warn('[KioskMainPage] ⚠️ voiceUrl이 없어 TTS 재생 불가');
         }
-      };
+      } catch (err) {
+        console.error('[KioskMainPage] 오디오 재생 실패:', err);
+
+        // beep 실패해도 TTS는 시도
+        if (notification.voiceUrl) {
+          try {
+            const ttsAudio = new Audio(notification.voiceUrl);
+            ttsAudio.volume = 0.8;
+            await ttsAudio.play();
+            console.log('[KioskMainPage] ✅ TTS 재생 시작 (beep 스킵):', notification.voiceUrl);
+          } catch (ttsErr) {
+            console.error('[KioskMainPage] TTS 재생 실패:', ttsErr);
+          }
+        }
+      }
 
       // 3. 알림 UI 표시
       showAlert(notification);
@@ -222,6 +263,9 @@ export function KioskMainPage() {
   }, [requestStatus, resetRequest]);
 
   const handleSelfCheckout = () => {
+    if (isAlertVisible) {
+      hideAlert();
+    }
     setIsModalOpen(true);
   };
 
@@ -243,8 +287,30 @@ export function KioskMainPage() {
   // TODO: 방해금지 모드 상태 관리 (나중에 구현)
   // const [isDoNotDisturbMode, setIsDoNotDisturbMode] = useState(false);
 
+
+  const handleContainerClick = (e) => {
+    // 버튼이 아닌 영역 클릭 시 경고 닫기
+    if (isAlertVisible) {
+      const clickedElement = e.target;
+      // 버튼이나 버튼 내부 요소를 클릭하지 않은 경우에만 경고 닫기
+      if (!clickedElement.closest('button')) {
+        hideAlert();
+      }
+    }
+  };
+
   return (
-    <div className={styles.container}>
+    <div
+      className={`${styles.container} ${isAlertVisible ? styles.alertActive : ''}`}
+      onClick={handleContainerClick}
+    >
+      {/* 절도 알림 메시지 */}
+      {isAlertVisible && (
+        <div className={styles.alertMessage}>
+          🚨 고객님, 상품 확인이 필요합니다.
+        </div>
+      )}
+
       <div className={styles.logoSection}>
         <img src={KioskLogo} alt="경수네 아이스크림" className={styles.logo} />
       </div>

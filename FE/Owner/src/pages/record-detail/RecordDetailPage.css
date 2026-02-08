@@ -10,6 +10,19 @@
   min-height: calc(100vh - 76px);
   --record-detail-max-width: 820px;
   --record-detail-video-width: 820px;
+  transition: margin-left 0.3s ease;
+}
+
+/* 사이드바 접힌 상태 */
+body.sidebar-collapsed .record-detail-content {
+  margin-left: 100px;
+}
+
+/* 모바일: 768px 이하에서 margin 100px 고정 */
+@media (max-width: 768px) {
+  .record-detail-content {
+    margin-left: 100px !important;
+  }
 }
 
 /* 영상 정보 영역 (버튼 + 박스) */

@@ -29,4 +29,4 @@ const useSelectedStore = create(
   )
 );
 
-export default useSelectedStore;
+export { useSelectedStore };
