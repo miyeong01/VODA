@@ -24,8 +24,8 @@ class SessionAIState:
         self.person_patience = 0
         self.MAX_PATIENCE = 30 
         self.is_person_detected = False
-        self.SINGLE_FRAME_THRESHOLD = 0.85  # 단일 프레임 AI 신뢰도 임계값
-        self.THEFT_THRESHOLD = 0.6          # 10개 프레임 투표 임계값
+        self.SINGLE_FRAME_THRESHOLD = 0.75  # 단일 프레임 AI 신뢰도 임계값
+        self.THEFT_THRESHOLD = 0.6        # 10개 프레임 투표 임계값
         self.current_status = "Initializing"
         self.is_theft = False
         
