@@ -381,21 +381,21 @@ public class EventService {
     // Owner에게 클립 URL 포함된 업데이트 알림 전송 (WS)
     // - createTheftEvent()에서 이미 clipUrl 없이 1차 알림 전송함
     // - 여기서는 clipUrl이 포함된 2차 알림을 전송하여 영상 재생 가능하도록 함
-    Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
-    if (alarm != null) {
-        OwnerNotification notification = OwnerNotification.ofVideo(
-            alarm.getAlarmId(),
-            event.getEventId(),
-            event.getCategory().name(),
-            event.getAiMessage(),
-            alarm.getTime(),
-            request.getClipUrl(),  // ✅ 클립 URL 포함
-            null
-        );
-        notificationService.sendToOwner(event.getStore().getStoreId(), notification);
-        log.info("절도 클립 URL 업데이트 알림 전송: storeId={}, eventId={}, clipUrl={}", 
-            event.getStore().getStoreId(), event.getEventId(), request.getClipUrl());
-    }
+    // Alarm alarm = alarmRepository.findByEvent(event).orElse(null);
+    // if (alarm != null) {
+    //     OwnerNotification notification = OwnerNotification.ofVideo(
+    //         alarm.getAlarmId(),
+    //         event.getEventId(),
+    //         event.getCategory().name(),
+    //         event.getAiMessage(),
+    //         alarm.getTime(),
+    //         request.getClipUrl(),  // ✅ 클립 URL 포함
+    //         null
+    //     );
+    //     notificationService.sendToOwner(event.getStore().getStoreId(), notification);
+    //     log.info("절도 클립 URL 업데이트 알림 전송: storeId={}, eventId={}, clipUrl={}", 
+    //         event.getStore().getStoreId(), event.getEventId(), request.getClipUrl());
+    // }
   }
 
   @Transactional
