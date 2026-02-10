@@ -95,7 +95,7 @@ VODA는 결제 단계에서 AI를 활용해
 ## 🛠 기술 스택 (Tech Stack)
 
 ### Architecture
-![System Architecture](https://via.placeholder.com/800x400?text=System+Architecture+Diagram)
+![System Architecture](assets/architecture.png)
 
 ### Detail
 
