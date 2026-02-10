@@ -56,7 +56,7 @@ VODA는 단순한 감시를 넘어, **AI가 상품과 이상 행동을 정밀하
 
 ## 📂 프로젝트 구조
 
-```bash
+bash
 S14P11E105/
 ├── BE/                 # Spring Boot Backend Server
 ├── FE/
