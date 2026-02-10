@@ -32,7 +32,7 @@ AI가 절도 등 이상 행동을 감지하면 점주에게 즉시 알림을 보
 
 | 상품 불일치 알림 | 상품 일치 알림 |
 | :---: | :---: |
-| <img src="assets/고객상품불일치.gif" width="400px"> | <img src="assets/고객상품일치.gif" width="400px"> |
+| <img src="assets/고객상품불일치.gif" width="600px"> | <img src="assets/고객상품일치.gif" width="600px"> |
 | **"잠시만요!"**<br>인식된 상품과 내역이 다름을 알림 | 정상적으로 상품이 확인되어<br>결제 프로세스 진행 |
 
 ---
