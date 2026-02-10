@@ -137,7 +137,7 @@ VODA는 단순한 감시를 넘어, **AI가 이상 행동을 포착하면 점주
 
 ## 📂 프로젝트 구조
 
-```bash
+bash
 S14P11E105/
 ├── BE/                 # Spring Boot Backend Server
 ├── FE/
@@ -147,7 +147,6 @@ S14P11E105/
 ├── docker-compose.yml  # 전체 서비스 오케스트레이션
 └── exec/               # 포팅 매뉴얼 및 산출물
 
-```
 ---
 
 ## 👥 Team VODA (E105)
